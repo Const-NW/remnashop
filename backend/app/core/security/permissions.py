@@ -260,6 +260,10 @@ class Permission(UpperStrEnum):
     BLACKLIST_SOURCE_UPDATE = auto()
     BLACKLIST_SYNC = auto()
     BLACKLIST_MATCHES_VIEW = auto()
+    TRIAL_DEVICES_VIEW = auto()
+    TRIAL_DEVICES_SCAN = auto()
+    TRIAL_DEVICES_BLOCK = auto()
+    TRIAL_DEVICES_EXCEPTION = auto()
     BLACKLIST_SETTINGS_VIEW = auto()
     BLACKLIST_SETTINGS_UPDATE = auto()
     USERS_BLOCK = auto()
@@ -551,6 +555,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BLACKLIST_SOURCE_UPDATE: PermissionMeta(resource="blacklist", kind="write"),
     Permission.BLACKLIST_SYNC: PermissionMeta(resource="blacklist", kind="write"),
     Permission.BLACKLIST_MATCHES_VIEW: PermissionMeta(resource="blacklist", kind="read"),
+    Permission.TRIAL_DEVICES_VIEW: PermissionMeta(resource="blacklist", kind="read"),
+    Permission.TRIAL_DEVICES_SCAN: PermissionMeta(resource="blacklist", kind="write"),
+    Permission.TRIAL_DEVICES_BLOCK: PermissionMeta(resource="blacklist", kind="write"),
+    Permission.TRIAL_DEVICES_EXCEPTION: PermissionMeta(resource="blacklist", kind="write"),
     Permission.BLACKLIST_SETTINGS_VIEW: PermissionMeta(resource="blacklist", kind="read"),
     Permission.BLACKLIST_SETTINGS_UPDATE: PermissionMeta(resource="blacklist", kind="write"),
     Permission.USERS_BLOCK: PermissionMeta(resource="users", kind="write"),

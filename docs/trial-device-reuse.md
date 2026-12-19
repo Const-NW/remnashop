@@ -47,7 +47,7 @@ a deleted trial. Their profiles remain available while the account exists.
 ## Checking existing devices
 
 Choose **Check existing devices** under Blacklist / HWID matches. This requires
-BLACKLIST_MATCHES_VIEW and SUBSCRIPTIONS_DEVICES_VIEW. The dashboard waits for
+TRIAL_DEVICES_VIEW, TRIAL_DEVICES_SCAN and SUBSCRIPTIONS_DEVICES_VIEW. The dashboard waits for
 the scan, switches to Pending and reports device bindings, matching groups,
 new accounts and expanded reviews. You can run it again safely.
 
@@ -70,7 +70,7 @@ Under Blacklist, open **HWID matches**. Pending shows new eligible matches
 observed while automatic blocking was off. Use the manual scan below for existing devices.
 Inspect the linked profiles before deciding. Add exception skips this account
 without blocking it. Block account targets only the selected customer and
-requires USERS_BLOCK. The dialog defaults to keeping VPN access. Disabling
+requires TRIAL_DEVICES_VIEW, TRIAL_DEVICES_BLOCK and USERS_BLOCK. The dialog defaults to keeping VPN access. Disabling
 or deleting also requires SUBSCRIPTIONS_STATUS_MANAGE or SUBSCRIPTIONS_DELETE,
 respectively. The worker uses the confirmed choice even if automation is off.
 The server rechecks the selected trial before accepting the decision.
@@ -85,8 +85,11 @@ This does not grant another trial or restore a disabled or deleted subscription.
 
 Under Exceptions, Resume checks removes the exemption without blocking anyone
 immediately. Checks apply to newly observed matches. Existing Redis history
-is not reset. Read access requires BLACKLIST_MATCHES_VIEW. Exception changes also
-require USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
+is not reset. Read access requires TRIAL_DEVICES_VIEW. Exception changes also
+require TRIAL_DEVICES_EXCEPTION, USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
+
+Account merges retain the earliest observation and its trial ID for each device.
+When timestamps match, the destination account’s record wins.
 
 This revision extends the unreleased migration 1078. Testers of the earlier
 PR snapshot should use a fresh test database. Downgrading loses the policy,

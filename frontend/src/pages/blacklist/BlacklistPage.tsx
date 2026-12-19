@@ -107,14 +107,14 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
           onSynced={handleSynced}
         />
       )}
-      {canViewMatches && (
+      {permissions.includes("TRIAL_DEVICES_VIEW") && (
         <TrialDevicesCard
-          canScan={permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
+          canScan={permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
           canOpen={permissions.includes("USERS_DETAIL_VIEW")}
-          canBlock={permissions.includes("USERS_BLOCK")}
+          canBlock={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("USERS_BLOCK")}
           canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}
           canDelete={permissions.includes("SUBSCRIPTIONS_DELETE")}
-          canEdit={permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
+          canEdit={permissions.includes("TRIAL_DEVICES_EXCEPTION") && permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
           onChanged={reloadMatches}
         />
       )}

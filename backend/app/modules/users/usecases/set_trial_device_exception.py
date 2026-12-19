@@ -16,7 +16,7 @@ from app.modules.users.visibility import assert_manageable, get_visible_target
 
 
 class SetTrialDeviceExceptionUseCase(UseCase[TrialDeviceExceptionDto, bool]):
-    required_permission = Permission.USERS_UNBLOCK
+    required_permission = Permission.TRIAL_DEVICES_EXCEPTION
 
     def __init__(
         self,
@@ -31,7 +31,8 @@ class SetTrialDeviceExceptionUseCase(UseCase[TrialDeviceExceptionDto, bool]):
         self._events = event_publisher
 
     async def _execute(self, actor: Actor, data: TrialDeviceExceptionDto) -> bool:
-        PermissionPolicy.require(actor, Permission.BLACKLIST_MATCHES_VIEW)
+        PermissionPolicy.require(actor, Permission.USERS_UNBLOCK)
+        PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)
         PermissionPolicy.require(actor, Permission.BLACKLIST_SETTINGS_UPDATE)
         async with self._uow:
             user = await get_visible_target(self._users, actor, data.user_id, for_update=True)

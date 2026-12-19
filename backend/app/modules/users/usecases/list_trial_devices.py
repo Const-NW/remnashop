@@ -7,7 +7,7 @@ from app.modules.users.repository import UserRepository
 
 
 class ListTrialDevicesUseCase(UseCase[TrialDeviceFilterDto, TrialDevicePageDto]):
-    required_permission = Permission.BLACKLIST_MATCHES_VIEW
+    required_permission = Permission.TRIAL_DEVICES_VIEW
 
     def __init__(self, user_repository: UserRepository, uow: UnitOfWork) -> None:
         self._users = user_repository

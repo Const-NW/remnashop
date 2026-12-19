@@ -17,7 +17,7 @@ from app.modules.users import UserRepository
 class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
     """A manual inventory pass never enters the webhook enforcement path."""
 
-    required_permission = Permission.BLACKLIST_MATCHES_VIEW
+    required_permission = Permission.TRIAL_DEVICES_SCAN
 
     def __init__(
         self, remnawave_sdk: RemnawaveSDK, user_repository: UserRepository, uow: UnitOfWork
@@ -48,6 +48,7 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
         return offset, devices
 
     async def _execute(self, actor: Actor, data: None) -> TrialScanDto:
+        PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)
         PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DEVICES_VIEW)
         try:
             count, groups = await self._inventory()

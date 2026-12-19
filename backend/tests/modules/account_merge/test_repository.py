@@ -22,6 +22,7 @@ from app.core.db.models import (
     Referral,
     Transaction,
 )
+from app.core.db.models.trial_device_history import TrialDeviceHistory
 from app.core.enums import (
     BroadcastCategory,
     BroadcastChannel,
@@ -62,6 +63,43 @@ def test_every_user_fk_is_classified() -> None:
     }
 
     assert fks == REASSIGNED_USER_FKS | UNTOUCHED_USER_FKS
+
+
+async def test_reassign_keeps_first_trial_per_device(
+    session: AsyncSession, user_repository: UserRepository, merge_repository
+) -> None:
+    source = await user_repository.create(CreateUserDto(name="s"))
+    target = await user_repository.create(CreateUserDto(name="t"))
+    now = datetime.now(timezone.utc)
+    early = now - timedelta(days=1)
+    for digest, owner, trial, seen in [
+        (b"a", source.id, 1, early),
+        (b"a", target.id, 2, now),
+        (b"b", source.id, 3, now),
+        (b"b", target.id, 4, early),
+        (b"c", source.id, 5, now),
+        (b"d", target.id, 6, now),
+        (b"e", source.id, 7, now),
+        (b"e", target.id, 8, now),
+    ]:
+        session.add(
+            TrialDeviceHistory(digest=digest, user_id=owner, trial_id=trial, observed_at=seen)
+        )
+    await session.flush()
+    await merge_repository.reassign(source.id, target.id, {})
+    h = TrialDeviceHistory
+    rows = await session.execute(
+        select(h.user_id, h.digest, h.trial_id, h.observed_at)
+        .where(h.user_id.in_([source.id, target.id]))
+        .order_by(h.digest)
+    )
+    assert rows.all() == [
+        (target.id, b"a", 1, early),
+        (target.id, b"b", 4, early),
+        (target.id, b"c", 5, now),
+        (target.id, b"d", 6, now),
+        (target.id, b"e", 8, now),
+    ]
 
 
 async def test_reassign_drops_mutual_referral(

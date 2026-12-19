@@ -19,7 +19,7 @@ from app.modules.users import (
 
 
 class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
-    required_permission = Permission.USERS_BLOCK
+    required_permission = Permission.TRIAL_DEVICES_BLOCK
 
     def __init__(
         self,
@@ -34,7 +34,8 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
         self._events = event_publisher
 
     async def _execute(self, actor: Actor, data: BlockTrialDeviceDto) -> None:
-        PermissionPolicy.require(actor, Permission.BLACKLIST_MATCHES_VIEW)
+        PermissionPolicy.require(actor, Permission.USERS_BLOCK)
+        PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)
         if data.action is BlacklistSubscriptionAction.DELETE:
             PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DELETE)
         elif data.action is BlacklistSubscriptionAction.DISABLE:
