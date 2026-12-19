@@ -3077,6 +3077,19 @@
     }
   },
   "blacklist": {
+    "devices": {
+      "title": "HWID blocks",
+      "hint": "Only accounts blocked for repeat trials appear here. Exceptions apply to one account, not the entire device.",
+      "blocked": "Blocked",
+      "allowed": "Exceptions",
+      "allow": "Add exception",
+      "restore": "Resume checks",
+      "confirmAllow": "Lift the HWID block and exempt this account from future checks? Other blocks remain. Disabled or deleted subscriptions will not be restored.",
+      "confirmRestore": "Resume checks for this account on new device additions? This will not block the account now.",
+      "stillBlocked": "Exception added. The account remains blacklisted.",
+      "empty": "No entries",
+      "subscription": "Subscription #{{id}}"
+    },
     "trialDevice": {
       "label": "Block repeat trials by HWID",
       "description": "Block the newer trial account when a device appears on multiple trials within 30 days. When off, only warnings are logged. Different people may share a device.",

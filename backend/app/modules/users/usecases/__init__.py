@@ -14,6 +14,7 @@ from app.modules.users.usecases.get_user_list_stats import GetUserListStatsUseCa
 from app.modules.users.usecases.get_user_registration import GetUserRegistrationUseCase
 from app.modules.users.usecases.list_admins import ListAdminsUseCase
 from app.modules.users.usecases.list_blacklist_matches import ListBlacklistMatchesUseCase
+from app.modules.users.usecases.list_trial_devices import ListTrialDevicesUseCase
 from app.modules.users.usecases.list_users import ListUsersUseCase
 from app.modules.users.usecases.promote_to_admin import PromoteToAdminUseCase
 from app.modules.users.usecases.register_cabinet_user import RegisterCabinetUserUseCase
@@ -21,6 +22,7 @@ from app.modules.users.usecases.register_telegram_user import RegisterTelegramUs
 from app.modules.users.usecases.reset_bot_menu import ResetBotMenuUseCase
 from app.modules.users.usecases.set_bot_blocked import SetBotBlockedUseCase
 from app.modules.users.usecases.set_marketing_opt_out import SetMarketingOptOutUseCase
+from app.modules.users.usecases.set_trial_device_exception import SetTrialDeviceExceptionUseCase
 from app.modules.users.usecases.set_user_discount import SetUserDiscountUseCase
 from app.modules.users.usecases.set_user_markup import SetUserMarkupUseCase
 from app.modules.users.usecases.set_user_trial_availability import (
@@ -52,6 +54,7 @@ __all__ = [
     "GetUserUseCase",
     "ListAdminsUseCase",
     "ListBlacklistMatchesUseCase",
+    "ListTrialDevicesUseCase",
     "ListUsersUseCase",
     "PromoteToAdminUseCase",
     "RegisterCabinetUserUseCase",
@@ -59,6 +62,7 @@ __all__ = [
     "ResetBotMenuUseCase",
     "SetBotBlockedUseCase",
     "SetMarketingOptOutUseCase",
+    "SetTrialDeviceExceptionUseCase",
     "SetUserDiscountDto",
     "SetUserDiscountUseCase",
     "SetUserMarkupUseCase",

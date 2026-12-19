@@ -92,6 +92,8 @@ class User(BaseSql, TimestampMixin):
     language: Mapped[Locale]
 
     is_blocked: Mapped[bool]
+    trial_device_block_id: Mapped[Optional[int]]
+    trial_device_exempt: Mapped[bool] = mapped_column(default=False, server_default="false")
     # set when someone else generated the password; cleared by the user's own change
     password_change_required: Mapped[bool] = mapped_column(default=False, server_default="false")
     # the account handed to a payment provider's site review (cabinet_auth_settings.review_*)

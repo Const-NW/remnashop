@@ -6502,6 +6502,40 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** TrialDeviceExceptionRequest */
+        TrialDeviceExceptionRequest: {
+            /** Block Id */
+            block_id?: number | null;
+            /** Exempt */
+            exempt: boolean;
+        };
+        /** TrialDeviceExceptionResponse */
+        TrialDeviceExceptionResponse: {
+            /** Is Blocked */
+            is_blocked: boolean;
+        };
+        /** TrialDevicePageResponse */
+        TrialDevicePageResponse: {
+            /** Items */
+            items: components["schemas"]["TrialDeviceUserResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** TrialDeviceUserResponse */
+        TrialDeviceUserResponse: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Telegram Id */
+            telegram_id: number | null;
+            /** Trial Device Block Id */
+            trial_device_block_id: number | null;
+            /** Username */
+            username: string | null;
+        };
         /** TrialResponse */
         TrialResponse: {
             currency: components["schemas"]["Currency"] | null;

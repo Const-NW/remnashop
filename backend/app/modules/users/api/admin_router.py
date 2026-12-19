@@ -27,6 +27,9 @@ from app.modules.users.api.schemas import (
     SetDiscountRequest,
     SetMarkupRequest,
     SetTrialAvailabilityRequest,
+    TrialDeviceExceptionRequest,
+    TrialDeviceExceptionResponse,
+    TrialDevicePageResponse,
     UnblockBlacklistMatchesResponse,
     UpdateAdminRequest,
     UpdateSecurityRequest,
@@ -52,6 +55,8 @@ from app.modules.users.dto import (
     SetUserDiscountDto,
     SetUserMarkupDto,
     SetUserTrialAvailabilityDto,
+    TrialDeviceExceptionDto,
+    TrialDeviceFilterDto,
     UnbindTelegramDto,
     UnblockBlacklistMatchesDto,
     UnblockUserDto,
@@ -80,9 +85,11 @@ from app.modules.users.usecases import (
     GetUserUseCase,
     ListAdminsUseCase,
     ListBlacklistMatchesUseCase,
+    ListTrialDevicesUseCase,
     ListUsersUseCase,
     PromoteToAdminUseCase,
     ResetBotMenuUseCase,
+    SetTrialDeviceExceptionUseCase,
     SetUserDiscountUseCase,
     SetUserMarkupUseCase,
     SetUserTrialAvailabilityUseCase,
@@ -222,6 +229,47 @@ async def get_user_summary(
 ) -> UserListStatsResponse:
     stats = await use_case(actor, GetUserListStatsDto(include_staff=include_staff))
     return UserListStatsResponse.model_validate(stats, from_attributes=True)
+
+
+@router.get("/trial-devices", response_model=TrialDevicePageResponse)
+@inject
+async def list_trial_devices(
+    use_case: FromDishka[ListTrialDevicesUseCase],
+    actor: Actor = Depends(require_admin),
+    exempt: bool = False,
+    search: Optional[str] = Query(None, max_length=SEARCH_MAX_LENGTH),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+) -> TrialDevicePageResponse:
+    result = await use_case(
+        actor, TrialDeviceFilterDto(exempt=exempt, search=search, page=page, page_size=page_size)
+    )
+    return TrialDevicePageResponse.model_validate(result, from_attributes=True)
+
+
+@router.post(
+    "/{user_id:int}/actions/trial-device-exception",
+    response_model=TrialDeviceExceptionResponse,
+    responses=error_responses(404),
+)
+@inject
+async def set_trial_device_exception(
+    user_id: int,
+    payload: TrialDeviceExceptionRequest,
+    request: Request,
+    use_case: FromDishka[SetTrialDeviceExceptionUseCase],
+    actor: Actor = Depends(require_admin),
+) -> TrialDeviceExceptionResponse:
+    blocked = await use_case(
+        actor,
+        TrialDeviceExceptionDto(
+            user_id=user_id,
+            exempt=payload.exempt,
+            block_id=payload.block_id,
+            client_ip=resolve_client_ip(request),
+        ),
+    )
+    return TrialDeviceExceptionResponse(is_blocked=blocked)
 
 
 @router.get("/blacklist-matches", response_model=BlacklistMatchPageResponse)

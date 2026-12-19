@@ -21307,6 +21307,130 @@
         "title": "TrialDayBucketResponse",
         "type": "object"
       },
+      "TrialDeviceExceptionRequest": {
+        "properties": {
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "exempt": {
+            "title": "Exempt",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exempt"
+        ],
+        "title": "TrialDeviceExceptionRequest",
+        "type": "object"
+      },
+      "TrialDeviceExceptionResponse": {
+        "properties": {
+          "is_blocked": {
+            "title": "Is Blocked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_blocked"
+        ],
+        "title": "TrialDeviceExceptionResponse",
+        "type": "object"
+      },
+      "TrialDevicePageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrialDeviceUserResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TrialDevicePageResponse",
+        "type": "object"
+      },
+      "TrialDeviceUserResponse": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "telegram_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Id"
+          },
+          "trial_device_block_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Device Block Id"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "username",
+          "email",
+          "telegram_id",
+          "trial_device_block_id"
+        ],
+        "title": "TrialDeviceUserResponse",
+        "type": "object"
+      },
       "TrialResponse": {
         "properties": {
           "currency": {

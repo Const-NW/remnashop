@@ -11,6 +11,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    op.add_column("users", sa.Column("trial_device_block_id", sa.Integer(), nullable=True))
+    op.add_column(
+        "users",
+        sa.Column("trial_device_exempt", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
     op.add_column(
         "blacklist_settings",
         sa.Column(
@@ -29,5 +34,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_column("users", "trial_device_exempt")
+    op.drop_column("users", "trial_device_block_id")
     op.drop_column("blacklist_settings", "trial_device_action")
     op.drop_column("blacklist_settings", "trial_device_block_enabled")

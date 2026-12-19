@@ -200,3 +200,26 @@ class AdminListResponse(ResponseModel):
     items: list[AdminResponse]
     total: int
     customer_sign_in_ids: list[int]
+
+
+class TrialDeviceUserResponse(ResponseModel):
+    id: int
+    name: str
+    username: Optional[str]
+    email: Optional[str]
+    telegram_id: Optional[int]
+    trial_device_block_id: Optional[int]
+
+
+class TrialDevicePageResponse(ResponseModel):
+    items: list[TrialDeviceUserResponse]
+    total: int
+
+
+class TrialDeviceExceptionRequest(BaseModel):
+    exempt: bool
+    block_id: Optional[int] = None
+
+
+class TrialDeviceExceptionResponse(ResponseModel):
+    is_blocked: bool

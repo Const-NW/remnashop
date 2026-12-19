@@ -259,6 +259,7 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             and isinstance(event, SubscriptionDeviceAddedEvent)
             and owner.role is Role.USER
             and not owner.is_review_account
+            and not owner.trial_device_exempt
         ):
             await self._check_trial_device(event.hwid, subscription.user_id, subscription.id)
 
@@ -287,6 +288,7 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 owner is None
                 or owner.role is not Role.USER
                 or owner.is_blocked
+                or owner.trial_device_exempt
                 or owner.is_review_account
             ):
                 return
@@ -304,7 +306,9 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 return
             # Scope the block to this account. Never blacklist a shared HWID or
             # add identity-wide entries based on a client-supplied identifier.
-            await self._user_repository.set_blocked(user_id, True)
+            await self._user_repository.set_blocked(
+                user_id, True, trial_device_block_id=subscription_id
+            )
             await self._event_publisher.publish(
                 BlacklistReconciledEvent(
                     blocked_user_ids=[user_id], trial_subscription_id=subscription_id

@@ -40,6 +40,7 @@ import { formatDateTime } from "@shared/lib/relative-time";
 
 import { BlacklistCard } from "./BlacklistCard";
 import { BlacklistMatchesCard } from "./BlacklistMatchesCard";
+import { TrialDevicesCard } from "./TrialDevicesCard";
 import { BlacklistSubscriptionsRow } from "./BlacklistSubscriptionsRow";
 
 // Sync is fire-and-forget on the backend; refetching after a short delay
@@ -104,6 +105,12 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
           setSources={setSources}
           permissions={permissions}
           onSynced={handleSynced}
+        />
+      )}
+      {canViewMatches && (
+        <TrialDevicesCard
+          canEdit={permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
+          onChanged={reloadMatches}
         />
       )}
       <ManualEntriesCard state={blacklistState} permissions={permissions} onChanged={handleBlacklistChanged} />

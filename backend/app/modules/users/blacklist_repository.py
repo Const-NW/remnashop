@@ -90,7 +90,7 @@ class UserBlacklistRepository:
                 User.is_blocked.is_(True),
                 identity_filter(telegram_ids, emails),
             )
-            .values(is_blocked=False)
+            .values(is_blocked=False, trial_device_block_id=None)
         )
         result = await self.session.execute(stmt)
         return cast(CursorResult, result).rowcount

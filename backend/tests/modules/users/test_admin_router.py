@@ -917,3 +917,43 @@ async def test_registration_snapshot_is_shown_with_its_browser(
     assert body["source"] == "CABINET_EMAIL"
     assert body["ip_address"] == "203.0.113.9"
     assert body["browser"] == "Chrome on macOS"
+
+
+@pytest.mark.parametrize("listed", [False, True])
+async def test_trial_device_exception_preserves_other_blocks(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    blacklist_repository: BlacklistRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+    listed: bool,
+) -> None:
+    _, token = await _owner_token(user_repository, session_repository, uow, config)
+    headers = {"Authorization": f"Bearer {token}"}
+    async with uow:
+        user = await user_repository.create(CreateUserDto(name="Example", telegram_id=81123))
+        manual = await user_repository.create(CreateUserDto(name="Manual", telegram_id=81124))
+        await user_repository.set_blocked(user.id, True, trial_device_block_id=77)
+        await user_repository.set_blocked(manual.id, True)
+        if listed:
+            await blacklist_repository.add_entry(BlacklistKind.TELEGRAM_ID, "81123")
+
+    url = "/api/v1/users/trial-devices"
+    page = (await client.get(url, headers=headers)).json()
+    assert page["total"] == 1
+    assert page["items"][0]["trial_device_block_id"] == 77
+    endpoint = f"/api/v1/users/{user.id}/actions/trial-device-exception"
+    stale = await client.post(endpoint, headers=headers, json={"exempt": True, "block_id": 76})
+    assert stale.status_code == 404
+    response = await client.post(endpoint, headers=headers, json={"exempt": True, "block_id": 77})
+    assert response.json() == {"is_blocked": listed}
+    assert (await client.get(url, headers=headers)).json()["total"] == 0
+    exceptions = (await client.get(url + "?exempt=true&search=Example", headers=headers)).json()
+    assert exceptions["items"][0]["id"] == user.id
+    reset = await client.post(endpoint, headers=headers, json={"exempt": False})
+    assert reset.json() == {"is_blocked": listed}
+    assert (await client.get(url + "?exempt=true", headers=headers)).json()["total"] == 0
+    assert await blacklist_repository.is_blacklisted_telegram_id(81123) is listed
+    other = await user_repository.find_by_id(manual.id)
+    assert other is not None and other.is_blocked

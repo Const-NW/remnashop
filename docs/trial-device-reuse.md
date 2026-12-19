@@ -25,3 +25,21 @@ No restart or inventory scan is needed. Only new matches trigger a block.
   permanent blacklist by this check.
 * To stop further automatic blocks, turn off the switch. Review previously blocked accounts manually. Unblocking
   an account does not restore disabled or deleted subscriptions.
+
+## Reviewing blocks
+
+Under Blacklist, open HWID blocks. Search by account ID, Telegram ID, name,
+username or email. The Blocked tab lists current automatic blocks with the
+subscription ID responsible. It does not infer past blocks from an IP or HWID.
+Use Add exception to clear that automatic block for this account and skip
+future trial device checks. Manual and source-list matches still block access.
+This does not grant another trial or restore a disabled or deleted subscription.
+
+Under Exceptions, Resume checks removes the exemption without blocking anyone
+immediately. Checks apply to newly observed matches. Existing Redis history
+is not reset. Read access requires BLACKLIST_MATCHES_VIEW. Changes also
+require USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
+
+This revision extends the unreleased migration 1078. Testers of the earlier
+PR snapshot should use a fresh test database. Downgrading loses the policy,
+block provenance and exceptions, without undoing existing account blocks.

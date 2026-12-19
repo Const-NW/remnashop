@@ -77,6 +77,8 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
             if (
                 user is None
                 or not user.is_blocked
+                or user.trial_device_block_id != trial_id
+                or user.trial_device_exempt
                 or user.role is not Role.USER
                 or user.is_review_account
             ):

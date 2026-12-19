@@ -43,6 +43,8 @@ from app.modules.users.dto import (
     FirstTouchDto,
     PromoteAdminDto,
     RegistrationSnapshotDto,
+    TrialDeviceFilterDto,
+    TrialDevicePageDto,
     UpdateUserDto,
     UserDto,
     UserListItemDto,
@@ -706,11 +708,44 @@ class UserRepository:
         await self.session.refresh(db_user)
         return self._to_dto(db_user)
 
-    async def set_blocked(self, user_id: int, is_blocked: bool) -> Optional[UserDto]:
+    async def trial_device_page(self, data: TrialDeviceFilterDto) -> TrialDevicePageDto:
+        filters = [User.role == Role.USER, User.deleted_at.is_(None)]
+        if data.exempt:
+            filters.append(User.trial_device_exempt.is_(True))
+        else:
+            filters.extend([User.trial_device_block_id.is_not(None), User.is_blocked.is_(True)])
+        if data.search:
+            filters.append(user_search_filter(data.search, include_login=False))
+        total = await self.session.scalar(select(func.count()).select_from(User).where(*filters))
+        rows = await self.session.scalars(
+            select(User)
+            .where(*filters)
+            .order_by(User.id.desc())
+            .offset((data.page - 1) * data.page_size)
+            .limit(data.page_size)
+        )
+        return TrialDevicePageDto(items=[self._to_dto(row) for row in rows], total=total or 0)
+
+    async def set_trial_device_exception(
+        self, user_id: int, exempt: bool, *, keep_block: bool
+    ) -> UserDto:
+        row = await self.session.get_one(User, user_id)
+        row.trial_device_exempt = exempt
+        if exempt:
+            row.trial_device_block_id = None
+            row.is_blocked = keep_block
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_dto(row)
+
+    async def set_blocked(
+        self, user_id: int, is_blocked: bool, *, trial_device_block_id: Optional[int] = None
+    ) -> Optional[UserDto]:
         db_user = await self.session.get(User, user_id)
         if db_user is None:
             return None
         db_user.is_blocked = is_blocked
+        db_user.trial_device_block_id = trial_device_block_id
         await self.session.flush()
         await self.session.refresh(db_user)
         return self._to_dto(db_user)

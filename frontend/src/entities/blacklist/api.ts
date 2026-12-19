@@ -93,3 +93,18 @@ export function listBlacklistMatches(
 export function unblockBlacklistMatches(): Promise<ApiSchema<"UnblockBlacklistMatchesResponse">> {
   return apiPost<ApiSchema<"UnblockBlacklistMatchesResponse">, Record<string, never>>("/users/bulk/unblock-blacklist-matches", {});
 }
+
+
+export type TrialDeviceUser = ApiSchema<"TrialDeviceUserResponse">;
+
+export function listTrialDevices(exempt: boolean, page: number, search: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ exempt: String(exempt), page: String(page), page_size: "10", search });
+  return apiGet<ApiSchema<"TrialDevicePageResponse">>(`/users/trial-devices?${params}`, signal);
+}
+
+export function setTrialDeviceException(user: TrialDeviceUser, exempt: boolean) {
+  return apiPost<ApiSchema<"TrialDeviceExceptionResponse">, ApiSchema<"TrialDeviceExceptionRequest">>(
+    `/users/${user.id}/actions/trial-device-exception`,
+    { exempt, block_id: user.trial_device_block_id },
+  );
+}

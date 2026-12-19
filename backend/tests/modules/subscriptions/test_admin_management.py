@@ -1877,7 +1877,7 @@ async def test_trial_device_policy_is_independent_of_blacklist(
     trial = await _channel_guarded_trial(
         grant_use_case, user_repository, plan_repository, session, uow, 9957
     )
-    await user_repository.set_blocked(trial.user_id, True)
+    await user_repository.set_blocked(trial.user_id, True, trial_device_block_id=trial.id)
     repo = BlacklistRepository(session)
     assert not (await repo.get_settings()).trial_device_block_enabled
     await repo.update_settings(UpdateBlacklistSettingsDto(trial_device_action=action))
