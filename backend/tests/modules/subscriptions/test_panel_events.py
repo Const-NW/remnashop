@@ -19,6 +19,7 @@ from remnapy.models.webhook import (
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import AppConfig
 from app.core.constants import REDIS_KEY_PREFIX
 from app.core.db.models import EventOutboxEntry
 from app.core.db.uow import UnitOfWork
@@ -45,12 +46,12 @@ def _payload(event: str, data: Any, meta: Optional[WebhookMetaDto] = None) -> We
     return WebhookPayloadDto.model_construct(event=event, timestamp=_NOW, data=data, meta=meta)
 
 
-def _device() -> UserHwidDeviceEventDto:
+def _device(rw_id: int = _RW_ID) -> UserHwidDeviceEventDto:
     device = HwidUserDeviceDto.model_construct(
         hwid="hw-1", platform="iOS", device_model="iPhone", os_version="18", request_ip="1.2.3.4"
     )
     return UserHwidDeviceEventDto.model_construct(
-        data=type("D", (), {"user": _user(), "hwid_user_device": device})()
+        data=type("D", (), {"user": _user(rw_id), "hwid_user_device": device})()
     )
 
 
@@ -120,7 +121,7 @@ async def test_customer_webhook_publishes_for_the_owner(
         subscription_repository, user_repository, telegram_id=_RW_ID, remnawave_user_id=_RW_ID
     )
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -171,7 +172,7 @@ async def test_infrastructure_webhook_publishes_a_system_event(
     event_type: str,
 ) -> None:
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -207,7 +208,7 @@ async def test_skipped_webhooks_publish_nothing(
         subscription_repository, user_repository, telegram_id=_RW_ID, remnawave_user_id=_RW_ID
     )
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -228,7 +229,7 @@ async def test_repeated_torrent_reports_publish_once_per_episode(
     )
     key = f"{REDIS_KEY_PREFIX}torrent_report_seen:{subscription.id}"
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
     report = PublishPanelEventDto(payload=_payload("torrent_blocker.report", _torrent()))
 
@@ -242,3 +243,58 @@ async def test_repeated_torrent_reports_publish_once_per_episode(
     await redis.delete(key)
     await use_case.system(report)
     assert len(await _rows(session)) == 2
+
+
+@pytest.mark.parametrize(
+    ("enabled", "trial", "expected"),
+    [(False, True, False), (True, False, False), (True, True, True)],
+)
+async def test_reused_device_blocks_only_the_new_trial_when_enabled(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    redis: Redis,
+    config: AppConfig,
+    enabled: bool,
+    trial: bool,
+    expected: bool,
+) -> None:
+    earlier = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=_RW_ID - 1,
+        remnawave_user_id=_RW_ID - 1,
+        is_trial=True,
+    )
+    later = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=_RW_ID,
+        remnawave_user_id=_RW_ID,
+        is_trial=trial,
+    )
+    use_case = PublishPanelEventUseCase(
+        subscription_repository,
+        user_repository,
+        uow,
+        event_publisher,
+        redis,
+        config.model_copy(update={"block_reused_trial_device": enabled}),
+    )
+    for rw_id in (_RW_ID - 1, _RW_ID, _RW_ID):
+        device = _device(rw_id)
+        await use_case.system(
+            PublishPanelEventDto(payload=_payload("user_hwid_devices.added", device))
+        )
+    first = await user_repository.find_by_id(earlier.user_id)
+    second = await user_repository.find_by_id(later.user_id)
+    assert first is not None and not first.is_blocked
+    assert second is not None and second.is_blocked is expected
+    blocks = [
+        r.payload["blocked_user_ids"]
+        for r in await _rows(session)
+        if r.event_type == "BlacklistReconciledEvent"
+    ]
+    assert blocks == ([[later.user_id]] if expected else [])

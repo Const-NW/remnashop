@@ -60,7 +60,7 @@ def _use_case(
         SettingsRepository(subscription_repository.session),
     )
     publish = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
     session = subscription_repository.session
     sdk = RemnawaveSDK(
@@ -216,7 +216,7 @@ async def test_deleted_subscription_publishes_nothing(
         status=SubscriptionStatus.DELETED,
     )
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis
+        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
     )
     payload = WebhookPayloadDto.model_construct(
         event="user.expired",

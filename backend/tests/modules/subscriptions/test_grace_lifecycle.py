@@ -105,7 +105,9 @@ class _Grace:
         self.restore = RestoreDuePanelConfigsUseCase(
             subscriptions, SettingsRepository(session), sdk, uow
         )
-        publish = PublishPanelEventUseCase(subscriptions, users, uow, publisher, redis)
+        publish = PublishPanelEventUseCase(
+            subscriptions, users, uow, publisher, redis, AppConfig.get()
+        )
         self.webhook = ProcessRemnawaveWebhookUseCase(
             sync,
             publish,
