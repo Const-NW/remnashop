@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { listTrialDevices, setTrialDeviceException, type TrialDeviceUser } from "@entities/blacklist/api";
 import { getErrorMessage } from "@shared/api/http";
+import { useOpenEntity } from "@shared/lib/entity-dialogs";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { useDebouncedValue } from "@shared/lib/use-debounced-value";
@@ -18,7 +19,7 @@ import { Spinner } from "@shared/ui/Spinner";
 
 import { BlacklistCard } from "./BlacklistCard";
 
-export function TrialDevicesCard({ canEdit, onChanged }: { canEdit: boolean; onChanged: () => void }) {
+export function TrialDevicesCard({ canOpen, canEdit, onChanged }: { canOpen: boolean; canEdit: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const [exempt, setExempt] = useState(false);
   const [page, setPage] = useState(1);
@@ -34,6 +35,17 @@ export function TrialDevicesCard({ canEdit, onChanged }: { canEdit: boolean; onC
   );
   const data = state.kind === "ready" ? state.data : null;
   const action = t(exempt ? "blacklist.devices.restore" : "blacklist.devices.allow");
+
+  const { openUser } = useOpenEntity();
+  const account = (id: number, label: string) => canOpen ? (
+    <button
+      type="button"
+      className="cursor-pointer break-all text-left font-semibold text-primary hover:underline"
+      onClick={() => openUser(id, { onChanged: () => { reload(); onChanged(); } })}
+    >
+      {label}
+    </button>
+  ) : <span className="break-all">{label}</span>;
 
   const save = async (user: TrialDeviceUser) => {
     setTarget(null);
@@ -74,9 +86,32 @@ export function TrialDevicesCard({ canEdit, onChanged }: { canEdit: boolean; onC
       {data && data.items.length > 0 && (
         <SectionRows>
           {data.items.map((user) => (
-            <Row key={user.id} icon={User} label={`${user.name} #${user.id}`} stackOnPhone
-              description={[user.username && `@${user.username}`, user.email, user.telegram_id && `Telegram ID ${user.telegram_id}`,
-                user.trial_device_block_id && t("blacklist.devices.subscription", { id: user.trial_device_block_id })].filter(Boolean).join(" · ")}>
+            <Row
+              key={user.id}
+              icon={User}
+              label={account(user.id, `${user.name} #${user.id}`)}
+              stackOnPhone
+              description={
+                <>
+                  <div className="break-words">
+                    {[user.username && `@${user.username}`, user.email, user.telegram_id && `Telegram ID ${user.telegram_id}`,
+                      user.trial_device_block_id && t("blacklist.devices.subscription", { id: user.trial_device_block_id })].filter(Boolean).join(" · ")}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {user.matches.length ? (
+                      <>
+                        <span>{t("blacklist.devices.matched")}</span>
+                        {user.matches.map((peer) => (
+                          <span key={peer.id} className="max-w-full rounded-xl border border-glass-border bg-tint/[0.03] px-2.5 py-1">
+                            {account(peer.id, `${peer.name || peer.username || ""} #${peer.id}`)}
+                          </span>
+                        ))}
+                      </>
+                    ) : t("blacklist.devices.unavailable")}
+                  </div>
+                </>
+              }
+            >
               {canEdit && <Button size="sm" variant="glass" disabled={saving} onClick={() => setTarget(user)}>{action}</Button>}
             </Row>
           ))}

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from hashlib import sha256
 from typing import Any, Optional
 
 import pytest
@@ -28,6 +29,7 @@ from app.modules.blacklist.dto import UpdateBlacklistSettingsDto
 from app.modules.subscriptions.dto import PublishPanelEventDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import PublishPanelEventUseCase
+from app.modules.users.dto import TrialDeviceFilterDto
 from app.modules.users.repository import UserRepository
 from tests.modules.subscriptions.factories import create_subscription
 
@@ -316,6 +318,15 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
     second = await user_repository.find_by_id(later.user_id)
     assert first is not None and not first.is_blocked
     assert second is not None and second.is_blocked is expected
+    if expected:
+        # Retain the evidence independently of the observation window.
+        digest = sha256(b"hw-1").hexdigest()
+        await redis.delete(f"{REDIS_KEY_PREFIX}trial_device:{digest}")
+        page = await user_repository.trial_device_page(
+            TrialDeviceFilterDto(exempt=False, search=None, page=1, page_size=10)
+        )
+        assert page.items[0].id == later.user_id
+        assert [peer.id for peer in page.items[0].matches] == [earlier.user_id]
     blocks = [
         r.payload["blocked_user_ids"]
         for r in await _rows(session)

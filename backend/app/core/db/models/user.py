@@ -92,6 +92,7 @@ class User(BaseSql, TimestampMixin):
     language: Mapped[Locale]
 
     is_blocked: Mapped[bool]
+    trial_device_matches: Mapped[Optional[list[int]]] = mapped_column(JSONB(none_as_null=True))
     trial_device_block_id: Mapped[Optional[int]]
     trial_device_exempt: Mapped[bool] = mapped_column(default=False, server_default="false")
     # set when someone else generated the password; cleared by the user's own change

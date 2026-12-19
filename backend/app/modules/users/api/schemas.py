@@ -202,7 +202,14 @@ class AdminListResponse(ResponseModel):
     customer_sign_in_ids: list[int]
 
 
+class TrialDeviceMatchResponse(ResponseModel):
+    id: int
+    name: str
+    username: Optional[str]
+
+
 class TrialDeviceUserResponse(ResponseModel):
+    matches: list[TrialDeviceMatchResponse]
     id: int
     name: str
     username: Optional[str]

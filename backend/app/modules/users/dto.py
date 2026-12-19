@@ -498,8 +498,26 @@ class TrialDeviceFilterDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class TrialDeviceMatchDto:
+    id: int
+    name: str
+    username: Optional[str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TrialDeviceEntryDto:
+    id: int
+    name: str
+    username: Optional[str]
+    telegram_id: Optional[int]
+    email: Optional[str]
+    trial_device_block_id: Optional[int]
+    matches: list[TrialDeviceMatchDto]
+
+
+@dataclass(frozen=True, kw_only=True)
 class TrialDevicePageDto:
-    items: list[UserDto]
+    items: list[TrialDeviceEntryDto]
     total: int
 
 

@@ -21344,6 +21344,36 @@
         "title": "TrialDeviceExceptionResponse",
         "type": "object"
       },
+      "TrialDeviceMatchResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "username"
+        ],
+        "title": "TrialDeviceMatchResponse",
+        "type": "object"
+      },
       "TrialDevicePageResponse": {
         "properties": {
           "items": {
@@ -21381,6 +21411,13 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/TrialDeviceMatchResponse"
+            },
+            "title": "Matches",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -21421,6 +21458,7 @@
           }
         },
         "required": [
+          "matches",
           "id",
           "name",
           "username",

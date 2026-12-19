@@ -43,3 +43,11 @@ require USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
 This revision extends the unreleased migration 1078. Testers of the earlier
 PR snapshot should use a fresh test database. Downgrading loses the policy,
 block provenance and exceptions, without undoing existing account blocks.
+
+
+Each block records the other shop account IDs observed on that device at
+block time, without persisting the HWID in the review list. Names are
+resolved at read time. Deleted, staff and review accounts are omitted.
+This snapshot survives Redis expiry and remains visible on the Exceptions
+tab until checks resume. It does not include later matches. With user detail
+permission, select any name to open its dashboard profile in place.

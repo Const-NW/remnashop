@@ -934,7 +934,12 @@ async def test_trial_device_exception_preserves_other_blocks(
     async with uow:
         user = await user_repository.create(CreateUserDto(name="Example", telegram_id=81123))
         manual = await user_repository.create(CreateUserDto(name="Manual", telegram_id=81124))
-        await user_repository.set_blocked(user.id, True, trial_device_block_id=77)
+        await user_repository.set_blocked(
+            user.id,
+            True,
+            trial_device_block_id=77,
+            trial_device_matches=[manual.id, user.id, 999999],
+        )
         await user_repository.set_blocked(manual.id, True)
         if listed:
             await blacklist_repository.add_entry(BlacklistKind.TELEGRAM_ID, "81123")
@@ -943,6 +948,7 @@ async def test_trial_device_exception_preserves_other_blocks(
     page = (await client.get(url, headers=headers)).json()
     assert page["total"] == 1
     assert page["items"][0]["trial_device_block_id"] == 77
+    assert page["items"][0]["matches"] == [{"id": manual.id, "name": "Manual", "username": None}]
     endpoint = f"/api/v1/users/{user.id}/actions/trial-device-exception"
     stale = await client.post(endpoint, headers=headers, json={"exempt": True, "block_id": 76})
     assert stale.status_code == 404
@@ -951,6 +957,7 @@ async def test_trial_device_exception_preserves_other_blocks(
     assert (await client.get(url, headers=headers)).json()["total"] == 0
     exceptions = (await client.get(url + "?exempt=true&search=Example", headers=headers)).json()
     assert exceptions["items"][0]["id"] == user.id
+    assert exceptions["items"][0]["matches"] == page["items"][0]["matches"]
     reset = await client.post(endpoint, headers=headers, json={"exempt": False})
     assert reset.json() == {"is_blocked": listed}
     assert (await client.get(url + "?exempt=true", headers=headers)).json()["total"] == 0

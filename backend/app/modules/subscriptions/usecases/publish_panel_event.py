@@ -186,21 +186,24 @@ def _user_event(
     return None
 
 
-async def observe_trial_device(redis: Redis, hwid: str, user_id: int, subscription_id: int) -> int:
+async def observe_trial_device(
+    redis: Redis, hwid: str, user_id: int, subscription_id: int
+) -> list[int]:
     """Only a newly observed owner with an older trial on record is a candidate."""
     if not hwid.strip():
-        return 0
+        return []
     digest = sha256(hwid.encode()).hexdigest()
     key = f"{REDIS_KEY_PREFIX}trial_device:{digest}"
     # One transaction handles simultaneous adds and webhook retries. A fixed
     # window bounds retention even when a shared device keeps reappearing.
     async with redis.pipeline(transaction=True) as pipe:
         pipe.zadd(key, {str(user_id): subscription_id}, nx=True)
-        pipe.zcard(key)
-        pipe.zrange(key, 0, 0, withscores=True)
+        pipe.zrange(key, 0, -1, withscores=True)
         pipe.expire(key, TTL_30D, nx=True)
-        added, count, earliest, _ = await pipe.execute()
-    return int(count) if added and count > 1 and earliest[0][1] < subscription_id else 0
+        added, bindings, _ = await pipe.execute()
+    if not added or not bindings or bindings[0][1] >= subscription_id:
+        return []
+    return [int(member) for member, _ in bindings if int(member) != user_id]
 
 
 class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
@@ -272,13 +275,15 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
         if owners:
             logger.warning(
                 "Trial device shared by {} accounts in the current window (subscription {})",
-                owners,
+                len(owners) + 1,
                 subscription_id,
             )
 
-            await self._block_trial_owner(user_id, subscription_id)
+            await self._block_trial_owner(user_id, subscription_id, owners)
 
-    async def _block_trial_owner(self, user_id: int, subscription_id: int) -> None:
+    async def _block_trial_owner(
+        self, user_id: int, subscription_id: int, owners: list[int]
+    ) -> None:
         # A delayed webhook may now refer to an upgraded or transferred subscription.
         async with self._uow:
             if not (await self._blacklist_repository.get_settings()).trial_device_block_enabled:
@@ -307,7 +312,7 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             # Scope the block to this account. Never blacklist a shared HWID or
             # add identity-wide entries based on a client-supplied identifier.
             await self._user_repository.set_blocked(
-                user_id, True, trial_device_block_id=subscription_id
+                user_id, True, trial_device_block_id=subscription_id, trial_device_matches=owners
             )
             await self._event_publisher.publish(
                 BlacklistReconciledEvent(

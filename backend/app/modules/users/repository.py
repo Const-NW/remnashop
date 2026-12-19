@@ -43,7 +43,9 @@ from app.modules.users.dto import (
     FirstTouchDto,
     PromoteAdminDto,
     RegistrationSnapshotDto,
+    TrialDeviceEntryDto,
     TrialDeviceFilterDto,
+    TrialDeviceMatchDto,
     TrialDevicePageDto,
     UpdateUserDto,
     UserDto,
@@ -724,7 +726,39 @@ class UserRepository:
             .offset((data.page - 1) * data.page_size)
             .limit(data.page_size)
         )
-        return TrialDevicePageDto(items=[self._to_dto(row) for row in rows], total=total or 0)
+        page = rows.all()
+        ids = {uid for row in page for uid in (row.trial_device_matches or [])}
+        matches: dict[int, TrialDeviceMatchDto] = {}
+        if ids:
+            peers = await self.session.execute(
+                select(User.id, User.name, User.username).where(
+                    in_ids(User.id, ids),
+                    User.role == Role.USER,
+                    User.deleted_at.is_(None),
+                    User.is_review_account.is_(False),
+                )
+            )
+            matches = {
+                uid: TrialDeviceMatchDto(id=uid, name=name, username=username)
+                for uid, name, username in peers
+            }
+        items = [
+            TrialDeviceEntryDto(
+                id=row.id,
+                name=row.name,
+                username=row.username,
+                telegram_id=row.telegram_id,
+                email=row.email,
+                trial_device_block_id=row.trial_device_block_id,
+                matches=[
+                    matches[uid]
+                    for uid in (row.trial_device_matches or [])
+                    if uid != row.id and uid in matches
+                ],
+            )
+            for row in page
+        ]
+        return TrialDevicePageDto(items=items, total=total or 0)
 
     async def set_trial_device_exception(
         self, user_id: int, exempt: bool, *, keep_block: bool
@@ -734,18 +768,27 @@ class UserRepository:
         if exempt:
             row.trial_device_block_id = None
             row.is_blocked = keep_block
+        else:
+            row.trial_device_matches = None
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_dto(row)
 
     async def set_blocked(
-        self, user_id: int, is_blocked: bool, *, trial_device_block_id: Optional[int] = None
+        self,
+        user_id: int,
+        is_blocked: bool,
+        *,
+        trial_device_block_id: Optional[int] = None,
+        trial_device_matches: Optional[list[int]] = None,
     ) -> Optional[UserDto]:
         db_user = await self.session.get(User, user_id)
         if db_user is None:
             return None
         db_user.is_blocked = is_blocked
         db_user.trial_device_block_id = trial_device_block_id
+        if not db_user.trial_device_exempt:
+            db_user.trial_device_matches = trial_device_matches
         await self.session.flush()
         await self.session.refresh(db_user)
         return self._to_dto(db_user)

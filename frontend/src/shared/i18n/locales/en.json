@@ -3079,6 +3079,8 @@
   "blacklist": {
     "devices": {
       "title": "HWID blocks",
+      "matched": "Matching accounts at block time",
+      "unavailable": "No matching accounts available",
       "hint": "Only accounts blocked for repeat trials appear here. Exceptions apply to one account, not the entire device.",
       "blocked": "Blocked",
       "allowed": "Exceptions",

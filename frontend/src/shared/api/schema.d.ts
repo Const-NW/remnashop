@@ -6514,6 +6514,15 @@ export interface components {
             /** Is Blocked */
             is_blocked: boolean;
         };
+        /** TrialDeviceMatchResponse */
+        TrialDeviceMatchResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Username */
+            username: string | null;
+        };
         /** TrialDevicePageResponse */
         TrialDevicePageResponse: {
             /** Items */
@@ -6527,6 +6536,8 @@ export interface components {
             email: string | null;
             /** Id */
             id: number;
+            /** Matches */
+            matches: components["schemas"]["TrialDeviceMatchResponse"][];
             /** Name */
             name: string;
             /** Telegram Id */
