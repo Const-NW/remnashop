@@ -24,7 +24,6 @@ class AppConfig(BaseConfig, env_prefix="APP_"):
     domain: SecretStr
     host: str = "0.0.0.0"
     port: int = 5000
-    block_reused_trial_device: bool = False
     metrics_enabled: bool = False
     metrics_port: int = 9110
     # tells this container's processes apart on the dashboard (a second api)

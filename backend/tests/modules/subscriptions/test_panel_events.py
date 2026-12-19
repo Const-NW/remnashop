@@ -19,11 +19,12 @@ from remnapy.models.webhook import (
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import AppConfig
 from app.core.constants import REDIS_KEY_PREFIX
 from app.core.db.models import EventOutboxEntry
 from app.core.db.uow import UnitOfWork
 from app.core.ports import EventPublisher
+from app.modules.blacklist import BlacklistRepository
+from app.modules.blacklist.dto import UpdateBlacklistSettingsDto
 from app.modules.subscriptions.dto import PublishPanelEventDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import PublishPanelEventUseCase
@@ -121,7 +122,12 @@ async def test_customer_webhook_publishes_for_the_owner(
         subscription_repository, user_repository, telegram_id=_RW_ID, remnawave_user_id=_RW_ID
     )
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
+        subscription_repository,
+        user_repository,
+        uow,
+        event_publisher,
+        redis,
+        BlacklistRepository(session),
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -172,7 +178,12 @@ async def test_infrastructure_webhook_publishes_a_system_event(
     event_type: str,
 ) -> None:
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
+        subscription_repository,
+        user_repository,
+        uow,
+        event_publisher,
+        redis,
+        BlacklistRepository(session),
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -208,7 +219,12 @@ async def test_skipped_webhooks_publish_nothing(
         subscription_repository, user_repository, telegram_id=_RW_ID, remnawave_user_id=_RW_ID
     )
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
+        subscription_repository,
+        user_repository,
+        uow,
+        event_publisher,
+        redis,
+        BlacklistRepository(session),
     )
 
     await use_case.system(PublishPanelEventDto(payload=payload))
@@ -229,7 +245,12 @@ async def test_repeated_torrent_reports_publish_once_per_episode(
     )
     key = f"{REDIS_KEY_PREFIX}torrent_report_seen:{subscription.id}"
     use_case = PublishPanelEventUseCase(
-        subscription_repository, user_repository, uow, event_publisher, redis, AppConfig.get()
+        subscription_repository,
+        user_repository,
+        uow,
+        event_publisher,
+        redis,
+        BlacklistRepository(session),
     )
     report = PublishPanelEventDto(payload=_payload("torrent_blocker.report", _torrent()))
 
@@ -256,7 +277,7 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     redis: Redis,
-    config: AppConfig,
+    blacklist_repository: BlacklistRepository,
     enabled: bool,
     trial: bool,
     expected: bool,
@@ -275,13 +296,16 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         remnawave_user_id=_RW_ID,
         is_trial=trial,
     )
+    await blacklist_repository.update_settings(
+        UpdateBlacklistSettingsDto(trial_device_block_enabled=enabled)
+    )
     use_case = PublishPanelEventUseCase(
         subscription_repository,
         user_repository,
         uow,
         event_publisher,
         redis,
-        config.model_copy(update={"block_reused_trial_device": enabled}),
+        blacklist_repository,
     )
     for rw_id in (_RW_ID - 1, _RW_ID, _RW_ID):
         device = _device(rw_id)

@@ -30,8 +30,11 @@ class UpdateBlacklistSettingsUseCase(UseCase[UpdateBlacklistSettingsDto, Blackli
             settings = await self._blacklist_repository.update_settings(data)
             await self._event_publisher.publish(
                 BlacklistSettingsChangedEvent(
-                    actor=actor, subscription_action=data.subscription_action
+                    actor=actor,
+                    subscription_action=settings.subscription_action,
+                    trial_device_block_enabled=settings.trial_device_block_enabled,
+                    trial_device_action=settings.trial_device_action,
                 )
             )
-        logger.info(f"{actor.log} Set blacklist subscription action '{data.subscription_action}'")
+        logger.info(f"{actor.log} Updated blacklist and trial device settings")
         return settings

@@ -12,7 +12,9 @@ _apply_blacklist_action: Final[ApplyBlacklistSubscriptionActionDispatch] = cast(
 
 
 async def _on_blacklist_reconciled(event: BlacklistReconciledEvent, entry: StoredEvent) -> None:
-    await _apply_blacklist_action.kiq(user_ids=event.blocked_user_ids)
+    await _apply_blacklist_action.kiq(
+        user_ids=event.blocked_user_ids, trial_subscription_id=event.trial_subscription_id
+    )
 
 
 def register_subscribers(bus: EventBus) -> None:

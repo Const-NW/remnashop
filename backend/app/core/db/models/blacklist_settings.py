@@ -13,3 +13,7 @@ class BlacklistSettings(BaseSql, TimestampMixin):
     subscription_action: Mapped[BlacklistSubscriptionAction] = mapped_column(
         default=BlacklistSubscriptionAction.NONE, server_default="NONE"
     )
+    trial_device_block_enabled: Mapped[bool] = mapped_column(default=False, server_default="false")
+    trial_device_action: Mapped[BlacklistSubscriptionAction] = mapped_column(
+        default=BlacklistSubscriptionAction.NONE, server_default="NONE"
+    )

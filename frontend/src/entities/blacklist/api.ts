@@ -20,11 +20,9 @@ export function getBlacklistSettings(signal?: AbortSignal): Promise<BlacklistSet
 }
 
 export function updateBlacklistSettings(
-  subscriptionAction: BlacklistSubscriptionAction,
+  patch: ApiSchema<"UpdateBlacklistSettingsRequest">,
 ): Promise<BlacklistSettings> {
-  return apiPatch<BlacklistSettings, ApiSchema<"UpdateBlacklistSettingsRequest">>("/blacklist/settings", {
-    subscription_action: subscriptionAction,
-  });
+  return apiPatch<BlacklistSettings, ApiSchema<"UpdateBlacklistSettingsRequest">>("/blacklist/settings", patch);
 }
 
 function entryPath(kind: BlacklistKind, value: string): string {

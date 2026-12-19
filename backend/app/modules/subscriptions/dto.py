@@ -745,6 +745,7 @@ class AdminDeleteDeviceDto:
 @dataclass(frozen=True, kw_only=True)
 class ApplyBlacklistSubscriptionActionDto:
     user_ids: list[int]
+    trial_subscription_id: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)

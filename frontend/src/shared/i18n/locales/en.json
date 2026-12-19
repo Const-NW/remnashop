@@ -3077,6 +3077,17 @@
     }
   },
   "blacklist": {
+    "trialDevice": {
+      "label": "Block repeat trials by HWID",
+      "description": "Block the newer trial account when a device appears on multiple trials within 30 days. When off, only warnings are logged. Different people may share a device.",
+      "action": "Trial subscription on automatic block",
+      "hints": {
+        "NONE": "VPN access stays active. This action only applies when automatic blocking is on.",
+        "DISABLE": "Disable the trial subscription. Unblocking the account will not re-enable it.",
+        "DELETE": "Permanently delete the trial subscription."
+      },
+      "deleteConfirm": "With automatic blocking enabled, matching a device will permanently delete the new trial subscription from the shop and panel. This cannot be undone."
+    },
     "subscriptions": {
       "label": "Subscriptions on block",
       "hints": {

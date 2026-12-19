@@ -20,6 +20,7 @@ from app.core.enums import Locale, PlanType, Role, SubscriptionStatus
 from app.core.exceptions import RetryableTaskError
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.blacklist import BlacklistRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
@@ -106,7 +107,7 @@ class _Grace:
             subscriptions, SettingsRepository(session), sdk, uow
         )
         publish = PublishPanelEventUseCase(
-            subscriptions, users, uow, publisher, redis, AppConfig.get()
+            subscriptions, users, uow, publisher, redis, BlacklistRepository(session)
         )
         self.webhook = ProcessRemnawaveWebhookUseCase(
             sync,

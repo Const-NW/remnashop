@@ -18,6 +18,7 @@ class BlacklistEntryChangedEvent(ActorEvent):
 class BlacklistReconciledEvent(SystemEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     blocked_user_ids: list[int]
+    trial_subscription_id: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -31,3 +32,5 @@ class BlacklistSourceChangedEvent(ActorEvent):
 class BlacklistSettingsChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.SETTINGS
     subscription_action: BlacklistSubscriptionAction
+    trial_device_block_enabled: bool = False
+    trial_device_action: BlacklistSubscriptionAction = BlacklistSubscriptionAction.NONE

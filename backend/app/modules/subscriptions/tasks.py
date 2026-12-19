@@ -100,9 +100,15 @@ async def process_remnawave_webhook_task(
 @broker.task(retry_on_error=True, max_retries=3)
 @inject(patch_module=True)
 async def apply_blacklist_subscription_action_task(
-    user_ids: list[int], use_case: FromDishka[ApplyBlacklistSubscriptionActionUseCase]
+    user_ids: list[int],
+    use_case: FromDishka[ApplyBlacklistSubscriptionActionUseCase],
+    trial_subscription_id: Optional[int] = None,
 ) -> None:
-    await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=user_ids))
+    await use_case.system(
+        ApplyBlacklistSubscriptionActionDto(
+            user_ids=user_ids, trial_subscription_id=trial_subscription_id
+        )
+    )
 
 
 @broker.task

@@ -2,7 +2,7 @@ from loguru import logger
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
-from app.core.enums import BlacklistSubscriptionAction, SubscriptionStatus
+from app.core.enums import BlacklistSubscriptionAction, Role, SubscriptionStatus
 from app.core.usecase import UseCase
 from app.modules.blacklist import BlacklistRepository
 from app.modules.subscriptions.dto import (
@@ -10,6 +10,7 @@ from app.modules.subscriptions.dto import (
     SetSubscriptionEnabledDto,
 )
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.trial_revocation import TrialRevocationService
 from app.modules.subscriptions.usecases.delete_user_subscriptions import (
     DeleteUserSubscriptionsUseCase,
 )
@@ -32,6 +33,7 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         set_subscription_enabled_use_case: SetSubscriptionEnabledUseCase,
         delete_user_subscriptions_use_case: DeleteUserSubscriptionsUseCase,
         uow: UnitOfWork,
+        trial_revocation: TrialRevocationService,
     ) -> None:
         self._blacklist_repository = blacklist_repository
         self._user_repository = user_repository
@@ -39,8 +41,13 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         self._set_subscription_enabled_use_case = set_subscription_enabled_use_case
         self._delete_user_subscriptions_use_case = delete_user_subscriptions_use_case
         self._uow = uow
+        self._trial_revocation = trial_revocation
 
     async def _execute(self, actor: Actor, data: ApplyBlacklistSubscriptionActionDto) -> None:
+        if data.trial_subscription_id is not None:
+            for user_id in data.user_ids:
+                await self._apply_trial(actor, user_id, data.trial_subscription_id)
+            return
         async with self._uow:
             action = (await self._blacklist_repository.get_settings()).subscription_action
         if action is BlacklistSubscriptionAction.NONE:
@@ -56,6 +63,35 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         # a retry skips what is already disabled or deleted
         if failed:
             raise RuntimeError(f"Blacklist subscription {action} failed for users {failed}")
+
+    async def _apply_trial(self, actor: Actor, user_id: int, trial_id: int) -> None:
+        async with self._uow:
+            settings = await self._blacklist_repository.get_settings()
+            action = settings.trial_device_action
+            if (
+                not settings.trial_device_block_enabled
+                or action is BlacklistSubscriptionAction.NONE
+            ):
+                return
+            user = await self._user_repository.find_by_id(user_id)
+            if (
+                user is None
+                or not user.is_blocked
+                or user.role is not Role.USER
+                or user.is_review_account
+            ):
+                return
+            live = await self._subscription_repository.get_live_by_user(user_id)
+            if len(live) != 1 or live[0].id != trial_id or not live[0].is_trial:
+                return
+            if await self._subscription_repository.has_paid_subscription(user_id):
+                return
+        if action is BlacklistSubscriptionAction.DELETE:
+            await self._trial_revocation.revoke(actor, user, trial_id=trial_id)
+        elif live[0].status is not SubscriptionStatus.DISABLED:
+            await self._set_subscription_enabled_use_case.system(
+                SetSubscriptionEnabledDto(subscription_id=trial_id, enabled=False)
+            )
 
     async def _apply(self, user_id: int, action: BlacklistSubscriptionAction) -> None:
         async with self._uow:

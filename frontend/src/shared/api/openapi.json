@@ -2835,10 +2835,19 @@
         "properties": {
           "subscription_action": {
             "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          },
+          "trial_device_action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          },
+          "trial_device_block_enabled": {
+            "title": "Trial Device Block Enabled",
+            "type": "boolean"
           }
         },
         "required": [
-          "subscription_action"
+          "subscription_action",
+          "trial_device_block_enabled",
+          "trial_device_action"
         ],
         "title": "BlacklistSettingsResponse",
         "type": "object"
@@ -22051,12 +22060,37 @@
       "UpdateBlacklistSettingsRequest": {
         "properties": {
           "subscription_action": {
-            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trial_device_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trial_device_block_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Device Block Enabled"
           }
         },
-        "required": [
-          "subscription_action"
-        ],
         "title": "UpdateBlacklistSettingsRequest",
         "type": "object"
       },

@@ -1512,6 +1512,7 @@ def _blacklist_action(
         _set_enabled(subscription_repository, remnawave_sdk, event_publisher, uow),
         _delete_all(subscription_repository, remnawave_sdk, event_publisher, uow),
         uow,
+        _trial_revocation(subscription_repository, remnawave_sdk, event_publisher, uow),
     )
 
 
@@ -1849,3 +1850,54 @@ async def test_trial_revocation_events_share_terminal_state(
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
     assert trial.remnawave_user_id not in remnawave_store
     assert (await _event_types(session)).count("SubscriptionEditedEvent") == 1
+
+
+@pytest.mark.parametrize(
+    ("enabled", "action", "expected"),
+    [
+        (False, BlacklistSubscriptionAction.DELETE, SubscriptionStatus.ACTIVE),
+        (True, BlacklistSubscriptionAction.NONE, SubscriptionStatus.ACTIVE),
+        (True, BlacklistSubscriptionAction.DISABLE, SubscriptionStatus.DISABLED),
+        (True, BlacklistSubscriptionAction.DELETE, SubscriptionStatus.DELETED),
+    ],
+)
+async def test_trial_device_policy_is_independent_of_blacklist(
+    enabled: bool,
+    action: BlacklistSubscriptionAction,
+    expected: SubscriptionStatus,
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    trial = await _channel_guarded_trial(
+        grant_use_case, user_repository, plan_repository, session, uow, 9957
+    )
+    await user_repository.set_blocked(trial.user_id, True)
+    repo = BlacklistRepository(session)
+    assert not (await repo.get_settings()).trial_device_block_enabled
+    await repo.update_settings(UpdateBlacklistSettingsDto(trial_device_action=action))
+    await repo.update_settings(UpdateBlacklistSettingsDto(trial_device_block_enabled=enabled))
+    saved = await repo.update_settings(
+        UpdateBlacklistSettingsDto(subscription_action=BlacklistSubscriptionAction.DELETE)
+    )
+    assert saved.trial_device_block_enabled is enabled
+    assert saved.trial_device_action is action
+    use_case = _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow)
+    await use_case.system(
+        ApplyBlacklistSubscriptionActionDto(
+            user_ids=[trial.user_id], trial_subscription_id=trial.id + 1
+        )
+    )
+    assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.ACTIVE
+    for _ in range(2):
+        await use_case.system(
+            ApplyBlacklistSubscriptionActionDto(
+                user_ids=[trial.user_id], trial_subscription_id=trial.id
+            )
+        )
+        assert (await subscription_repository.get_by_id(trial.id)).status is expected

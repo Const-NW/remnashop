@@ -91,9 +91,7 @@ async def update_blacklist_settings(
     use_case: FromDishka[UpdateBlacklistSettingsUseCase],
     actor: Actor = Depends(require_admin),
 ) -> BlacklistSettingsResponse:
-    settings = await use_case(
-        actor, UpdateBlacklistSettingsDto(subscription_action=payload.subscription_action)
-    )
+    settings = await use_case(actor, UpdateBlacklistSettingsDto(**payload.model_dump()))
     return BlacklistSettingsResponse.model_validate(settings, from_attributes=True)
 
 

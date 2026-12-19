@@ -905,6 +905,9 @@ export interface components {
         /** BlacklistSettingsResponse */
         BlacklistSettingsResponse: {
             subscription_action: components["schemas"]["BlacklistSubscriptionAction"];
+            trial_device_action: components["schemas"]["BlacklistSubscriptionAction"];
+            /** Trial Device Block Enabled */
+            trial_device_block_enabled: boolean;
         };
         /** BlacklistSourceListResponse */
         BlacklistSourceListResponse: {
@@ -6667,7 +6670,10 @@ export interface components {
         };
         /** UpdateBlacklistSettingsRequest */
         UpdateBlacklistSettingsRequest: {
-            subscription_action: components["schemas"]["BlacklistSubscriptionAction"];
+            subscription_action?: components["schemas"]["BlacklistSubscriptionAction"] | null;
+            trial_device_action?: components["schemas"]["BlacklistSubscriptionAction"] | null;
+            /** Trial Device Block Enabled */
+            trial_device_block_enabled?: boolean | null;
         };
         /** UpdateBotCommandsRequest */
         UpdateBotCommandsRequest: {

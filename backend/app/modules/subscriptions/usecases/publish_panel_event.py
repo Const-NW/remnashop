@@ -20,7 +20,6 @@ from remnapy.models.webhook import (
 )
 
 from app.core.actor import Actor
-from app.core.config import AppConfig
 from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_30D
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SubscriptionStatus
@@ -28,7 +27,7 @@ from app.core.events import BaseEvent
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
-from app.modules.blacklist import BlacklistReconciledEvent
+from app.modules.blacklist import BlacklistReconciledEvent, BlacklistRepository
 from app.modules.subscriptions.dto import PublishPanelEventDto
 from app.modules.subscriptions.events import (
     NodeBillingDueEvent,
@@ -215,14 +214,14 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
         uow: UnitOfWork,
         event_publisher: EventPublisher,
         redis: Redis,
-        config: AppConfig,
+        blacklist_repository: BlacklistRepository,
     ) -> None:
         self._subscription_repository = subscription_repository
         self._user_repository = user_repository
         self._uow = uow
         self._event_publisher = event_publisher
         self._redis = redis
-        self._block_reuse = config.block_reused_trial_device
+        self._blacklist_repository = blacklist_repository
 
     async def _execute(self, actor: Actor, data: PublishPanelEventDto) -> None:
         payload = data.payload
@@ -276,12 +275,13 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 subscription_id,
             )
 
-            if self._block_reuse:
-                await self._block_trial_owner(user_id, subscription_id)
+            await self._block_trial_owner(user_id, subscription_id)
 
     async def _block_trial_owner(self, user_id: int, subscription_id: int) -> None:
         # A delayed webhook may now refer to an upgraded or transferred subscription.
         async with self._uow:
+            if not (await self._blacklist_repository.get_settings()).trial_device_block_enabled:
+                return
             owner = await self._user_repository.find_live_for_update(user_id)
             if (
                 owner is None
@@ -306,7 +306,9 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             # add identity-wide entries based on a client-supplied identifier.
             await self._user_repository.set_blocked(user_id, True)
             await self._event_publisher.publish(
-                BlacklistReconciledEvent(blocked_user_ids=[user_id])
+                BlacklistReconciledEvent(
+                    blocked_user_ids=[user_id], trial_subscription_id=subscription_id
+                )
             )
 
     async def _first_report(self, event: TorrentBlockerReportEvent) -> bool:

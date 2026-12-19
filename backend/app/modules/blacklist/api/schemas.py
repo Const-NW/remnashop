@@ -38,7 +38,11 @@ class BlacklistSourceListResponse(ResponseModel):
 
 class BlacklistSettingsResponse(ResponseModel):
     subscription_action: BlacklistSubscriptionAction
+    trial_device_block_enabled: bool
+    trial_device_action: BlacklistSubscriptionAction
 
 
 class UpdateBlacklistSettingsRequest(BaseModel):
-    subscription_action: BlacklistSubscriptionAction
+    subscription_action: Optional[BlacklistSubscriptionAction] = None
+    trial_device_block_enabled: Optional[bool] = None
+    trial_device_action: Optional[BlacklistSubscriptionAction] = None

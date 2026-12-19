@@ -60,7 +60,12 @@ class BlacklistRepository:
 
     async def update_settings(self, data: UpdateBlacklistSettingsDto) -> BlacklistSettingsDto:
         row = await get_or_create_singleton(self.session, BlacklistSettings, SINGLETON_ID)
-        row.subscription_action = data.subscription_action
+        if data.subscription_action is not None:
+            row.subscription_action = data.subscription_action
+        if data.trial_device_block_enabled is not None:
+            row.trial_device_block_enabled = data.trial_device_block_enabled
+        if data.trial_device_action is not None:
+            row.trial_device_action = data.trial_device_action
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_settings_dto(row)

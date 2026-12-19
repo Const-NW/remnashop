@@ -1,3 +1,5 @@
+from typing import Optional
+
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.ports import EventPublisher
@@ -24,13 +26,13 @@ class TrialRevocationService:
         self._events = event_publisher
         self._uow = uow
 
-    async def revoke(self, actor: Actor, user: UserDto) -> bool:
+    async def revoke(self, actor: Actor, user: UserDto, *, trial_id: Optional[int] = None) -> bool:
         async with self._uow:
             subscriptions = await self._subscriptions.get_live_by_user(user.id)
 
         changed = False
         for listed in subscriptions:
-            if not listed.is_trial:
+            if not listed.is_trial or (trial_id is not None and listed.id != trial_id):
                 continue
             async with self._uow:
                 trial = await self._subscriptions.get_by_id_for_update(listed.id)
