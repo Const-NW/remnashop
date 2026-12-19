@@ -1,8 +1,11 @@
 from collections.abc import Callable
 from datetime import datetime
+from hashlib import sha256
 from typing import Final, Optional
 
+from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from remnapy.models.webhook import (
     BillingNodeDto,
     LoginAttemptDto,
@@ -17,7 +20,7 @@ from remnapy.models.webhook import (
 )
 
 from app.core.actor import Actor
-from app.core.constants import REDIS_KEY_PREFIX, TTL_1H
+from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_30D
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.events import BaseEvent
@@ -182,6 +185,22 @@ def _user_event(
     return None
 
 
+async def observe_trial_device(redis: Redis, hwid: str, user_id: int) -> int:
+    """Return the owner count only for a new cross-account match in this window."""
+    if not hwid.strip():
+        return 0
+    digest = sha256(hwid.encode()).hexdigest()
+    key = f"{REDIS_KEY_PREFIX}trial_device:{digest}"
+    # One transaction handles simultaneous adds and webhook retries. A fixed
+    # window bounds retention even when a shared device keeps reappearing.
+    async with redis.pipeline(transaction=True) as pipe:
+        pipe.sadd(key, str(user_id))
+        pipe.scard(key)
+        pipe.expire(key, TTL_30D, nx=True)
+        added, count, _ = await pipe.execute()
+    return int(count) if added and count > 1 else 0
+
+
 class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
     # system-only: called from the Remnawave webhook handler
     required_permission = None
@@ -229,6 +248,23 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             if isinstance(event, TorrentBlockerReportEvent) and not await self._first_report(event):
                 return
             await self._event_publisher.publish(event)
+
+        # Observe only committed adds. A shared device is a review signal.
+        if subscription.is_trial and isinstance(event, SubscriptionDeviceAddedEvent):
+            await self._check_trial_device(event.hwid, subscription.user_id, subscription.id)
+
+    async def _check_trial_device(self, hwid: str, user_id: int, subscription_id: int) -> None:
+        try:
+            owners = await observe_trial_device(self._redis, hwid, user_id)
+        except RedisError:
+            logger.warning("Trial device check unavailable for subscription {}", subscription_id)
+            return
+        if owners:
+            logger.warning(
+                "Trial device shared by {} accounts in the current window (subscription {})",
+                owners,
+                subscription_id,
+            )
 
     async def _first_report(self, event: TorrentBlockerReportEvent) -> bool:
         # quiet until the block ends, at least an hour: a short block re-fires every few minutes
