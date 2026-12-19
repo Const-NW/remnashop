@@ -318,12 +318,14 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
     second = await user_repository.find_by_id(later.user_id)
     assert first is not None and not first.is_blocked
     assert second is not None and second.is_blocked is expected
-    if expected:
+    if trial:
         # Retain the evidence independently of the observation window.
         digest = sha256(b"hw-1").hexdigest()
         await redis.delete(f"{REDIS_KEY_PREFIX}trial_device:{digest}")
         page = await user_repository.trial_device_page(
-            TrialDeviceFilterDto(exempt=False, search=None, page=1, page_size=10)
+            TrialDeviceFilterDto(
+                exempt=False, pending=not enabled, search=None, page=1, page_size=10
+            )
         )
         assert page.items[0].id == later.user_id
         assert [peer.id for peer in page.items[0].matches] == [earlier.user_id]

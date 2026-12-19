@@ -10,6 +10,7 @@ from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN
 from app.core.dto import ResponseModel
 from app.core.enums import (
     AddOnType,
+    BlacklistSubscriptionAction,
     CreditSegmentKind,
     Currency,
     Locale,
@@ -417,3 +418,8 @@ class PanelCandidateResponse(ResponseModel):
 class UserPanelCandidatesResponse(ResponseModel):
     subscriptions: list[UserPanelSubscriptionResponse]
     candidates: list[PanelCandidateResponse]
+
+
+class BlockTrialDeviceRequest(BaseModel):
+    subscription_id: int = Field(gt=0)
+    action: BlacklistSubscriptionAction

@@ -491,6 +491,7 @@ class UnblockUserDto:
 
 @dataclass(frozen=True, kw_only=True)
 class TrialDeviceFilterDto:
+    pending: bool = False
     exempt: bool
     search: Optional[str]
     page: int

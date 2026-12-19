@@ -2947,6 +2947,24 @@
         "title": "BlacklistSubscriptionAction",
         "type": "string"
       },
+      "BlockTrialDeviceRequest": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          },
+          "subscription_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Subscription Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subscription_id",
+          "action"
+        ],
+        "title": "BlockTrialDeviceRequest",
+        "type": "object"
+      },
       "BonusDaysBalanceResponse": {
         "properties": {
           "bonus_days": {

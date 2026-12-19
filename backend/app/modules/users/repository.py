@@ -715,7 +715,9 @@ class UserRepository:
         if data.exempt:
             filters.append(User.trial_device_exempt.is_(True))
         else:
-            filters.extend([User.trial_device_block_id.is_not(None), User.is_blocked.is_(True)])
+            filters.extend(
+                [User.trial_device_block_id.is_not(None), User.is_blocked.is_(not data.pending)]
+            )
         if data.search:
             filters.append(user_search_filter(data.search, include_login=False))
         total = await self.session.scalar(select(func.count()).select_from(User).where(*filters))
@@ -759,6 +761,13 @@ class UserRepository:
             for row in page
         ]
         return TrialDevicePageDto(items=items, total=total or 0)
+
+    async def approve_trial_device_block(self, user_id: int) -> UserDto:
+        row = await self.session.get_one(User, user_id)
+        row.is_blocked = True
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_dto(row)
 
     async def set_trial_device_exception(
         self, user_id: int, exempt: bool, *, keep_block: bool

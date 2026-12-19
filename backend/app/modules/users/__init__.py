@@ -17,6 +17,7 @@ from app.modules.users.dto import (
 from app.modules.users.events import (
     CabinetUserRegisteredEvent,
     TelegramUserRegisteredEvent,
+    UserBlockChangedEvent,
     UserDeletedEvent,
 )
 from app.modules.users.last_seen import last_seen_is_stale
@@ -80,6 +81,7 @@ __all__ = [
     "SubscriptionRevoker",
     "TelegramUserRegisteredEvent",
     "UpdateUserDto",
+    "UserBlockChangedEvent",
     "UserDeletedEvent",
     "UserDto",
     "UserListItemDto",

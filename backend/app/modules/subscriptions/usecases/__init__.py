@@ -13,6 +13,7 @@ from app.modules.subscriptions.usecases.apply_blacklist_subscription_action impo
 from app.modules.subscriptions.usecases.apply_channel_membership import (
     ApplyChannelMembershipUseCase,
 )
+from app.modules.subscriptions.usecases.block_trial_device import BlockTrialDeviceUseCase
 from app.modules.subscriptions.usecases.change_subscription_plan import (
     ChangeSubscriptionPlanUseCase,
 )
@@ -110,6 +111,7 @@ __all__ = [
     "AdminReissueSubscriptionUseCase",
     "ApplyBlacklistSubscriptionActionUseCase",
     "ApplyChannelMembershipUseCase",
+    "BlockTrialDeviceUseCase",
     "ChangeSubscriptionPlanUseCase",
     "DeleteAllDevicesUseCase",
     "DeleteDeviceUseCase",

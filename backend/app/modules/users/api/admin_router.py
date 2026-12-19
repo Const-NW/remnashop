@@ -237,12 +237,16 @@ async def list_trial_devices(
     use_case: FromDishka[ListTrialDevicesUseCase],
     actor: Actor = Depends(require_admin),
     exempt: bool = False,
+    pending: bool = False,
     search: Optional[str] = Query(None, max_length=SEARCH_MAX_LENGTH),
     page: int = Query(1, ge=1),
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
 ) -> TrialDevicePageResponse:
     result = await use_case(
-        actor, TrialDeviceFilterDto(exempt=exempt, search=search, page=page, page_size=page_size)
+        actor,
+        TrialDeviceFilterDto(
+            exempt=exempt, pending=pending, search=search, page=page, page_size=page_size
+        ),
     )
     return TrialDevicePageResponse.model_validate(result, from_attributes=True)
 

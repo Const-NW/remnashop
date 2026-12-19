@@ -19,6 +19,7 @@ class BlacklistReconciledEvent(SystemEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     blocked_user_ids: list[int]
     trial_subscription_id: Optional[int] = None
+    manual_action: Optional[BlacklistSubscriptionAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)

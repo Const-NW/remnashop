@@ -20,11 +20,13 @@ from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import BlacklistKind
+from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import unsubscribe_token
 from app.modules.users.dto import CreateUserDto, RegistrationSnapshotDto, UpdateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 from app.modules.users.usecases import UnsubscribeMarketingUseCase
 from tests.fakes.events import RecordingEventPublisher
+from tests.modules.subscriptions.factories import create_subscription
 
 
 @pytest.fixture
@@ -964,3 +966,54 @@ async def test_trial_device_exception_preserves_other_blocks(
     assert await blacklist_repository.is_blacklisted_telegram_id(81123) is listed
     other = await user_repository.find_by_id(manual.id)
     assert other is not None and other.is_blocked
+
+
+@pytest.mark.parametrize("action", ["NONE", "DISABLE", "DELETE", "EXEMPT"])
+async def test_manual_trial_review(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    session_repository: SessionRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+    action: str,
+) -> None:
+    _, token = await _owner_token(user_repository, session_repository, uow, config)
+    headers = {"Authorization": f"Bearer {token}"}
+    async with uow:
+        earlier = await user_repository.create(CreateUserDto(name="Earlier", telegram_id=89121))
+        trial = await create_subscription(
+            subscription_repository,
+            user_repository,
+            telegram_id=89122,
+            remnawave_user_id=89122,
+            is_trial=True,
+        )
+        await user_repository.set_blocked(
+            trial.user_id, False, trial_device_block_id=trial.id, trial_device_matches=[earlier.id]
+        )
+    url = "/api/v1/users/trial-devices"
+    page = (await client.get(url + "?pending=true", headers=headers)).json()
+    assert page["items"][0]["matches"][0]["id"] == earlier.id
+    assert (await client.get(url, headers=headers)).json()["total"] == 0
+    endpoint = f"/api/v1/users/{trial.user_id}/actions/"
+    if action == "EXEMPT":
+        result = await client.post(
+            endpoint + "trial-device-exception",
+            headers=headers,
+            json={"exempt": True, "block_id": trial.id},
+        )
+        assert result.json() == {"is_blocked": False}
+    else:
+        endpoint += "block-trial-device"
+        payload = {"subscription_id": trial.id, "action": action}
+        stale = await client.post(
+            endpoint, headers=headers, json={**payload, "subscription_id": trial.id + 1}
+        )
+        assert stale.status_code == 404
+        assert (await client.post(endpoint, headers=headers, json=payload)).status_code == 204
+        assert (await client.post(endpoint, headers=headers, json=payload)).status_code == 404
+        assert (await client.get(url, headers=headers)).json()["items"][0]["id"] == trial.user_id
+    assert (await client.get(url + "?pending=true", headers=headers)).json()["total"] == 0
+    peer = await user_repository.find_by_id(earlier.id)
+    assert peer is not None and not peer.is_blocked

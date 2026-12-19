@@ -3078,10 +3078,10 @@
   },
   "blacklist": {
     "devices": {
-      "title": "HWID blocks",
-      "matched": "Matching accounts at block time",
+      "title": "HWID matches",
+      "matched": "Same device",
       "unavailable": "No matching accounts available",
-      "hint": "Only accounts blocked for repeat trials appear here. Exceptions apply to one account, not the entire device.",
+      "hint": "When automatic blocking is off, new matches are queued for review. Each decision applies to the selected account only.",
       "blocked": "Blocked",
       "allowed": "Exceptions",
       "allow": "Add exception",
@@ -3090,11 +3090,21 @@
       "confirmRestore": "Resume checks for this account on new device additions? This will not block the account now.",
       "stillBlocked": "Exception added. The account remains blacklisted.",
       "empty": "No entries",
-      "subscription": "Subscription #{{id}}"
+      "subscription": "Subscription #{{id}}",
+      "pending": "Pending",
+      "block": "Block account",
+      "confirmBlock": "Block the selected account? Choose how to handle its trial. Other accounts will keep their access.",
+      "blockedNotice": "Account blocked",
+      "skip": "Exempt this account without blocking it? Resume checks later under Exceptions.",
+      "actions": {
+        "NONE": "Leave VPN access active until the trial expires.",
+        "DISABLE": "Disable the trial. It can be re-enabled manually.",
+        "DELETE": "Permanently delete the trial from the shop and panel. This cannot be undone."
+      }
     },
     "trialDevice": {
       "label": "Block repeat trials by HWID",
-      "description": "Block the newer trial account when a device appears on multiple trials within 30 days. When off, only warnings are logged. Different people may share a device.",
+      "description": "When automatic blocking is off, new matches are queued for review. Each decision applies to the selected account only.",
       "action": "Trial subscription on automatic block",
       "hints": {
         "NONE": "VPN access stays active. This action only applies when automatic blocking is on.",

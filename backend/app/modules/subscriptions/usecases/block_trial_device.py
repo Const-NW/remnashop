@@ -1,0 +1,78 @@
+from app.core.actor import Actor
+from app.core.db.uow import UnitOfWork
+from app.core.enums import BlacklistSubscriptionAction, Role, SubscriptionStatus
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import NotFoundError
+from app.core.ports import EventPublisher
+from app.core.security.permissions import Permission, PermissionPolicy
+from app.core.usecase import UseCase
+from app.core.utils.time import datetime_now
+from app.modules.blacklist import BlacklistReconciledEvent
+from app.modules.subscriptions.dto import BlockTrialDeviceDto
+from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.users import (
+    UserBlockChangedEvent,
+    UserRepository,
+    assert_manageable,
+    get_visible_target,
+)
+
+
+class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
+    required_permission = Permission.USERS_BLOCK
+
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        subscription_repository: SubscriptionRepository,
+        uow: UnitOfWork,
+        event_publisher: EventPublisher,
+    ) -> None:
+        self._users = user_repository
+        self._subscriptions = subscription_repository
+        self._uow = uow
+        self._events = event_publisher
+
+    async def _execute(self, actor: Actor, data: BlockTrialDeviceDto) -> None:
+        PermissionPolicy.require(actor, Permission.BLACKLIST_MATCHES_VIEW)
+        if data.action is BlacklistSubscriptionAction.DELETE:
+            PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DELETE)
+        elif data.action is BlacklistSubscriptionAction.DISABLE:
+            PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_STATUS_MANAGE)
+        async with self._uow:
+            user = await get_visible_target(self._users, actor, data.user_id, for_update=True)
+            assert_manageable(actor, user)
+            if (
+                user.role is not Role.USER
+                or user.is_review_account
+                or user.is_blocked
+                or user.trial_device_exempt
+                or user.trial_device_block_id != data.subscription_id
+            ):
+                raise NotFoundError("No pending match", code=ErrorCode.USER_NOT_FOUND)
+            live = await self._subscriptions.get_live_by_user_for_update(user.id)
+            if (
+                len(live) != 1
+                or live[0].id != data.subscription_id
+                or not live[0].is_trial
+                or live[0].status is not SubscriptionStatus.ACTIVE
+                or live[0].expire_at <= datetime_now()
+                or await self._subscriptions.has_paid_subscription(user.id)
+            ):
+                raise NotFoundError(
+                    "Trial no longer eligible", code=ErrorCode.SUBSCRIPTION_NOT_FOUND
+                )
+            updated = await self._users.approve_trial_device_block(user.id)
+            await self._events.publish(
+                UserBlockChangedEvent(
+                    actor=actor, action="block", target=updated, ip_address=data.client_ip
+                )
+            )
+            if data.action is not BlacklistSubscriptionAction.NONE:
+                await self._events.publish(
+                    BlacklistReconciledEvent(
+                        blocked_user_ids=[user.id],
+                        trial_subscription_id=data.subscription_id,
+                        manual_action=data.action,
+                    )
+                )

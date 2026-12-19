@@ -279,15 +279,14 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 subscription_id,
             )
 
-            await self._block_trial_owner(user_id, subscription_id, owners)
+            await self._review_trial_owner(user_id, subscription_id, owners)
 
-    async def _block_trial_owner(
+    async def _review_trial_owner(
         self, user_id: int, subscription_id: int, owners: list[int]
     ) -> None:
         # A delayed webhook may now refer to an upgraded or transferred subscription.
         async with self._uow:
-            if not (await self._blacklist_repository.get_settings()).trial_device_block_enabled:
-                return
+            automatic = (await self._blacklist_repository.get_settings()).trial_device_block_enabled
             owner = await self._user_repository.find_live_for_update(user_id)
             if (
                 owner is None
@@ -312,8 +311,13 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             # Scope the block to this account. Never blacklist a shared HWID or
             # add identity-wide entries based on a client-supplied identifier.
             await self._user_repository.set_blocked(
-                user_id, True, trial_device_block_id=subscription_id, trial_device_matches=owners
+                user_id,
+                automatic,
+                trial_device_block_id=subscription_id,
+                trial_device_matches=owners,
             )
+            if not automatic:
+                return
             await self._event_publisher.publish(
                 BlacklistReconciledEvent(
                     blocked_user_ids=[user_id], trial_subscription_id=subscription_id

@@ -1,11 +1,11 @@
 # Shared devices on trials
 
-By default a repeated trial device generates a warning only. A shared tablet,
+By default a qualifying match goes to **HWID matches -> Pending** without blocking access. A shared tablet,
 a restored backup or a spoofed HWID can give the same signal. Treat the
 warning as a reason to review the account.
 
 After migrating and updating all workers, open **Blacklist** in the dashboard.
-Choose the trial subscription action, then turn on **Block repeat trials by HWID**.
+For automatic blocking only, choose the trial action and enable **Block repeat trials by HWID**.
 This requires the blacklist settings update permission. The switch defaults to
 off and the trial action defaults to NONE, independent of the regular blacklist.
 No restart or inventory scan is needed. Only new matches trigger a block.
@@ -18,7 +18,7 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 * Only ordinary customers with a single non-deleted subscription that is
   still the active, unexpired trial qualify. Staff, review accounts and
   customers with paid subscription history are excluded from blocking.
-* The account is blocked and the standard blacklist worker processes the
+* When enabled, the account is blocked and the standard blacklist worker processes the
   trial action selected when it runs, if still enabled. NONE leaves VPN access unchanged,
   DISABLE turns it off and DELETE revokes only the matching trial. The worker reads
   the policy when it runs. No HWID, email or Telegram ID is added to a
@@ -28,16 +28,26 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 
 ## Reviewing blocks
 
-Under Blacklist, open HWID blocks. Search by account ID, Telegram ID, name,
-username or email. The Blocked tab lists current automatic blocks with the
+Under Blacklist, open **HWID matches**. Pending shows new eligible matches
+observed while automatic blocking was off. There is no historical backfill.
+Inspect the linked profiles before deciding. Add exception skips this account
+without blocking it. Block account targets only the selected customer and
+requires USERS_BLOCK. The dialog defaults to keeping VPN access. Disabling
+or deleting also requires SUBSCRIPTIONS_STATUS_MANAGE or SUBSCRIPTIONS_DELETE,
+respectively. The worker uses the confirmed choice even if automation is off.
+The server rechecks the selected trial before accepting the decision.
+Turning automatic blocking on does not process the pending backlog.
+
+ Search by account ID, Telegram ID, name,
+username or email. The Blocked tab lists current HWID blocks with the
 subscription ID responsible. It does not infer past blocks from an IP or HWID.
-Use Add exception to clear that automatic block for this account and skip
+Use Add exception to clear that HWID block for this account and skip
 future trial device checks. Manual and source-list matches still block access.
 This does not grant another trial or restore a disabled or deleted subscription.
 
 Under Exceptions, Resume checks removes the exemption without blocking anyone
 immediately. Checks apply to newly observed matches. Existing Redis history
-is not reset. Read access requires BLACKLIST_MATCHES_VIEW. Changes also
+is not reset. Read access requires BLACKLIST_MATCHES_VIEW. Exception changes also
 require USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
 
 This revision extends the unreleased migration 1078. Testers of the earlier
@@ -45,8 +55,8 @@ PR snapshot should use a fresh test database. Downgrading loses the policy,
 block provenance and exceptions, without undoing existing account blocks.
 
 
-Each block records the other shop account IDs observed on that device at
-block time, without persisting the HWID in the review list. Names are
+Each match records the other shop account IDs observed on that device at
+detection time, without persisting the HWID in the review list. Names are
 resolved at read time. Deleted, staff and review accounts are omitted.
 This snapshot survives Redis expiry and remains visible on the Exceptions
 tab until checks resume. It does not include later matches. With user detail

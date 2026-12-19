@@ -35,5 +35,9 @@ class ProcessRemnawaveWebhookDispatch(Protocol):
 
 class ApplyBlacklistSubscriptionActionDispatch(Protocol):
     async def kiq(
-        self, *, user_ids: list[int], trial_subscription_id: Optional[int] = None
+        self,
+        *,
+        user_ids: list[int],
+        trial_subscription_id: Optional[int] = None,
+        manual_action: Optional[str] = None,
     ) -> object: ...

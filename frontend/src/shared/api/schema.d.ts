@@ -938,6 +938,12 @@ export interface components {
          * @enum {string}
          */
         BlacklistSubscriptionAction: "NONE" | "DISABLE" | "DELETE";
+        /** BlockTrialDeviceRequest */
+        BlockTrialDeviceRequest: {
+            action: components["schemas"]["BlacklistSubscriptionAction"];
+            /** Subscription Id */
+            subscription_id: number;
+        };
         /** BonusDaysBalanceResponse */
         BonusDaysBalanceResponse: {
             /** Bonus Days */

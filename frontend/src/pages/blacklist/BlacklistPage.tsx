@@ -110,6 +110,9 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
       {canViewMatches && (
         <TrialDevicesCard
           canOpen={permissions.includes("USERS_DETAIL_VIEW")}
+          canBlock={permissions.includes("USERS_BLOCK")}
+          canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}
+          canDelete={permissions.includes("SUBSCRIPTIONS_DELETE")}
           canEdit={permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
           onChanged={reloadMatches}
         />

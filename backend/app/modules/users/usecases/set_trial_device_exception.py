@@ -41,17 +41,13 @@ class SetTrialDeviceExceptionUseCase(UseCase[TrialDeviceExceptionDto, bool]):
                 user.role is not Role.USER
                 or (
                     data.exempt
-                    and (
-                        not user.is_blocked
-                        or data.block_id is None
-                        or user.trial_device_block_id != data.block_id
-                    )
+                    and (data.block_id is None or user.trial_device_block_id != data.block_id)
                 )
                 or (not data.exempt and not user.trial_device_exempt)
             ):
                 raise NotFoundError("Trial device entry not found", code=ErrorCode.USER_NOT_FOUND)
             keep_block = user.is_blocked
-            if data.exempt:
+            if data.exempt and user.is_blocked:
                 keep_block = (
                     user.telegram_id is not None
                     and await self._blacklist.is_blacklisted_telegram_id(user.telegram_id)
@@ -62,7 +58,7 @@ class SetTrialDeviceExceptionUseCase(UseCase[TrialDeviceExceptionDto, bool]):
             updated = await self._users.set_trial_device_exception(
                 user.id, data.exempt, keep_block=keep_block
             )
-            if data.exempt and not updated.is_blocked:
+            if data.exempt and user.is_blocked and not updated.is_blocked:
                 await self._events.publish(
                     UserBlockChangedEvent(
                         actor=actor, action="unblock", target=updated, ip_address=data.client_ip

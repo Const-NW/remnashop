@@ -2,14 +2,16 @@ from typing import Final, Optional
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Body, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from app.api.dependencies.admin import require_admin
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SEARCH_MAX_LENGTH
 from app.core.enums import SubscriptionStatus
+from app.core.utils.http import resolve_client_ip
 from app.modules.subscriptions.api.schemas import (
+    BlockTrialDeviceRequest,
     ChangeSubscriptionPlanRequest,
     CreditSegmentResponse,
     DeletedSubscriptionsResponse,
@@ -38,6 +40,7 @@ from app.modules.subscriptions.api.schemas import (
 )
 from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
+    BlockTrialDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
     LinkPanelUserDto,
@@ -56,6 +59,7 @@ from app.modules.subscriptions.usecases import (
     AdminDeleteDeviceUseCase,
     AdminListDevicesUseCase,
     AdminReissueSubscriptionUseCase,
+    BlockTrialDeviceUseCase,
     ChangeSubscriptionPlanUseCase,
     DeleteSubscriptionUseCase,
     DeleteUserSubscriptionsUseCase,
@@ -583,3 +587,27 @@ async def push_subscription_to_panel(
         ),
     )
     return SubscriptionResponse.model_validate(result, from_attributes=True)
+
+
+@user_router.post(
+    "/{user_id:int}/actions/block-trial-device",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=error_responses(404),
+)
+@inject
+async def block_trial_device(
+    user_id: int,
+    payload: BlockTrialDeviceRequest,
+    request: Request,
+    use_case: FromDishka[BlockTrialDeviceUseCase],
+    actor: Actor = Depends(require_admin),
+) -> None:
+    await use_case(
+        actor,
+        BlockTrialDeviceDto(
+            user_id=user_id,
+            subscription_id=payload.subscription_id,
+            action=payload.action,
+            client_ip=resolve_client_ip(request),
+        ),
+    )

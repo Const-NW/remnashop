@@ -1,3 +1,5 @@
+from typing import Optional
+
 from loguru import logger
 
 from app.core.actor import Actor
@@ -46,7 +48,9 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
     async def _execute(self, actor: Actor, data: ApplyBlacklistSubscriptionActionDto) -> None:
         if data.trial_subscription_id is not None:
             for user_id in data.user_ids:
-                await self._apply_trial(actor, user_id, data.trial_subscription_id)
+                await self._apply_trial(
+                    actor, user_id, data.trial_subscription_id, data.manual_action
+                )
             return
         async with self._uow:
             action = (await self._blacklist_repository.get_settings()).subscription_action
@@ -64,14 +68,22 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         if failed:
             raise RuntimeError(f"Blacklist subscription {action} failed for users {failed}")
 
-    async def _apply_trial(self, actor: Actor, user_id: int, trial_id: int) -> None:
+    async def _apply_trial(
+        self,
+        actor: Actor,
+        user_id: int,
+        trial_id: int,
+        manual_action: Optional[BlacklistSubscriptionAction],
+    ) -> None:
         async with self._uow:
-            settings = await self._blacklist_repository.get_settings()
-            action = settings.trial_device_action
-            if (
-                not settings.trial_device_block_enabled
-                or action is BlacklistSubscriptionAction.NONE
-            ):
+            if manual_action is None:
+                settings = await self._blacklist_repository.get_settings()
+                if not settings.trial_device_block_enabled:
+                    return
+                action = settings.trial_device_action
+            else:
+                action = manual_action
+            if action is BlacklistSubscriptionAction.NONE:
                 return
             user = await self._user_repository.find_by_id(user_id)
             if (

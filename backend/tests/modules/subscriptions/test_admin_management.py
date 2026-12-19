@@ -1901,3 +1901,15 @@ async def test_trial_device_policy_is_independent_of_blacklist(
             )
         )
         assert (await subscription_repository.get_by_id(trial.id)).status is expected
+
+    if not enabled:
+        await use_case.system(
+            ApplyBlacklistSubscriptionActionDto(
+                user_ids=[trial.user_id],
+                trial_subscription_id=trial.id,
+                manual_action=BlacklistSubscriptionAction.DISABLE,
+            )
+        )
+        assert (
+            await subscription_repository.get_by_id(trial.id)
+        ).status is SubscriptionStatus.DISABLED

@@ -97,8 +97,8 @@ export function unblockBlacklistMatches(): Promise<ApiSchema<"UnblockBlacklistMa
 
 export type TrialDeviceUser = ApiSchema<"TrialDeviceUserResponse">;
 
-export function listTrialDevices(exempt: boolean, page: number, search: string, signal: AbortSignal) {
-  const params = new URLSearchParams({ exempt: String(exempt), page: String(page), page_size: "10", search });
+export function listTrialDevices(exempt: boolean, pending: boolean, page: number, search: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ exempt: String(exempt), pending: String(pending), page: String(page), page_size: "10", search });
   return apiGet<ApiSchema<"TrialDevicePageResponse">>(`/users/trial-devices?${params}`, signal);
 }
 
@@ -106,5 +106,13 @@ export function setTrialDeviceException(user: TrialDeviceUser, exempt: boolean) 
   return apiPost<ApiSchema<"TrialDeviceExceptionResponse">, ApiSchema<"TrialDeviceExceptionRequest">>(
     `/users/${user.id}/actions/trial-device-exception`,
     { exempt, block_id: user.trial_device_block_id },
+  );
+}
+
+
+export function blockTrialDevice(userId: number, subscriptionId: number, action: BlacklistSubscriptionAction) {
+  return apiPost<void, ApiSchema<"BlockTrialDeviceRequest">>(
+    `/users/${userId}/actions/block-trial-device`,
+    { subscription_id: subscriptionId, action },
   );
 }

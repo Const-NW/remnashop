@@ -13,6 +13,7 @@ from app.core.constants import DEFAULT_PAGE_SIZE, ZERO_AMOUNT
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
     AddOnType,
+    BlacklistSubscriptionAction,
     CreditSegmentKind,
     Currency,
     Locale,
@@ -743,9 +744,18 @@ class AdminDeleteDeviceDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class BlockTrialDeviceDto:
+    user_id: int
+    subscription_id: int
+    action: BlacklistSubscriptionAction
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class ApplyBlacklistSubscriptionActionDto:
     user_ids: list[int]
     trial_subscription_id: Optional[int] = None
+    manual_action: Optional[BlacklistSubscriptionAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)

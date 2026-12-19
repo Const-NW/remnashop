@@ -7,7 +7,7 @@ from loguru import logger
 from redis.asyncio import Redis
 
 from app.core.broker import broker
-from app.core.enums import Currency, PurchaseType
+from app.core.enums import BlacklistSubscriptionAction, Currency, PurchaseType
 from app.core.utils.lock import cron_lock
 from app.modules.subscriptions.dto import (
     ApplyBlacklistSubscriptionActionDto,
@@ -103,10 +103,15 @@ async def apply_blacklist_subscription_action_task(
     user_ids: list[int],
     use_case: FromDishka[ApplyBlacklistSubscriptionActionUseCase],
     trial_subscription_id: Optional[int] = None,
+    manual_action: Optional[str] = None,
 ) -> None:
     await use_case.system(
         ApplyBlacklistSubscriptionActionDto(
-            user_ids=user_ids, trial_subscription_id=trial_subscription_id
+            user_ids=user_ids,
+            trial_subscription_id=trial_subscription_id,
+            manual_action=BlacklistSubscriptionAction(manual_action)
+            if manual_action is not None
+            else None,
         )
     )
 
