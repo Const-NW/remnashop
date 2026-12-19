@@ -6526,6 +6526,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Trial Deleted */
+            trial_deleted: boolean;
             /** Username */
             username: string | null;
         };

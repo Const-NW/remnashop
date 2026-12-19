@@ -14,7 +14,7 @@ No restart or inventory scan is needed. Only new matches trigger a block.
   have a newer trial (higher subscription ID) than an observed one.
   Only device-added events count. Redis stores account IDs and subscription
   IDs under a SHA-256 digest of the HWID for a fixed 30 days. Removing the
-  device does not erase the observation. Redis eviction resets the history.
+  device does not erase the observation. Redis eviction resets only the automatic enforcement window.
 * Only ordinary customers with a single non-deleted subscription that is
   still the active, unexpired trial qualify. Staff, review accounts and
   customers with paid subscription history are excluded from blocking.
@@ -26,6 +26,24 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 * To stop further automatic blocks, turn off the switch. Review previously blocked accounts manually. Unblocking
   an account does not restore disabled or deleted subscriptions.
 
+## History after trial deletion
+
+Migration 1079 creates a shop-side record for each device and account observed
+by a trial device-added webhook or a completed inventory scan. Even the first
+binding is saved. The record contains a SHA-256 digest of the HWID, shop account
+ID, original trial ID and first observation time. Treat digests as pseudonymous
+data. The review API never returns them.
+
+Deleting the subscription or removing the device does not remove the record.
+A later match found only in this history is sent to Pending, even with automatic
+blocking enabled. Removing an account or anonymizing it clears its device history.
+Exempt accounts are excluded. History has no separate time limit while the account
+exists. Rolling back 1079 discards these records.
+
+Run the inventory scan after upgrading to seed current bindings. Removed devices
+that the shop never observed cannot be recovered. The dashboard marks peers with
+a deleted trial. Their profiles remain available while the account exists.
+
 ## Checking existing devices
 
 Choose **Check existing devices** under Blacklist / HWID matches. This requires
@@ -35,7 +53,7 @@ new accounts and expanded reviews. You can run it again safely.
 
 The scanner reads all pages before writing. It groups nonblank device IDs
 in memory, maps them to distinct shop accounts on non-deleted trials
-(including expired trials), and queues each later trial with its peers.
+(including expired trials), merges retained observations and queues later current trials with their peers.
 The earliest trial in each group is evidence only. Existing pending entries
 are merged, and blocks and exemptions are preserved. An expired trial may
 appear as evidence but cannot be blocked via the active-trial action.

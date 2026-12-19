@@ -335,3 +335,50 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         if r.event_type == "BlacklistReconciledEvent"
     ]
     assert blocks == ([[later.user_id]] if expected else [])
+
+
+async def test_archive_only_match_never_auto_blocks(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    redis: Redis,
+    blacklist_repository: BlacklistRepository,
+) -> None:
+    earlier = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=_RW_ID - 1,
+        remnawave_user_id=_RW_ID - 1,
+        is_trial=True,
+    )
+    await blacklist_repository.update_settings(
+        UpdateBlacklistSettingsDto(trial_device_block_enabled=True)
+    )
+    publish = PublishPanelEventUseCase(
+        subscription_repository, user_repository, uow, event_publisher, redis, blacklist_repository
+    )
+    await publish.system(
+        PublishPanelEventDto(payload=_payload("user_hwid_devices.added", _device(_RW_ID - 1)))
+    )
+    async with uow:
+        await subscription_repository.mark_deleted(earlier.id)
+        later = await create_subscription(
+            subscription_repository,
+            user_repository,
+            telegram_id=_RW_ID,
+            remnawave_user_id=_RW_ID,
+            is_trial=True,
+        )
+    digest = sha256(b"hw-1").hexdigest()
+    await redis.delete(f"{REDIS_KEY_PREFIX}trial_device:{digest}")
+    await publish.system(
+        PublishPanelEventDto(payload=_payload("user_hwid_devices.added", _device()))
+    )
+    page = await user_repository.trial_device_page(
+        TrialDeviceFilterDto(exempt=False, pending=True, search=None, page=1, page_size=10)
+    )
+    assert [entry.id for entry in page.items] == [later.user_id]
+    assert page.items[0].matches[0].id == earlier.user_id
+    assert page.items[0].matches[0].trial_deleted
+    assert not any(row.event_type == "BlacklistReconciledEvent" for row in await _rows(uow.session))

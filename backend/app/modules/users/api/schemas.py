@@ -203,6 +203,7 @@ class AdminListResponse(ResponseModel):
 
 
 class TrialDeviceMatchResponse(ResponseModel):
+    trial_deleted: bool
     id: int
     name: str
     username: Optional[str]

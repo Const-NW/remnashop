@@ -267,10 +267,28 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             await self._check_trial_device(event.hwid, subscription.user_id, subscription.id)
 
     async def _check_trial_device(self, hwid: str, user_id: int, subscription_id: int) -> None:
+        if not hwid.strip():
+            return
+        digest = sha256(hwid.encode()).digest()
+        async with self._uow:
+            observations = await self._user_repository.remember_trial_devices(
+                {digest: {user_id: subscription_id}}
+            )
+        history = observations.get(digest, {})
         try:
-            owners = await observe_trial_device(self._redis, hwid, user_id, subscription_id)
+            recent = await observe_trial_device(self._redis, hwid, user_id, subscription_id)
         except RedisError:
-            logger.warning("Trial device check unavailable for subscription {}", subscription_id)
+            logger.warning("Trial device window unavailable for subscription {}", subscription_id)
+            recent = []
+        owners = sorted(uid for uid in history if uid != user_id)
+        if not any(history[uid] < subscription_id for uid in owners):
+            return
+        # Durable evidence alone never extends the automatic enforcement window.
+        if not any(uid in history and history[uid] < subscription_id for uid in recent):
+            async with self._uow:
+                await self._user_repository.queue_trial_matches(
+                    {user_id: (subscription_id, set(owners))}
+                )
             return
         if owners:
             logger.warning(

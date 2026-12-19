@@ -18,6 +18,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy import delete as sa_delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -28,6 +29,7 @@ from app.core.db.filters import in_ids
 from app.core.db.models.oauth_identity import OAuthIdentity
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_device_name import SubscriptionDeviceName
+from app.core.db.models.trial_device_history import TrialDeviceHistory
 from app.core.db.models.user import User
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.partial_update import apply_partial_update
@@ -710,6 +712,37 @@ class UserRepository:
         await self.session.refresh(db_user)
         return self._to_dto(db_user)
 
+    async def remember_trial_devices(
+        self, observations: dict[bytes, dict[int, int]]
+    ) -> dict[bytes, dict[int, int]]:
+        """Keep the first trial per device and owner, including singletons."""
+        history = TrialDeviceHistory
+        result: dict[bytes, dict[int, int]] = {}
+        keys = sorted(observations)
+        for start in range(0, len(keys), 500):
+            batch = keys[start : start + 500]
+            values = [
+                {"digest": key, "user_id": owner, "trial_id": trial}
+                for key in batch
+                for owner, trial in sorted(observations[key].items())
+            ]
+            if values:
+                await self.session.execute(pg_insert(history).on_conflict_do_nothing(), values)
+            rows = await self.session.execute(
+                select(history.digest, history.user_id, history.trial_id)
+                .join(User, User.id == history.user_id)
+                .where(
+                    history.digest.in_(batch),
+                    User.deleted_at.is_(None),
+                    User.role == Role.USER,
+                    User.is_review_account.is_(False),
+                    User.trial_device_exempt.is_(False),
+                )
+            )
+            for digest, user_id, trial_id in rows:
+                result.setdefault(digest, {})[user_id] = trial_id
+        return result
+
     async def trial_device_bindings(self, panel_ids: set[int]) -> dict[int, tuple[int, int]]:
         rows = await self.session.execute(
             select(Subscription.remnawave_user_id, User.id, Subscription.id)
@@ -788,7 +821,16 @@ class UserRepository:
         matches: dict[int, TrialDeviceMatchDto] = {}
         if ids:
             peers = await self.session.execute(
-                select(User.id, User.name, User.username).where(
+                select(
+                    User.id,
+                    User.name,
+                    User.username,
+                    exists().where(
+                        Subscription.user_id == User.id,
+                        Subscription.is_trial.is_(True),
+                        Subscription.status == SubscriptionStatus.DELETED,
+                    ),
+                ).where(
                     in_ids(User.id, ids),
                     User.role == Role.USER,
                     User.deleted_at.is_(None),
@@ -796,8 +838,10 @@ class UserRepository:
                 )
             )
             matches = {
-                uid: TrialDeviceMatchDto(id=uid, name=name, username=username)
-                for uid, name, username in peers
+                uid: TrialDeviceMatchDto(
+                    id=uid, name=name, username=username, trial_deleted=deleted
+                )
+                for uid, name, username, deleted in peers
             }
         items = [
             TrialDeviceEntryDto(
@@ -941,6 +985,12 @@ class UserRepository:
         db_user.last_seen_at = None
         db_user.last_seen_channel = None
         db_user.deleted_at = datetime_now()
+        db_user.trial_device_matches = None
+        db_user.trial_device_block_id = None
+        db_user.trial_device_exempt = False
+        await self.session.execute(
+            sa_delete(TrialDeviceHistory).where(TrialDeviceHistory.user_id == user_id)
+        )
         # provider subject ids are personal data too; nothing else reads them
         await self.session.execute(sa_delete(OAuthIdentity).where(OAuthIdentity.user_id == user_id))
         await self.session.execute(

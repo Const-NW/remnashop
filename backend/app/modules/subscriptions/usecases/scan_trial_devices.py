@@ -26,7 +26,7 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
         self._users = user_repository
         self._uow = uow
 
-    async def _inventory(self) -> tuple[int, list[set[int]]]:
+    async def _inventory(self) -> tuple[int, dict[bytes, set[int]]]:
         devices: dict[bytes, set[int]] = defaultdict(set)
         offset = 0
         total: Optional[int] = None
@@ -45,7 +45,7 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
             offset += len(page.devices)
         if offset != total:
             raise RemnawavePanelUnavailableError("Incomplete device inventory")
-        return offset, [group for group in devices.values() if len(group) > 1]
+        return offset, devices
 
     async def _execute(self, actor: Actor, data: None) -> TrialScanDto:
         PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DEVICES_VIEW)
@@ -58,17 +58,24 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
         matched = 0
         async with self._uow:
             bindings = await self._users.trial_device_bindings(
-                {panel_id for group in groups for panel_id in group}
+                {panel_id for group in groups.values() for panel_id in group}
             )
-            for group in groups:
-                trials = dict(bindings[key] for key in group if key in bindings)
+            current = {
+                digest: dict(bindings[key] for key in group if key in bindings)
+                for digest, group in groups.items()
+            }
+            archived = await self._users.remember_trial_devices(
+                {digest: owners for digest, owners in current.items() if owners}
+            )
+            for digest, live in current.items():
+                trials = archived.get(digest, {})
                 if len(trials) < 2:
                     continue
                 matched += 1
                 # Same ordering as the webhook: the oldest trial is evidence only.
                 first = min(trials.values())
-                for owner, trial in trials.items():
-                    if trial != first:
+                for owner, trial in live.items():
+                    if owner in trials and trial > first:
                         candidates.setdefault(owner, (trial, set()))[1].update(
                             trials.keys() - {owner}
                         )

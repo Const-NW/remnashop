@@ -500,6 +500,7 @@ class TrialDeviceFilterDto:
 
 @dataclass(frozen=True, kw_only=True)
 class TrialDeviceMatchDto:
+    trial_deleted: bool
     id: int
     name: str
     username: Optional[str]

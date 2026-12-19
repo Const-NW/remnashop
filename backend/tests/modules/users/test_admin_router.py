@@ -950,7 +950,9 @@ async def test_trial_device_exception_preserves_other_blocks(
     page = (await client.get(url, headers=headers)).json()
     assert page["total"] == 1
     assert page["items"][0]["trial_device_block_id"] == 77
-    assert page["items"][0]["matches"] == [{"id": manual.id, "name": "Manual", "username": None}]
+    assert page["items"][0]["matches"] == [
+        {"id": manual.id, "name": "Manual", "username": None, "trial_deleted": False}
+    ]
     endpoint = f"/api/v1/users/{user.id}/actions/trial-device-exception"
     stale = await client.post(endpoint, headers=headers, json={"exempt": True, "block_id": 76})
     assert stale.status_code == 404

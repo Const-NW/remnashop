@@ -21372,6 +21372,10 @@
             "title": "Name",
             "type": "string"
           },
+          "trial_deleted": {
+            "title": "Trial Deleted",
+            "type": "boolean"
+          },
           "username": {
             "anyOf": [
               {
@@ -21385,6 +21389,7 @@
           }
         },
         "required": [
+          "trial_deleted",
           "id",
           "name",
           "username"

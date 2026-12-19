@@ -91,3 +91,48 @@ async def test_scan_is_review_only_across_pages(
     remnawave_hwid_store[11].append(_device(11, "shared"))
     with pytest.raises(RemnawavePanelUnavailableError):
         await scan(_OWNER, None)
+
+
+async def test_scan_remembers_a_single_trial_after_deletion(
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_hwid_store: FakeHwidStore,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    scan = ScanTrialDevicesUseCase(remnawave_sdk, user_repository, uow)
+    async with uow:
+        old = await create_subscription(
+            subscription_repository,
+            user_repository,
+            telegram_id=11001,
+            remnawave_user_id=101,
+            is_trial=True,
+        )
+    remnawave_hwid_store[101] = [_device(101, "archive")]
+    assert (await scan(_OWNER, None)).groups == 0
+    async with uow:
+        await subscription_repository.mark_deleted(old.id)
+        later = await create_subscription(
+            subscription_repository,
+            user_repository,
+            telegram_id=11002,
+            remnawave_user_id=102,
+            is_trial=True,
+        )
+    remnawave_hwid_store.clear()
+    remnawave_hwid_store[102] = [_device(102, "archive")]
+    assert (await scan(_OWNER, None)).added == 1
+    assert (await scan(_OWNER, None)).added == 0
+    async with uow:
+        page = await user_repository.trial_device_page(
+            TrialDeviceFilterDto(exempt=False, pending=True, search=None, page=1, page_size=10)
+        )
+        assert [entry.id for entry in page.items] == [later.user_id]
+        (peer,) = page.items[0].matches
+        assert peer.id == old.user_id and peer.trial_deleted
+        assert (
+            await subscription_repository.get_by_id(old.id)
+        ).status is SubscriptionStatus.DELETED
+        await user_repository.anonymize(old.user_id)
+    assert (await scan(_OWNER, None)).groups == 0

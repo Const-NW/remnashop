@@ -176,6 +176,9 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
                         {user.matches.map((peer) => (
                           <span key={peer.id} className="max-w-full rounded-xl border border-glass-border bg-tint/[0.03] px-2.5 py-1">
                             {account(peer.id, `${peer.name || peer.username || ""} #${peer.id}`)}
+                            {peer.trial_deleted && (
+                              <span className="ml-1.5 text-muted-foreground">{t("blacklist.devices.deletedTrial")}</span>
+                            )}
                           </span>
                         ))}
                       </>

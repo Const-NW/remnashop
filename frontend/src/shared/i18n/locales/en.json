@@ -3079,6 +3079,7 @@
   "blacklist": {
     "devices": {
       "title": "HWID matches",
+      "deletedTrial": "Trial deleted",
       "matched": "Same device",
       "unavailable": "No matching accounts available",
       "hint": "When automatic blocking is off, new matches are queued for review. Each decision applies to the selected account only.",
