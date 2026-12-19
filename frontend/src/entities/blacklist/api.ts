@@ -116,3 +116,8 @@ export function blockTrialDevice(userId: number, subscriptionId: number, action:
     { subscription_id: subscriptionId, action },
   );
 }
+
+
+export function scanTrialDevices() {
+  return apiPost<ApiSchema<"TrialScanResponse">, Record<string, never>>("/users/actions/scan-trial-devices", {});
+}

@@ -26,10 +26,30 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 * To stop further automatic blocks, turn off the switch. Review previously blocked accounts manually. Unblocking
   an account does not restore disabled or deleted subscriptions.
 
+## Checking existing devices
+
+Choose **Check existing devices** under Blacklist / HWID matches. This requires
+BLACKLIST_MATCHES_VIEW and SUBSCRIPTIONS_DEVICES_VIEW. The dashboard waits for
+the scan, switches to Pending and reports device bindings, matching groups,
+new accounts and expanded reviews. You can run it again safely.
+
+The scanner reads all pages before writing. It groups nonblank device IDs
+in memory, maps them to distinct shop accounts on non-deleted trials
+(including expired trials), and queues each later trial with its peers.
+The earliest trial in each group is evidence only. Existing pending entries
+are merged, and blocks and exemptions are preserved. An expired trial may
+appear as evidence but cannot be blocked via the active-trial action.
+
+This path never calls webhook enforcement or writes the Redis detection
+window. Even with automatic deletion enabled it changes only review metadata.
+Offset pagination reads a live inventory. A changed total, a duplicate binding
+or an incomplete page sequence aborts the pass. Concurrent replacements that
+keep the total stable can still require a second pass.
+
 ## Reviewing blocks
 
 Under Blacklist, open **HWID matches**. Pending shows new eligible matches
-observed while automatic blocking was off. There is no historical backfill.
+observed while automatic blocking was off. Use the manual scan below for existing devices.
 Inspect the linked profiles before deciding. Add exception skips this account
 without blocking it. Block account targets only the selected customer and
 requires USERS_BLOCK. The dialog defaults to keeping VPN access. Disabling
@@ -59,5 +79,5 @@ Each match records the other shop account IDs observed on that device at
 detection time, without persisting the HWID in the review list. Names are
 resolved at read time. Deleted, staff and review accounts are omitted.
 This snapshot survives Redis expiry and remains visible on the Exceptions
-tab until checks resume. It does not include later matches. With user detail
+tab until checks resume. A manual scan can add peers to a pending record. With user detail
 permission, select any name to open its dashboard profile in place.

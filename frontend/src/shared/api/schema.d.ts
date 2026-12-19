@@ -6574,6 +6574,17 @@ export interface components {
             /** Prices */
             prices: components["schemas"]["PublicPlanPriceResponse"][];
         };
+        /** TrialScanResponse */
+        TrialScanResponse: {
+            /** Added */
+            added: number;
+            /** Devices */
+            devices: number;
+            /** Groups */
+            groups: number;
+            /** Updated */
+            updated: number;
+        };
         /** TrialStatsResponse */
         TrialStatsResponse: {
             /** By Trial Day */

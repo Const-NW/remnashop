@@ -109,6 +109,7 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
       )}
       {canViewMatches && (
         <TrialDevicesCard
+          canScan={permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
           canOpen={permissions.includes("USERS_DETAIL_VIEW")}
           canBlock={permissions.includes("USERS_BLOCK")}
           canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}

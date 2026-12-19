@@ -1,8 +1,8 @@
-import { Fingerprint, User, ChevronLeft, ChevronRight } from "lucide-react";
+import { ScanSearch, Fingerprint, User, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { blockTrialDevice, type BlacklistSubscriptionAction, listTrialDevices, setTrialDeviceException, type TrialDeviceUser } from "@entities/blacklist/api";
+import { scanTrialDevices, blockTrialDevice, type BlacklistSubscriptionAction, listTrialDevices, setTrialDeviceException, type TrialDeviceUser } from "@entities/blacklist/api";
 import { getErrorMessage } from "@shared/api/http";
 import { useOpenEntity } from "@shared/lib/entity-dialogs";
 import { toast } from "@shared/lib/toast";
@@ -20,6 +20,7 @@ import { Spinner } from "@shared/ui/Spinner";
 import { BlacklistCard } from "./BlacklistCard";
 
 interface TrialDevicesCardProps {
+  canScan: boolean;
   canOpen: boolean;
   canEdit: boolean;
   canBlock: boolean;
@@ -30,7 +31,7 @@ interface TrialDevicesCardProps {
 
 type Tab = "pending" | "blocked" | "allowed";
 
-export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDelete, onChanged }: TrialDevicesCardProps) {
+export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisable, canDelete, onChanged }: TrialDevicesCardProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("pending");
   const exempt = tab === "allowed";
@@ -44,6 +45,8 @@ export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDe
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search.trim(), 200);
   const [target, setTarget] = useState<TrialDeviceUser | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof scanTrialDevices>> | null>(null);
   const [saving, setSaving] = useState(false);
   const [state, reload] = useAsyncResource(
     (signal) => listTrialDevices(exempt, pending, page, query, signal),
@@ -64,6 +67,23 @@ export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDe
       {label}
     </button>
   ) : <span className="break-all">{label}</span>;
+
+  const scan = async () => {
+    setScanning(true);
+    setResult(null);
+    try {
+      const summary = await scanTrialDevices();
+      setTab("pending");
+      setSearch("");
+      setPage(1);
+      setResult(summary);
+      reload();
+    } catch (error) {
+      toast.error(getErrorMessage(error, t("blacklist.devices.scanError")));
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const block = async (user: TrialDeviceUser) => {
     if (user.trial_device_block_id === null) return;
@@ -98,8 +118,23 @@ export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDe
   };
 
   return (
-    <BlacklistCard icon={Fingerprint} title={t("blacklist.devices.title")} description={t("blacklist.devices.hint")}>
+    <BlacklistCard
+      icon={Fingerprint}
+      title={t("blacklist.devices.title")}
+      description={t("blacklist.devices.hint")}
+      action={canScan && (
+        <Button variant="glass" icon={ScanSearch} isLoading={scanning} disabled={saving || scanning}
+          onClick={() => void scan()}>
+          {t("blacklist.devices.scan")}
+        </Button>
+      )}
+    >
       <SectionFields>
+        {canScan && (
+          <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+            {result ? t("blacklist.devices.scanResult", { ...result }) : t("blacklist.devices.scanInfo")}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <SearchField id="trial-device-search" placeholder={t("blacklist.matches.searchPlaceholder")}
             value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
@@ -111,7 +146,7 @@ export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDe
               { key: "allowed", label: t("blacklist.devices.allowed") },
             ]}
             activeKey={tab}
-            disabled={saving}
+            disabled={saving || scanning}
             onSelect={(key) => { setTab(key); setPage(1); setSearch(""); }}
           />
           </div>
@@ -150,9 +185,9 @@ export function TrialDevicesCard({ canOpen, canEdit, canBlock, canDisable, canDe
               }
             >
               <div className="flex flex-wrap gap-2">
-                {canEdit && <Button size="sm" variant="glass" disabled={saving} onClick={() => setTarget(user)}>{action}</Button>}
+                {canEdit && <Button size="sm" variant="glass" disabled={saving || scanning} onClick={() => setTarget(user)}>{action}</Button>}
                 {pending && canBlock && (
-                  <Button size="sm" variant="glassDanger" disabled={saving}
+                  <Button size="sm" variant="glassDanger" disabled={saving || scanning}
                     onClick={() => { setPolicy("NONE"); setBlockTarget(user); }}>
                     {t("blacklist.devices.block")}
                   </Button>

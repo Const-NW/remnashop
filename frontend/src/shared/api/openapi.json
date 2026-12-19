@@ -21573,6 +21573,34 @@
         "title": "TrialResponse",
         "type": "object"
       },
+      "TrialScanResponse": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "devices",
+          "groups",
+          "added",
+          "updated"
+        ],
+        "title": "TrialScanResponse",
+        "type": "object"
+      },
       "TrialStatsResponse": {
         "properties": {
           "by_trial_day": {

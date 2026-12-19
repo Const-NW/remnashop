@@ -35,6 +35,7 @@ from app.modules.subscriptions.api.schemas import (
     SubscriptionPageResponse,
     SubscriptionPanelDiffResponse,
     SubscriptionResponse,
+    TrialScanResponse,
     UpdateSubscriptionRequest,
     UserPanelCandidatesResponse,
 )
@@ -77,6 +78,7 @@ from app.modules.subscriptions.usecases import (
     PullSubscriptionFromPanelUseCase,
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
+    ScanTrialDevicesUseCase,
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
@@ -611,3 +613,13 @@ async def block_trial_device(
             client_ip=resolve_client_ip(request),
         ),
     )
+
+
+@user_router.post("/actions/scan-trial-devices", response_model=TrialScanResponse)
+@inject
+async def scan_trial_devices(
+    use_case: FromDishka[ScanTrialDevicesUseCase],
+    actor: Actor = Depends(require_admin),
+) -> TrialScanResponse:
+    result = await use_case(actor, None)
+    return TrialScanResponse.model_validate(result, from_attributes=True)

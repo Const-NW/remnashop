@@ -3100,7 +3100,11 @@
         "NONE": "Leave VPN access active until the trial expires.",
         "DISABLE": "Disable the trial. It can be re-enabled manually.",
         "DELETE": "Permanently delete the trial from the shop and panel. This cannot be undone."
-      }
+      },
+      "scan": "Check existing devices",
+      "scanResult": "Bindings checked: {{devices}} · Matching groups: {{groups}} · Added: {{added}} · Updated: {{updated}}",
+      "scanInfo": "Manual scans only queue matches for review. Automatic blocking does not apply.",
+      "scanError": "Could not complete the device scan. Try again."
     },
     "trialDevice": {
       "label": "Block repeat trials by HWID",

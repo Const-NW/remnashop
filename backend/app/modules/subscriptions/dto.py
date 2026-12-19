@@ -832,3 +832,11 @@ class ChannelMembershipAction(UpperStrEnum):
 class ChannelMembershipResultDto:
     user: UserDto
     action: ChannelMembershipAction
+
+
+@dataclass(frozen=True, kw_only=True)
+class TrialScanDto:
+    devices: int
+    groups: int
+    added: int
+    updated: int

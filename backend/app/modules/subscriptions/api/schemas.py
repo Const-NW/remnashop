@@ -423,3 +423,10 @@ class UserPanelCandidatesResponse(ResponseModel):
 class BlockTrialDeviceRequest(BaseModel):
     subscription_id: int = Field(gt=0)
     action: BlacklistSubscriptionAction
+
+
+class TrialScanResponse(ResponseModel):
+    devices: int
+    groups: int
+    added: int
+    updated: int

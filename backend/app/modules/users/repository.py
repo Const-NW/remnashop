@@ -32,7 +32,7 @@ from app.core.db.models.user import User
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.partial_update import apply_partial_update
 from app.core.db.user_search import user_search_filter
-from app.core.enums import Locale, PurchaseChannel, Role
+from app.core.enums import Locale, PurchaseChannel, Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.utils.email import canonical_email, normalize_email
@@ -709,6 +709,61 @@ class UserRepository:
         await self._flush_unique()
         await self.session.refresh(db_user)
         return self._to_dto(db_user)
+
+    async def trial_device_bindings(self, panel_ids: set[int]) -> dict[int, tuple[int, int]]:
+        rows = await self.session.execute(
+            select(Subscription.remnawave_user_id, User.id, Subscription.id)
+            .join(User, User.id == Subscription.user_id)
+            .where(
+                in_ids(Subscription.remnawave_user_id, panel_ids),
+                Subscription.is_trial.is_(True),
+                Subscription.status != SubscriptionStatus.DELETED,
+                User.role == Role.USER,
+                User.deleted_at.is_(None),
+                User.is_review_account.is_(False),
+                User.trial_device_exempt.is_(False),
+            )
+        )
+        return {panel_id: (owner, trial) for panel_id, owner, trial in rows}
+
+    async def queue_trial_matches(
+        self, candidates: dict[int, tuple[int, set[int]]]
+    ) -> tuple[int, int]:
+        # Recheck current ownership and preserve manual decisions. Never write
+        # the access flag or publish a blacklist event from an inventory scan.
+        rows = await self.session.execute(
+            select(User, Subscription.id)
+            .join(Subscription, Subscription.user_id == User.id)
+            .where(
+                in_ids(User.id, set(candidates)),
+                User.role == Role.USER,
+                User.deleted_at.is_(None),
+                User.is_blocked.is_(False),
+                User.is_review_account.is_(False),
+                User.trial_device_exempt.is_(False),
+                Subscription.is_trial.is_(True),
+                Subscription.status != SubscriptionStatus.DELETED,
+            )
+            .order_by(User.id)
+            .with_for_update(of=User)
+            .execution_options(populate_existing=True)
+        )
+        added = updated = 0
+        for row, trial_id in rows:
+            expected, peers = candidates[row.id]
+            if trial_id != expected or row.trial_device_block_id not in (None, trial_id):
+                continue
+            previous = set(row.trial_device_matches or [])
+            if row.trial_device_block_id is None:
+                added += 1
+            elif peers - previous:
+                updated += 1
+            else:
+                continue
+            row.trial_device_block_id = trial_id
+            row.trial_device_matches = sorted(previous | peers)
+        await self.session.flush()
+        return added, updated
 
     async def trial_device_page(self, data: TrialDeviceFilterDto) -> TrialDevicePageDto:
         filters = [User.role == Role.USER, User.deleted_at.is_(None)]
