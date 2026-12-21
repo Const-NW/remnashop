@@ -2,7 +2,7 @@ import { ScanSearch, Fingerprint, User, ChevronLeft, ChevronRight } from "lucide
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { scanTrialDevices, blockTrialDevice, type BlacklistSubscriptionAction, listTrialDevices, setTrialDeviceException, type TrialDeviceUser } from "@entities/blacklist/api";
+import { scanTrialDevices, blockTrialDevice, type TrialDeviceAction, listTrialDevices, setTrialDeviceException, type TrialDeviceUser } from "@entities/blacklist/api";
 import { getErrorMessage } from "@shared/api/http";
 import { useOpenEntity } from "@shared/lib/entity-dialogs";
 import { toast } from "@shared/lib/toast";
@@ -23,6 +23,8 @@ interface TrialDevicesCardProps {
   canScan: boolean;
   canOpen: boolean;
   canEdit: boolean;
+  canOpenSubscription: boolean;
+  canPause: boolean;
   canBlock: boolean;
   canDisable: boolean;
   canDelete: boolean;
@@ -31,14 +33,14 @@ interface TrialDevicesCardProps {
 
 type Tab = "pending" | "blocked" | "allowed";
 
-export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisable, canDelete, onChanged }: TrialDevicesCardProps) {
+export function TrialDevicesCard({ canScan, canOpen, canEdit, canOpenSubscription, canPause, canBlock, canDisable, canDelete, onChanged }: TrialDevicesCardProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("pending");
   const exempt = tab === "allowed";
   const pending = tab === "pending";
   const [blockTarget, setBlockTarget] = useState<TrialDeviceUser | null>(null);
-  const [policy, setPolicy] = useState<BlacklistSubscriptionAction>("NONE");
-  const choices: BlacklistSubscriptionAction[] = ["NONE"];
+  const [policy, setPolicy] = useState<TrialDeviceAction>("NONE");
+  const choices: Exclude<TrialDeviceAction, "PAUSE">[] = ["NONE"];
   if (canDisable) choices.push("DISABLE");
   if (canDelete) choices.push("DELETE");
   const [page, setPage] = useState(1);
@@ -57,7 +59,7 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
   const data = state.kind === "ready" ? state.data : null;
   const action = t(exempt ? "blacklist.devices.restore" : "blacklist.devices.allow");
 
-  const { openUser } = useOpenEntity();
+  const { openUser, openSubscription } = useOpenEntity();
   const account = (id: number, label: string) => canOpen ? (
     <button
       type="button"
@@ -91,7 +93,7 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
     setSaving(true);
     try {
       await blockTrialDevice(user.id, user.trial_device_block_id, policy);
-      toast.success(t("blacklist.devices.blockedNotice"));
+      toast.success(t(policy === "PAUSE" ? "blacklist.devices.pausedNotice" : "blacklist.devices.blockedNotice"));
       onChanged();
     } catch (error) {
       toast.error(getErrorMessage(error, t("blacklist.subscriptions.saveError")));
@@ -166,8 +168,18 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
               description={
                 <>
                   <div className="break-words">
-                    {[user.username && `@${user.username}`, user.email, user.telegram_id && `Telegram ID ${user.telegram_id}`,
-                      user.trial_device_block_id && t("blacklist.devices.subscription", { id: user.trial_device_block_id })].filter(Boolean).join(" · ")}
+                    {[user.username && `@${user.username}`, user.email, user.telegram_id && `Telegram ID ${user.telegram_id}`].filter(Boolean).join(" · ")}
+                    {user.trial_device_block_id !== null && (
+                      <div>
+                        {canOpenSubscription ? (
+                          <button type="button" className="underline" onClick={() => {
+                            if (user.trial_device_block_id !== null) openSubscription(user.trial_device_block_id, { onChanged: reload });
+                          }}>
+                            {t("blacklist.devices.subscription", { id: user.trial_device_block_id })}
+                          </button>
+                        ) : t("blacklist.devices.subscription", { id: user.trial_device_block_id })}
+                      </div>
+                    )}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {user.matches.length ? (
@@ -189,6 +201,12 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
             >
               <div className="flex flex-wrap gap-2">
                 {canEdit && <Button size="sm" variant="glass" disabled={saving || scanning} onClick={() => setTarget(user)}>{action}</Button>}
+                {pending && canPause && (
+                  <Button size="sm" variant="glass" disabled={saving || scanning}
+                    onClick={() => { setPolicy("PAUSE"); setBlockTarget(user); }}>
+                    {t("blacklist.devices.pause")}
+                  </Button>
+                )}
                 {pending && canBlock && (
                   <Button size="sm" variant="glassDanger" disabled={saving || scanning}
                     onClick={() => { setPolicy("NONE"); setBlockTarget(user); }}>
@@ -210,19 +228,21 @@ export function TrialDevicesCard({ canScan, canOpen, canEdit, canBlock, canDisab
       {blockTarget && (
         <ConfirmDialog
           title={`${blockTarget.name} #${blockTarget.id}`}
-          message={t("blacklist.devices.confirmBlock")}
-          confirmLabel={t("blacklist.devices.block")}
+          message={t(policy === "PAUSE" ? "blacklist.devices.pauseConfirm" : "blacklist.devices.confirmBlock")}
+          confirmLabel={t(policy === "PAUSE" ? "blacklist.devices.pause" : "blacklist.devices.block")}
           cancelLabel={t("common.cancel")}
           danger
           onConfirm={() => void block(blockTarget)}
           onCancel={() => setBlockTarget(null)}
         >
+          {policy !== "PAUSE" && <>
           <PillTabs
             items={choices.map((key) => ({ key, label: t(`blacklist.subscriptions.${key}`) }))}
             activeKey={policy}
             onSelect={setPolicy}
           />
           <p className="mt-2 text-sm text-muted-foreground">{t(`blacklist.devices.actions.${policy}`)}</p>
+          </>}
         </ConfirmDialog>
       )}
       {target && (

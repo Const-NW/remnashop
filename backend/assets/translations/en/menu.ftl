@@ -82,6 +82,15 @@ frg-subscription-card-grace = • <b>Grace period</b>{ $grace_until ->
         [none] {""}
        *[other] {" "}until { $grace_until }
     }
+frg-subscription-card-hold = • <b>Disabled until</b>: { $until }
+    { $reason ->
+        [TORRENT] We noticed torrent traffic, which the service rules forbid.
+        [SHARING] We noticed the subscription in use on too many devices, getting around the device limit.
+        [ABUSE] We noticed a breach of the service rules.
+        [PAYMENT_REVIEW] We are reviewing your payment.
+       *[other] { $reason }
+    }
+    <i>{ $comment }</i>
 frg-subscription-traffic-limit = { $traffic_limit } GB
 msg-window-gone = This screen is no longer available.
 msg-start-welcome = Welcome!
@@ -219,6 +228,7 @@ msg-subscription-card =
     }
     • <b>Expires</b>: { $expire_at_local }
     { $grace }
+    { $hold }
     </blockquote>
 
     { $auto_renew }
@@ -792,7 +802,6 @@ btn-cabinet-login =
     .decline-icon = ❌
 
 ntf-cabinet-link =
-    .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
     .confirm-title = 🔗 Link request
     .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
     .confirm-staff = Someone wants to link this Telegram to a dashboard account. If it's you, tap “Link”.
@@ -806,8 +815,6 @@ ntf-cabinet-link =
     .expired = ⚠️ This link request has expired. Request a new one in the cabinet.
 
 btn-cabinet-link =
-    .open = Link to cabinet
-    .open-icon = 🔗
     .confirm = Link
     .confirm-icon = ✅
     .decline = Cancel

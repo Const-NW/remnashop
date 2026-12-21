@@ -908,6 +908,7 @@
       "ReferralSettingsChangedEvent": "Referral settings changed",
       "SubscriptionEditedEvent": "Subscription edited by admin",
       "SubscriptionGrantedEvent": "Subscription granted",
+      "SubscriptionSwitchOffEvent": "Subscription stopped",
       "SubscriptionExpiringEvent": "Subscription expiring",
       "SubscriptionExpiredEvent": "Subscription expired",
       "SubscriptionGraceStartedEvent": "Grace period started",
@@ -1130,7 +1131,8 @@
       },
       "CabinetReviewAccessChangedEvent": {
         "issue": "Site review access issued",
-        "revoke": "Site review access disabled"
+        "revoke": "Site review access disabled",
+        "update": "Site review auto-renewal changed"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Appearance changed",
@@ -1145,7 +1147,7 @@
       },
       "SubscriptionEditedEvent": {
         "update": "Subscription edited by admin",
-        "enable": "Subscription enabled",
+        "enable": "Subscription resumed",
         "disable": "Subscription disabled",
         "delete": "Subscription deleted",
         "reissue": "Subscription link reissued",
@@ -1158,6 +1160,11 @@
         "push_to_panel": "Subscription pushed to panel",
         "refund_rollback": "Subscription rolled back after refund",
         "extend": "Subscription extended"
+      },
+      "SubscriptionSwitchOffEvent": {
+        "add": "Subscription stopped",
+        "update": "Subscription stop changed",
+        "lift": "Subscription stop lifted"
       },
       "TranslationChangedEvent": {
         "update": "Translations changed",
@@ -2180,6 +2187,8 @@
       "revokeTitle": "Disable review access?",
       "revokeMessage": "The login and password will stop working and the reviewer’s active sessions will be ended.",
       "revokeAction": "Disable",
+      "recurringConsent": "Auto-renewal",
+      "recurringConsentHint": "The reviewer can turn on auto-renewal at checkout in the web cabinet even while gateways take one-time payments only. The payment is real and the card is saved, but it is never charged automatically. Turns off when the access is disabled.",
       "status": {
         "enabled": "Enabled",
         "disabled": "Disabled"
@@ -2652,6 +2661,7 @@
     "CABINET_REVIEW_ACCESS_VIEW": "View site review access",
     "CABINET_REVIEW_ACCESS_ISSUE": "Issue site review access",
     "CABINET_REVIEW_ACCESS_REVOKE": "Disable site review access",
+    "CABINET_REVIEW_ACCESS_UPDATE": "Edit site review auto-renewal",
     "CONNECT_GUIDE_VIEW": "View the connect guide",
     "CONNECT_GUIDE_MANAGE": "Edit the connect guide",
     "CONNECT_GUIDE_DETAIL_VIEW": "Open a connect guide",
@@ -2735,7 +2745,9 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Delete all subscriptions of a user",
     "SUBSCRIPTIONS_GRANT": "Grant subscriptions",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Change subscription plans",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Enable and disable subscriptions",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Force-resume and disable subscriptions",
+    "SUBSCRIPTIONS_HOLD_PLACE": "Pause subscriptions",
+    "SUBSCRIPTIONS_HOLD_LIFT": "Lift subscription pauses",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Reset subscription traffic",
     "SUBSCRIPTIONS_LINK_REISSUE": "Reissue subscription links",
     "SUBSCRIPTIONS_DEVICES_VIEW": "View subscription devices",
@@ -3127,22 +3139,26 @@
       "skip": "Exempt this account without blocking it? Resume checks later under Exceptions.",
       "actions": {
         "NONE": "Leave VPN access active until the trial expires.",
-        "DISABLE": "Disable the trial. It can be re-enabled manually.",
+        "DISABLE": "Disable the trial while the account is blocked.",
         "DELETE": "Permanently delete the trial from the shop and panel. This cannot be undone."
       },
       "scan": "Check existing devices",
       "scanResult": "Bindings checked: {{devices}} · Matching groups: {{groups}} · Added: {{added}} · Updated: {{updated}}",
       "scanInfo": "Manual scans only queue matches for review. Automatic blocking does not apply.",
-      "scanError": "Could not complete the device scan. Try again."
+      "scanError": "Could not complete the device scan. Try again.",
+      "pause": "Pause for review",
+      "pausedNotice": "Trial paused",
+      "pauseConfirm": "Pause this trial until review? The account stays accessible. Resume the trial manually from its subscription card."
     },
     "trialDevice": {
-      "label": "Block repeat trials by HWID",
+      "label": "Act automatically on repeat trial devices",
       "description": "When automatic blocking is off, new matches are queued for review. Each decision applies to the selected account only.",
-      "action": "Trial subscription on automatic block",
+      "action": "On a repeat trial device",
       "hints": {
-        "NONE": "VPN access stays active. This action only applies when automatic blocking is on.",
-        "DISABLE": "Disable the trial subscription. Unblocking the account will not re-enable it.",
-        "DELETE": "Permanently delete the trial subscription."
+        "NONE": "Block the account only. VPN access stays active.",
+        "DISABLE": "Disable the trial while the account is blocked.",
+        "DELETE": "Permanently delete the trial subscription.",
+        "PAUSE": "Pause the trial. The account stays accessible. Resume the trial manually from its subscription card."
       },
       "deleteConfirm": "With automatic blocking enabled, matching a device will permanently delete the new trial subscription from the shop and panel. This cannot be undone."
     },
@@ -4469,7 +4485,6 @@
     "trial": "Trial",
     "grace": "Grace period",
     "graceUntil": "Grace period until {{date}}",
-    "disabledByExpiry": "Switched off after expiry",
     "unlimited": "Unlimited",
     "trafficUnlimited": "Traffic ∞",
     "devicesUnlimited": "Devices ∞",
@@ -4484,8 +4499,9 @@
       "ACTIVE": "Active",
       "LIMITED": "Limited",
       "EXPIRED": "Expired",
-      "DISABLED": "Disabled",
-      "DELETED": "Deleted"
+      "DISABLED": "Stopped",
+      "DELETED": "Deleted",
+      "PAUSED": "Paused"
     },
     "fields": {
       "traffic": "Traffic",
@@ -4557,7 +4573,7 @@
     "groups": {
       "soon": "Expiring within 7 days",
       "active": "Active",
-      "inactive": "Expired and disabled"
+      "inactive": "Expired and stopped"
     },
     "grant": {
       "open": "Grant subscription",
@@ -4624,23 +4640,65 @@
       "error": "Failed to delete the device."
     },
     "actions": {
+      "resume": "Resume",
+      "resumed": "Subscription resumed.",
       "showQr": "Show QR code",
       "qrTitle": "Connection QR code",
       "qrCopy": "Copy image",
       "qrCopied": "QR code copied.",
       "qrCopyFailed": "Failed to copy the QR code.",
       "qrFailed": "Failed to build a QR code for this link.",
-      "enable": "Enable",
-      "disable": "Disable",
-      "enabled": "Subscription enabled.",
-      "disabled": "Subscription disabled.",
       "resetTraffic": "Reset traffic",
       "trafficReset": "Traffic reset.",
       "reissue": "Reissue link",
       "reissueConfirmTitle": "Reissue the link?",
       "reissueConfirm": "The current link will stop working for the client.",
       "reissued": "Link reissued.",
-      "error": "Failed to apply the action."
+      "error": "Failed to apply the action.",
+      "hold": "Pause",
+      "changeHold": "Change pause",
+      "held": "Subscription paused.",
+      "holdChanged": "Pause updated.",
+      "liftedStillOff": "Pause lifted, but the subscription is still stopped {{reasons}}.",
+      "resumeConfirmTitle": "Resume the subscription?",
+      "resumeConfirmReasons": "The stop {{reasons}} is lifted.",
+      "resumeConfirm": "The subscription will work again.",
+      "resumeConfirmWithPause": "Along with the pause, the stop {{reasons}} is lifted.",
+      "resumeExpired": "Its term has expired: it fully works again only after a renewal.",
+      "stopBy": {
+        "EXPIRY": "on expiry",
+        "BLACKLIST": "by the blacklist",
+        "CHANNEL": "for leaving the channel",
+        "PANEL": "in the panel"
+      }
+    },
+    "hold": {
+      "title": "Pause the subscription",
+      "comment": "Comment",
+      "submit": "Pause",
+      "error": "Failed to pause the subscription.",
+      "torrents_one": "Torrent reports in 7 days: {{count}}",
+      "torrents_other": "Torrent reports in 7 days: {{count}}",
+      "reasons": {
+        "TORRENT": "Torrents",
+        "SHARING": "Subscription sharing",
+        "ABUSE": "Rule violation",
+        "PAYMENT_REVIEW": "Payment review",
+        "OTHER": "Other"
+      },
+      "short": {
+        "m30": "30 min",
+        "h1": "1 h",
+        "h24": "24 h",
+        "d7": "7 d",
+        "forever": "∞",
+        "custom": "Date"
+      },
+      "pickDate": "Pick a date",
+      "notify": "Notify the customer",
+      "returnDays": "Give the days back when lifted",
+      "returnDaysHint": "The term is extended by the time paused",
+      "notifyHint": "The customer gets a message about the pause with the comment"
     },
     "panelSync": {
       "menuItem": "Sync with panel",
@@ -4724,9 +4782,20 @@
       "expiring": "Expiring soon",
       "expiringHint": "Within 7 days, {{count}} in 24 hours",
       "limited": "Limited",
-      "disabledHint": "Disabled: {{count}}",
+      "disabledHint": "Stopped: {{count}}",
       "neverConnected": "Never connected",
       "neverConnectedHint": "{{percent}} of paid"
+    },
+    "switchOff": {
+      "pause": "Pause",
+      "noEnd": "No end date",
+      "EXPIRY": "Expired",
+      "CHANNEL": "Left the channel",
+      "BLACKLIST": "Blacklisted",
+      "PANEL": "Disabled in the panel",
+      "until": "Until {{date}}",
+      "returnDays": "days given back when lifted",
+      "afterLift": "Still off after the pause is lifted"
     }
   },
   "donate": {
@@ -5452,6 +5521,7 @@
     "SUBSCRIPTION_DELETED": "The subscription has been deleted.",
     "SUBSCRIPTION_DISABLED": "This subscription is disabled.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "The expiry date must be in the future.",
+    "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Pick a pause end in the future, no more than a year ahead.",
     "TRIAL_NOT_RENEWABLE": "A trial can’t be renewed or changed. Buy a subscription instead.",
     "SUBSCRIPTION_LIMIT_REACHED": "The subscription limit is reached.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "The panel has no user for this subscription: send it to the panel or delete it.",

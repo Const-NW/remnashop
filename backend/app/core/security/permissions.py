@@ -58,6 +58,7 @@ class Permission(UpperStrEnum):
     CABINET_REVIEW_ACCESS_VIEW = auto()
     CABINET_REVIEW_ACCESS_ISSUE = auto()
     CABINET_REVIEW_ACCESS_REVOKE = auto()
+    CABINET_REVIEW_ACCESS_UPDATE = auto()
     CONNECT_GUIDE_VIEW = auto()
     CONNECT_GUIDE_MANAGE = auto()
     CONNECT_GUIDE_DETAIL_VIEW = auto()
@@ -160,6 +161,8 @@ class Permission(UpperStrEnum):
     SUBSCRIPTIONS_GRANT = auto()
     SUBSCRIPTIONS_PLAN_CHANGE = auto()
     SUBSCRIPTIONS_STATUS_MANAGE = auto()
+    SUBSCRIPTIONS_HOLD_PLACE = auto()
+    SUBSCRIPTIONS_HOLD_LIFT = auto()
     SUBSCRIPTIONS_TRAFFIC_RESET = auto()
     SUBSCRIPTIONS_LINK_REISSUE = auto()
     SUBSCRIPTIONS_DEVICES_VIEW = auto()
@@ -339,6 +342,9 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.CABINET_REVIEW_ACCESS_REVOKE: PermissionMeta(
         resource="cabinet_auth_settings", kind="write"
     ),
+    Permission.CABINET_REVIEW_ACCESS_UPDATE: PermissionMeta(
+        resource="cabinet_auth_settings", kind="write"
+    ),
     Permission.CONNECT_GUIDE_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
     Permission.CONNECT_GUIDE_MANAGE: PermissionMeta(resource="connect_guide", kind="write"),
     Permission.CONNECT_GUIDE_DETAIL_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
@@ -443,6 +449,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.SUBSCRIPTIONS_GRANT: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_PLAN_CHANGE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_STATUS_MANAGE: PermissionMeta(resource="subscriptions", kind="write"),
+    Permission.SUBSCRIPTIONS_HOLD_PLACE: PermissionMeta(resource="subscriptions", kind="write"),
+    Permission.SUBSCRIPTIONS_HOLD_LIFT: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_TRAFFIC_RESET: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_LINK_REISSUE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_DEVICES_VIEW: PermissionMeta(resource="subscriptions", kind="read"),
@@ -621,6 +629,8 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         # a working cabinet sign-in: shown in the clear, or made anew
         Permission.CABINET_REVIEW_ACCESS_VIEW,
         Permission.CABINET_REVIEW_ACCESS_ISSUE,
+        # the review account saves a real card for auto-renewal
+        Permission.CABINET_REVIEW_ACCESS_UPDATE,
         # bot token and the proxy every Telegram call (token in its URL) goes through
         Permission.BOT_SETTINGS_MANAGE,
         Permission.BOT_PROXY_SET,

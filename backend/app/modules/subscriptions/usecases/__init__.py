@@ -53,6 +53,10 @@ from app.modules.subscriptions.usecases.grant_subscription import GrantSubscript
 from app.modules.subscriptions.usecases.handle_remnawave_webhook import (
     HandleRemnawaveWebhookUseCase,
 )
+from app.modules.subscriptions.usecases.lift_blacklist_switch_offs import (
+    LiftBlacklistSwitchOffsUseCase,
+)
+from app.modules.subscriptions.usecases.lift_subscription_hold import LiftSubscriptionHoldUseCase
 from app.modules.subscriptions.usecases.link_panel_user import LinkPanelUserUseCase
 from app.modules.subscriptions.usecases.list_active_plans import ListActivePlansUseCase
 from app.modules.subscriptions.usecases.list_devices import ListDevicesUseCase
@@ -69,6 +73,10 @@ from app.modules.subscriptions.usecases.list_own_subscriptions_usage import (
 from app.modules.subscriptions.usecases.list_panel_squads import ListPanelSquadsUseCase
 from app.modules.subscriptions.usecases.list_subscriptions import ListSubscriptionsUseCase
 from app.modules.subscriptions.usecases.lookup_panel_user import LookupPanelUserUseCase
+from app.modules.subscriptions.usecases.place_subscription_hold import (
+    PlaceSilentHoldUseCase,
+    PlaceSubscriptionHoldUseCase,
+)
 from app.modules.subscriptions.usecases.process_remnawave_webhook import (
     ProcessRemnawaveWebhookUseCase,
 )
@@ -107,6 +115,9 @@ from app.modules.subscriptions.usecases.start_subscription_bulk_job import (
 )
 from app.modules.subscriptions.usecases.sweep_expiry_disable import SweepExpiryDisableUseCase
 from app.modules.subscriptions.usecases.sweep_grace import SweepGraceUseCase
+from app.modules.subscriptions.usecases.sweep_subscription_holds import (
+    SweepSubscriptionHoldsUseCase,
+)
 from app.modules.subscriptions.usecases.sync_all_from_panel import SyncAllFromPanelUseCase
 from app.modules.subscriptions.usecases.sync_all_to_panel import SyncAllToPanelUseCase
 from app.modules.subscriptions.usecases.sync_subscription_status import (
@@ -145,6 +156,8 @@ __all__ = [
     "GrantAddOnUseCase",
     "GrantSubscriptionUseCase",
     "HandleRemnawaveWebhookUseCase",
+    "LiftBlacklistSwitchOffsUseCase",
+    "LiftSubscriptionHoldUseCase",
     "LinkPanelUserUseCase",
     "ListActivePlansUseCase",
     "ListDevicesUseCase",
@@ -155,6 +168,8 @@ __all__ = [
     "ListPanelSquadsUseCase",
     "ListSubscriptionsUseCase",
     "LookupPanelUserUseCase",
+    "PlaceSilentHoldUseCase",
+    "PlaceSubscriptionHoldUseCase",
     "ProcessRemnawaveWebhookUseCase",
     "PruneIdempotencyKeysUseCase",
     "PublishPanelEventUseCase",
@@ -175,6 +190,7 @@ __all__ = [
     "StartSubscriptionBulkExtendUseCase",
     "SweepExpiryDisableUseCase",
     "SweepGraceUseCase",
+    "SweepSubscriptionHoldsUseCase",
     "SyncAllFromPanelUseCase",
     "SyncAllToPanelUseCase",
     "SyncSubscriptionStatusUseCase",

@@ -9,6 +9,7 @@ export type BlacklistSource = ApiSchema<"BlacklistSourceResponse">;
 
 export type BlacklistSettings = ApiSchema<"BlacklistSettingsResponse">;
 
+export type TrialDeviceAction = ApiSchema<"TrialDeviceAction">;
 export type BlacklistSubscriptionAction = ApiSchema<"BlacklistSubscriptionAction">;
 
 export function getBlacklist(signal?: AbortSignal): Promise<Blacklist> {
@@ -110,7 +111,7 @@ export function setTrialDeviceException(user: TrialDeviceUser, exempt: boolean) 
 }
 
 
-export function blockTrialDevice(userId: number, subscriptionId: number, action: BlacklistSubscriptionAction) {
+export function blockTrialDevice(userId: number, subscriptionId: number, action: TrialDeviceAction) {
   return apiPost<void, ApiSchema<"BlockTrialDeviceRequest">>(
     `/users/${userId}/actions/block-trial-device`,
     { subscription_id: subscriptionId, action },

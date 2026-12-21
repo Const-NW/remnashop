@@ -82,6 +82,15 @@ frg-subscription-card-grace = • <b>Льготный период</b>{ $grace_u
         [none] {""}
        *[other] {" "}до { $grace_until }
     }
+frg-subscription-card-hold = • <b>Отключена до</b>: { $until }
+    { $reason ->
+        [TORRENT] Мы заметили торрент-трафик — он запрещён правилами сервиса.
+        [SHARING] Мы заметили, что подписка используется на слишком большом числе устройств в обход ограничения.
+        [ABUSE] Мы заметили нарушение правил сервиса.
+        [PAYMENT_REVIEW] Мы проверяем ваш платёж.
+       *[other] { $reason }
+    }
+    <i>{ $comment }</i>
 frg-subscription-traffic-limit = { $traffic_limit } ГБ
 msg-window-gone = Этот экран больше недоступен.
 msg-start-welcome = Добро пожаловать!
@@ -219,6 +228,7 @@ msg-subscription-card =
     }
     • <b>Действует до</b>: { $expire_at_local }
     { $grace }
+    { $hold }
     </blockquote>
 
     { $auto_renew }
@@ -803,7 +813,6 @@ btn-cabinet-login =
     .decline-icon = ❌
 
 ntf-cabinet-link =
-    .link = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту в веб-кабинете. Ссылка одноразовая и действует 5 минут.
     .confirm-title = 🔗 Запрос на привязку
     .confirm = Кто-то хочет привязать этот Telegram к аккаунту в личном кабинете. Если это вы — нажмите «Привязать».
     .confirm-staff = Кто-то хочет привязать этот Telegram к аккаунту в панели управления. Если это вы — нажмите «Привязать».
@@ -817,8 +826,6 @@ ntf-cabinet-link =
     .expired = ⚠️ Ссылка для привязки устарела. Запросите новую в кабинете.
 
 btn-cabinet-link =
-    .open = Привязать к кабинету
-    .open-icon = 🔗
     .confirm = Привязать
     .confirm-icon = ✅
     .decline = Отмена

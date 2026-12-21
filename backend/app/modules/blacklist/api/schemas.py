@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from app.core.dto import ResponseModel
-from app.core.enums import BlacklistSubscriptionAction
+from app.core.enums import BlacklistSubscriptionAction, TrialDeviceAction
 
 
 class BlacklistResponse(ResponseModel):
@@ -39,10 +39,10 @@ class BlacklistSourceListResponse(ResponseModel):
 class BlacklistSettingsResponse(ResponseModel):
     subscription_action: BlacklistSubscriptionAction
     trial_device_block_enabled: bool
-    trial_device_action: BlacklistSubscriptionAction
+    trial_device_action: TrialDeviceAction
 
 
 class UpdateBlacklistSettingsRequest(BaseModel):
     subscription_action: Optional[BlacklistSubscriptionAction] = None
     trial_device_block_enabled: Optional[bool] = None
-    trial_device_action: Optional[BlacklistSubscriptionAction] = None
+    trial_device_action: Optional[TrialDeviceAction] = None

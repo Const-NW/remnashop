@@ -111,6 +111,8 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
         <TrialDevicesCard
           canScan={permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
           canOpen={permissions.includes("USERS_DETAIL_VIEW")}
+          canOpenSubscription={permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW")}
+          canPause={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")}
           canBlock={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("USERS_BLOCK")}
           canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}
           canDelete={permissions.includes("SUBSCRIPTIONS_DELETE")}

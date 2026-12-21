@@ -6,6 +6,7 @@ import {
   getBlacklistSettings,
   updateBlacklistSettings,
   type BlacklistSubscriptionAction,
+  type TrialDeviceAction,
 } from "@entities/blacklist/api";
 import { getErrorMessage } from "@shared/api/http";
 import { allValues } from "@shared/lib/all-values";
@@ -17,6 +18,7 @@ import { Row } from "@shared/ui/glass/Row";
 import { SectionRows } from "@shared/ui/glass/Section";
 import { PillTabs } from "@shared/ui/PillTabs";
 
+const TRIAL_ACTIONS = allValues<TrialDeviceAction>()(["NONE", "PAUSE", "DISABLE", "DELETE"]);
 const ACTIONS = allValues<BlacklistSubscriptionAction>()(["NONE", "DISABLE", "DELETE"]);
 
 export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean }) {
@@ -94,7 +96,7 @@ export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean })
       >
         <div className="max-md:-ml-14 max-md:w-[calc(100%+3.5rem)]">
           <PillTabs
-            items={ACTIONS.map((action) => ({ key: action, label: t(`blacklist.subscriptions.${action}`) }))}
+            items={TRIAL_ACTIONS.map((action) => ({ key: action, label: action === "PAUSE" ? t("blacklist.devices.pause") : t(`blacklist.subscriptions.${action}`) }))}
             activeKey={trialAction}
             onSelect={(action) => {
               if (action === trialAction) return;

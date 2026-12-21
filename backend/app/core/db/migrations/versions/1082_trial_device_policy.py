@@ -4,8 +4,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "1080"
-down_revision: Union[str, None] = "1079"
+revision: str = "1082"
+down_revision: Union[str, None] = "1081"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -27,7 +27,15 @@ def upgrade() -> None:
         "blacklist_settings",
         sa.Column(
             "trial_device_action",
-            postgresql.ENUM(name="blacklistsubscriptionaction", create_type=False),
+            sa.Enum(
+                "NONE",
+                "DISABLE",
+                "DELETE",
+                "PAUSE",
+                name="trialdeviceaction",
+                native_enum=False,
+                length=16,
+            ),
             server_default="NONE",
             nullable=False,
         ),

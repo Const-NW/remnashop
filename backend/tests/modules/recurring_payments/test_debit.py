@@ -18,6 +18,7 @@ from app.core.db.models import (
     RecurringPayment,
     Subscription,
     Transaction,
+    User,
 )
 from app.core.enums import (
     Currency,
@@ -43,6 +44,8 @@ from app.modules.recurring_payments.policy import (
 from app.modules.recurring_payments.terms import build_recurring_terms
 from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings.dto import UpdateShopSettingsDto
+from app.modules.subscriptions.dto import HoldReason
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.tasks import purchase_subscription_task
 from app.modules.subscriptions.usecases import FulfillPurchaseUseCase
 from app.modules.transactions.dto import (
@@ -157,11 +160,62 @@ async def test_deleted_or_disabled_subscriptions_are_not_charged(
     assert not case.provider.posts
 
 
+async def test_debit_proceeds_for_held_subscription(
+    case, subscription_repository, session, uow
+) -> None:
+    await _hold(
+        subscription_repository, session, uow, case, until=datetime_now() + timedelta(days=2)
+    )
+    await case.worker.system()
+    await tick_again(case, uow)
+    assert len(case.provider.posts) == 1
+    state = await case.get_state(case.user, case.subscription.id)
+    assert state.enabled
+    assert state.last_error not in {
+        RecurringReason.SUBSCRIPTION_UNAVAILABLE,
+        RecurringReason.SUBSCRIPTION_CHANGED,
+    }
+
+
+async def test_debit_stops_for_indefinite_hold(case, subscription_repository, session, uow) -> None:
+    await _hold(subscription_repository, session, uow, case, until=None)
+    await case.worker.system()
+    assert not case.provider.posts
+
+
+async def _hold(subscription_repository, session, uow, case, *, until) -> None:
+    async with uow:
+        await session.execute(
+            update(Subscription)
+            .where(Subscription.id == case.subscription.id)
+            .values(status=SubscriptionStatus.DISABLED)
+        )
+        await subscription_repository.add_switch_off(
+            case.subscription.id,
+            SwitchOffSource.ADMIN,
+            now=datetime_now(),
+            until=until,
+            reason=HoldReason.TORRENT,
+            comment=None,
+        )
+
+
 async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> None:
     async with uow:
         await user_repository.set_blocked(case.user.id, True)
     await case.worker.system()
     assert not case.provider.posts
+
+
+async def test_review_account_is_not_charged(case, session, uow) -> None:
+    async with uow:
+        await session.execute(
+            update(User).where(User.id == case.user.id).values(is_review_account=True)
+        )
+    await case.worker.system()
+    assert not case.provider.posts
+    state = await case.get_state(case.user, case.subscription.id)
+    assert state.last_error == RecurringReason.SUBSCRIPTION_UNAVAILABLE
 
 
 async def test_plaintext_tokens_are_not_stored_or_returned(case, session) -> None:

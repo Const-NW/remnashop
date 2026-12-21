@@ -1,6 +1,6 @@
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
-from app.core.enums import BlacklistSubscriptionAction, Role, SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
@@ -10,6 +10,7 @@ from app.core.utils.time import datetime_now
 from app.modules.blacklist import BlacklistReconciledEvent
 from app.modules.subscriptions.dto import BlockTrialDeviceDto
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.usecases.place_subscription_hold import PlaceSubscriptionHoldUseCase
 from app.modules.users import (
     UserBlockChangedEvent,
     UserRepository,
@@ -27,18 +28,30 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
         subscription_repository: SubscriptionRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        place_subscription_hold_use_case: PlaceSubscriptionHoldUseCase,
     ) -> None:
+        self._holds = place_subscription_hold_use_case
         self._users = user_repository
         self._subscriptions = subscription_repository
         self._uow = uow
         self._events = event_publisher
 
     async def _execute(self, actor: Actor, data: BlockTrialDeviceDto) -> None:
-        PermissionPolicy.require(actor, Permission.USERS_BLOCK)
         PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)
-        if data.action is BlacklistSubscriptionAction.DELETE:
+        if data.action is TrialDeviceAction.PAUSE:
+            PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_HOLD_PLACE)
+            result = await self._holds.pause_trial_for_review(
+                actor, data.user_id, data.subscription_id
+            )
+            if result.admin_hold is None or result.admin_hold.comment != "HWID review":
+                raise NotFoundError(
+                    "Trial no longer eligible", code=ErrorCode.SUBSCRIPTION_NOT_FOUND
+                )
+            return
+        PermissionPolicy.require(actor, Permission.USERS_BLOCK)
+        if data.action is TrialDeviceAction.DELETE:
             PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DELETE)
-        elif data.action is BlacklistSubscriptionAction.DISABLE:
+        elif data.action is TrialDeviceAction.DISABLE:
             PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_STATUS_MANAGE)
         async with self._uow:
             user = await get_visible_target(self._users, actor, data.user_id, for_update=True)
@@ -69,7 +82,7 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
                     actor=actor, action="block", target=updated, ip_address=data.client_ip
                 )
             )
-            if data.action is not BlacklistSubscriptionAction.NONE:
+            if data.action is not TrialDeviceAction.NONE:
                 await self._events.publish(
                     BlacklistReconciledEvent(
                         blocked_user_ids=[user.id],

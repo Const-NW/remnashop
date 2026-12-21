@@ -4,7 +4,7 @@ from enum import auto
 from typing import Optional
 
 from app.core.dto import BaseDto, TimestampMixin
-from app.core.enums import BlacklistSubscriptionAction, UpperStrEnum
+from app.core.enums import BlacklistSubscriptionAction, TrialDeviceAction, UpperStrEnum
 
 
 class BlacklistKind(UpperStrEnum):
@@ -52,14 +52,14 @@ class UpdateBlacklistSourceDto:
 class BlacklistSettingsDto(BaseDto, TimestampMixin):
     subscription_action: BlacklistSubscriptionAction = BlacklistSubscriptionAction.NONE
     trial_device_block_enabled: bool = False
-    trial_device_action: BlacklistSubscriptionAction = BlacklistSubscriptionAction.NONE
+    trial_device_action: TrialDeviceAction = TrialDeviceAction.NONE
 
 
 @dataclass(frozen=True, kw_only=True)
 class UpdateBlacklistSettingsDto:
     subscription_action: Optional[BlacklistSubscriptionAction] = None
     trial_device_block_enabled: Optional[bool] = None
-    trial_device_action: Optional[BlacklistSubscriptionAction] = None
+    trial_device_action: Optional[TrialDeviceAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)

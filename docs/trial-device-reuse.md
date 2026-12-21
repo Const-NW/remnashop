@@ -18,17 +18,20 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 * Only ordinary customers with a single non-deleted subscription that is
   still the active, unexpired trial qualify. Staff, review accounts and
   customers with paid subscription history are excluded from blocking.
-* When enabled, the account is blocked and the standard blacklist worker processes the
-  trial action selected when it runs, if still enabled. NONE leaves VPN access unchanged,
-  DISABLE turns it off and DELETE revokes only the matching trial. The worker reads
-  the policy when it runs. No HWID, email or Telegram ID is added to a
-  permanent blacklist by this check.
-* To stop further automatic blocks, turn off the switch. Review previously blocked accounts manually. Unblocking
-  an account does not restore disabled or deleted subscriptions.
+* PAUSE keeps the account open and the match pending. It places an indefinite
+  administrative hold on the trial. Review the linked accounts, then lift the
+  hold from the subscription card. Adding an exception alone never removes a
+  hold. Other suspension reasons remain independent. Manual pause requires
+  TRIAL_DEVICES_VIEW, TRIAL_DEVICES_BLOCK and SUBSCRIPTIONS_HOLD_PLACE.
+* NONE, DISABLE and DELETE block the account. NONE leaves VPN access unchanged.
+  DISABLE adds the native blacklist restriction, lifted on unblock. DELETE
+  permanently revokes only the matching trial. No permanent HWID ban is added.
+* Turning automation off stops new automatic actions. Existing holds and
+  blocks still require review.
 
 ## History after trial deletion
 
-Migration 1081 creates a shop-side record for each device and account observed
+Migration 1083 creates a shop-side record for each device and account observed
 by a trial device-added webhook or a completed inventory scan. Even the first
 binding is saved. The record contains a SHA-256 digest of the HWID, shop account
 ID, original trial ID and first observation time. Treat digests as pseudonymous
@@ -38,7 +41,7 @@ Deleting the subscription or removing the device does not remove the record.
 A later match found only in this history is sent to Pending, even with automatic
 blocking enabled. Removing an account or anonymizing it clears its device history.
 Exempt accounts are excluded. History has no separate time limit while the account
-exists. Rolling back 1081 discards these records.
+exists. Rolling back 1083 discards these records.
 
 Run the inventory scan after upgrading to seed current bindings. Removed devices
 that the shop never observed cannot be recovered. The dashboard marks peers with
@@ -91,7 +94,7 @@ require TRIAL_DEVICES_EXCEPTION, USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
 Account merges retain the earliest observation and its trial ID for each device.
 When timestamps match, the destination account’s record wins.
 
-This revision extends the unreleased migration 1080. Testers of the earlier
+This revision extends the unreleased migration 1082. Testers of the earlier
 PR snapshot should use a fresh test database. Downgrading loses the policy,
 block provenance and exceptions, without undoing existing account blocks.
 

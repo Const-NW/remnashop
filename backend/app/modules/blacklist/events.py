@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar, Literal, Optional
 
-from app.core.enums import BlacklistSubscriptionAction
+from app.core.enums import BlacklistSubscriptionAction, TrialDeviceAction
 from app.core.events import ActorEvent, EventCategory, SystemEvent
 from app.modules.blacklist.dto import BlacklistKind
 
@@ -19,7 +19,7 @@ class BlacklistReconciledEvent(SystemEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     blocked_user_ids: list[int]
     trial_subscription_id: Optional[int] = None
-    manual_action: Optional[BlacklistSubscriptionAction] = None
+    manual_action: Optional[TrialDeviceAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,4 +34,4 @@ class BlacklistSettingsChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.SETTINGS
     subscription_action: BlacklistSubscriptionAction
     trial_device_block_enabled: bool = False
-    trial_device_action: BlacklistSubscriptionAction = BlacklistSubscriptionAction.NONE
+    trial_device_action: TrialDeviceAction = TrialDeviceAction.NONE

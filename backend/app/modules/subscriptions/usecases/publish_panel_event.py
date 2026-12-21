@@ -22,7 +22,7 @@ from remnapy.models.webhook import (
 from app.core.actor import Actor
 from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_30D
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Role, SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
 from app.core.events import BaseEvent
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
@@ -304,7 +304,8 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
     ) -> None:
         # A delayed webhook may now refer to an upgraded or transferred subscription.
         async with self._uow:
-            automatic = (await self._blacklist_repository.get_settings()).trial_device_block_enabled
+            settings = await self._blacklist_repository.get_settings()
+            automatic = settings.trial_device_block_enabled
             owner = await self._user_repository.find_live_for_update(user_id)
             if (
                 owner is None
@@ -330,7 +331,7 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             # add identity-wide entries based on a client-supplied identifier.
             await self._user_repository.set_blocked(
                 user_id,
-                automatic,
+                automatic and settings.trial_device_action is not TrialDeviceAction.PAUSE,
                 trial_device_block_id=subscription_id,
                 trial_device_matches=owners,
             )

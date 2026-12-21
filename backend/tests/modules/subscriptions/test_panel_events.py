@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import REDIS_KEY_PREFIX
 from app.core.db.models import EventOutboxEntry
 from app.core.db.uow import UnitOfWork
+from app.core.enums import TrialDeviceAction
 from app.core.ports import EventPublisher
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import UpdateBlacklistSettingsDto
@@ -269,8 +270,13 @@ async def test_repeated_torrent_reports_publish_once_per_episode(
 
 
 @pytest.mark.parametrize(
-    ("enabled", "trial", "expected"),
-    [(False, True, False), (True, False, False), (True, True, True)],
+    ("enabled", "trial", "expected", "pause"),
+    [
+        (False, True, False, False),
+        (True, False, False, False),
+        (True, True, True, False),
+        (True, True, False, True),
+    ],
 )
 async def test_reused_device_blocks_only_the_new_trial_when_enabled(
     session: AsyncSession,
@@ -283,6 +289,7 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
     enabled: bool,
     trial: bool,
     expected: bool,
+    pause: bool,
 ) -> None:
     earlier = await create_subscription(
         subscription_repository,
@@ -299,7 +306,10 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         is_trial=trial,
     )
     await blacklist_repository.update_settings(
-        UpdateBlacklistSettingsDto(trial_device_block_enabled=enabled)
+        UpdateBlacklistSettingsDto(
+            trial_device_block_enabled=enabled,
+            trial_device_action=TrialDeviceAction.PAUSE if pause else TrialDeviceAction.NONE,
+        )
     )
     use_case = PublishPanelEventUseCase(
         subscription_repository,
@@ -324,7 +334,7 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         await redis.delete(f"{REDIS_KEY_PREFIX}trial_device:{digest}")
         page = await user_repository.trial_device_page(
             TrialDeviceFilterDto(
-                exempt=False, pending=not enabled, search=None, page=1, page_size=10
+                exempt=False, pending=not expected, search=None, page=1, page_size=10
             )
         )
         assert page.items[0].id == later.user_id
@@ -334,7 +344,7 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         for r in await _rows(session)
         if r.event_type == "BlacklistReconciledEvent"
     ]
-    assert blocks == ([[later.user_id]] if expected else [])
+    assert blocks == ([[later.user_id]] if expected or pause else [])
 
 
 async def test_archive_only_match_never_auto_blocks(

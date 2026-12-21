@@ -4,7 +4,7 @@ import pytest
 from remnapy import RemnawaveSDK
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import BlacklistSubscriptionAction, Role, SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
 from app.core.exceptions import RemnawavePanelUnavailableError
 from app.core.utils.time import datetime_now
 from app.modules.blacklist import BlacklistRepository
@@ -36,7 +36,7 @@ async def test_scan_is_review_only_across_pages(
         await blacklist_repository.update_settings(
             UpdateBlacklistSettingsDto(
                 trial_device_block_enabled=True,
-                trial_device_action=BlacklistSubscriptionAction.DELETE,
+                trial_device_action=TrialDeviceAction.DELETE,
             )
         )
         old = await create_subscription(

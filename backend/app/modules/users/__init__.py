@@ -20,6 +20,7 @@ from app.modules.users.events import (
     TelegramUserRegisteredEvent,
     UserBlockChangedEvent,
     UserDeletedEvent,
+    UsersBulkUnblockedEvent,
 )
 from app.modules.users.last_seen import last_seen_is_stale
 from app.modules.users.listing import detail_roles
@@ -91,6 +92,7 @@ __all__ = [
     "UserRepository",
     "UserResponse",
     "UserStatsRepository",
+    "UsersBulkUnblockedEvent",
     "assert_manageable",
     "assert_own_or_manageable",
     "clean_display_name",
