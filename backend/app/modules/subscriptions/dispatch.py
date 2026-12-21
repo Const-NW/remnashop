@@ -41,3 +41,7 @@ class ApplyBlacklistSubscriptionActionDispatch(Protocol):
         trial_subscription_id: Optional[int] = None,
         manual_action: Optional[str] = None,
     ) -> object: ...
+
+
+class SubscriptionBulkLaneDispatch(Protocol):
+    async def kiq(self, *, job_id: str, lane: int) -> object: ...

@@ -28,7 +28,7 @@ No restart or inventory scan is needed. Only new matches trigger a block.
 
 ## History after trial deletion
 
-Migration 1079 creates a shop-side record for each device and account observed
+Migration 1081 creates a shop-side record for each device and account observed
 by a trial device-added webhook or a completed inventory scan. Even the first
 binding is saved. The record contains a SHA-256 digest of the HWID, shop account
 ID, original trial ID and first observation time. Treat digests as pseudonymous
@@ -38,7 +38,7 @@ Deleting the subscription or removing the device does not remove the record.
 A later match found only in this history is sent to Pending, even with automatic
 blocking enabled. Removing an account or anonymizing it clears its device history.
 Exempt accounts are excluded. History has no separate time limit while the account
-exists. Rolling back 1079 discards these records.
+exists. Rolling back 1081 discards these records.
 
 Run the inventory scan after upgrading to seed current bindings. Removed devices
 that the shop never observed cannot be recovered. The dashboard marks peers with
@@ -91,7 +91,7 @@ require TRIAL_DEVICES_EXCEPTION, USERS_UNBLOCK and BLACKLIST_SETTINGS_UPDATE.
 Account merges retain the earliest observation and its trial ID for each device.
 When timestamps match, the destination account’s record wins.
 
-This revision extends the unreleased migration 1078. Testers of the earlier
+This revision extends the unreleased migration 1080. Testers of the earlier
 PR snapshot should use a fresh test database. Downgrading loses the policy,
 block provenance and exceptions, without undoing existing account blocks.
 
