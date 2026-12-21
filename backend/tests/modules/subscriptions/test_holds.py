@@ -20,6 +20,7 @@ from app.core.exceptions import ValidationError
 from app.core.panel_writes import PanelWriteRecorder
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.blacklist import BlacklistRepository
 from app.modules.plans.dto import CreatePlanDto
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -575,7 +576,9 @@ async def test_stale_enabled_webhook_keeps_hold(
         sync,
     )
     end = EndGraceUseCase(subscriptions, users, settings, sdk, uow, event_publisher)
-    publish = PublishPanelEventUseCase(subscriptions, users, uow, event_publisher, redis)
+    publish = PublishPanelEventUseCase(
+        subscriptions, users, uow, event_publisher, redis, BlacklistRepository(session)
+    )
     webhook = ProcessRemnawaveWebhookUseCase(
         sync, publish, enter, end, subscriptions, settings, uow, redis
     )
