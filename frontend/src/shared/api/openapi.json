@@ -1843,6 +1843,10 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "app_icon_maskable": {
+            "title": "App Icon Maskable",
+            "type": "boolean"
+          },
           "background_mode": {
             "$ref": "#/components/schemas/BackgroundMode"
           },
@@ -1959,7 +1963,8 @@
           "custom_css",
           "has_logo",
           "has_favicon",
-          "has_app_icon"
+          "has_app_icon",
+          "app_icon_maskable"
         ],
         "title": "AppearanceResponse",
         "type": "object"
@@ -2143,6 +2148,7 @@
           "backup_overdue",
           "broadcast_failed",
           "paid_not_fulfilled",
+          "chargeback",
           "panel_users_missing",
           "stale_pending",
           "broadcast_stalled",
@@ -3007,11 +3013,17 @@
           "password": {
             "title": "Password",
             "type": "string"
+          },
+          "setup_code": {
+            "maxLength": 64,
+            "title": "Setup Code",
+            "type": "string"
           }
         },
         "required": [
           "login",
-          "password"
+          "password",
+          "setup_code"
         ],
         "title": "BootstrapRequest",
         "type": "object"
@@ -5484,7 +5496,7 @@
                 }
               ]
             },
-            "maxItems": 4,
+            "maxItems": 8,
             "title": "Buttons",
             "type": "array"
           },
@@ -5568,7 +5580,7 @@
                 }
               ]
             },
-            "maxItems": 4,
+            "maxItems": 8,
             "title": "Buttons",
             "type": "array"
           },
@@ -8413,6 +8425,7 @@
           "SAVED_METHOD_PRICE_REQUIRED",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
+          "SETUP_CODE_INVALID",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
           "STAFF_TELEGRAM_BIND_REFUSED",
           "SUBSCRIPTION_DELETED",
@@ -8430,6 +8443,7 @@
           "TARGET_SUBSCRIPTION_NOT_ACTIVE",
           "TARGET_SUBSCRIPTION_NOT_OWNED",
           "TARGET_SUBSCRIPTION_REQUIRED",
+          "TELEGRAM_CHANNEL_IN_USE",
           "TELEGRAM_ID_BLACKLISTED",
           "TELEGRAM_ID_TAKEN",
           "TEST_PAYMENT_NOT_FOUND",
@@ -18781,6 +18795,18 @@
         "title": "SendTestBroadcastEmailRequest",
         "type": "object"
       },
+      "SendTestBroadcastRequest": {
+        "properties": {
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "title": "SendTestBroadcastRequest",
+        "type": "object"
+      },
       "SendTestEmailRequest": {
         "properties": {
           "bulk": {
@@ -21272,6 +21298,18 @@
           "channel": {
             "$ref": "#/components/schemas/PurchaseChannel"
           },
+          "chargeback_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chargeback At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -21481,6 +21519,7 @@
           "idempotency_key",
           "is_test",
           "fulfillment_hold",
+          "chargeback_at",
           "expires_at",
           "fulfilled_subscription_id",
           "created_at",
@@ -22480,6 +22519,17 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "app_icon_maskable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Icon Maskable"
+          },
           "background_mode": {
             "anyOf": [
               {
@@ -24846,6 +24896,39 @@
           }
         },
         "title": "UpdateSubscriptionRequest",
+        "type": "object"
+      },
+      "UpdateTelegramChannelRequest": {
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": -9.223372036854776e+18,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Url"
+          }
+        },
+        "title": "UpdateTelegramChannelRequest",
         "type": "object"
       },
       "UpdateTranslationRequest": {
