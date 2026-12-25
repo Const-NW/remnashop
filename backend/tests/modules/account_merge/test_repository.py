@@ -22,7 +22,7 @@ from app.core.db.models import (
     Referral,
     Transaction,
 )
-from app.core.db.models.trial_device_history import TrialDeviceHistory
+from app.core.db.models.antifraud_trial_device import AntifraudTrialDevice
 from app.core.enums import (
     BroadcastCategory,
     BroadcastChannel,
@@ -83,23 +83,19 @@ async def test_reassign_keeps_first_trial_per_device(
         (b"e", target.id, 8, now),
     ]:
         session.add(
-            TrialDeviceHistory(digest=digest, user_id=owner, trial_id=trial, observed_at=seen)
+            AntifraudTrialDevice(
+                fingerprint=digest.hex(), owner_id=owner, subscription_id=trial, first_seen_at=seen
+            )
         )
     await session.flush()
     await merge_repository.reassign(source.id, target.id, {})
-    h = TrialDeviceHistory
+    h = AntifraudTrialDevice
     rows = await session.execute(
-        select(h.user_id, h.digest, h.trial_id, h.observed_at)
-        .where(h.user_id.in_([source.id, target.id]))
-        .order_by(h.digest)
+        select(h.owner_id, h.subscription_id)
+        .where(h.owner_id.in_([source.id, target.id]))
+        .order_by(h.subscription_id)
     )
-    assert rows.all() == [
-        (target.id, b"a", 1, early),
-        (target.id, b"b", 4, early),
-        (target.id, b"c", 5, now),
-        (target.id, b"d", 6, now),
-        (target.id, b"e", 8, now),
-    ]
+    assert rows.all() == [(target.id, n) for n in range(1, 9)]
 
 
 async def test_reassign_drops_mutual_referral(

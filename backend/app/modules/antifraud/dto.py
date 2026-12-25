@@ -1,12 +1,12 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import auto
 from typing import Optional
 
 from pydantic import BaseModel, Field
 
 from app.core.dto import BaseDto
-from app.core.enums import TrialDeviceAction, UpperStrEnum
+from app.core.enums import UpperStrEnum
 
 
 class AntifraudAction(UpperStrEnum):
@@ -42,7 +42,17 @@ class AntifraudSettingsDto:
     enabled: bool = False
     notify_customer: bool = True
     action: AntifraudAction = AntifraudAction.OBSERVE
-    trial_device_action: Optional[TrialDeviceAction] = None
+    window_days: int = 30
+    policy_since: Optional[datetime] = None
+
+    def eligible(self, previous: datetime, current: datetime, now: datetime) -> bool:
+        return (
+            self.enabled
+            and self.policy_since is not None
+            and self.policy_since <= current <= now
+            and previous < current
+            and now - previous <= timedelta(days=self.window_days)
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -1,11 +1,10 @@
-from hashlib import sha256
 from typing import Final, Optional
 
 from remnapy import RemnawaveSDK
-from remnapy.models import TableSort
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
+from app.core.trial_inventory import device_key, sorting
 from app.core.usecase import UseCase
 from app.modules.antifraud.devices import trial_device
 from app.modules.antifraud.dto import ScanTrialDevicesDto, TrialDeviceScanPageDto
@@ -48,7 +47,7 @@ class ScanTrialDevicesUseCase(UseCase[Optional[ScanTrialDevicesDto], TrialDevice
             start=offset,
             size=_SCAN_PAGE_SIZE,
             # The panel keys a binding by user ID and HWID. Use both to break timestamp ties.
-            sorting=[TableSort(id=key, desc=False) for key in ("createdAt", "userId", "hwid")],
+            sorting=sorting(),
         )
         total = int(page.total)
         if total < 0 or total != page.total:
@@ -78,8 +77,8 @@ class ScanTrialDevicesUseCase(UseCase[Optional[ScanTrialDevicesDto], TrialDevice
             scanned=len(devices),
             total=total,
             bindings=tuple(
-                (sha256(device.hwid.encode()).digest(), device.user_id)
+                (key, device.user_id)
                 for device in devices
-                if data is not None and device.hwid.strip()
+                if data is not None and (key := device_key(device.hwid)) is not None
             ),
         )

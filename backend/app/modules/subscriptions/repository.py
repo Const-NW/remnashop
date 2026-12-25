@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import DEFAULT_PAGE_SIZE, GRACE_ENTRY_WINDOW, INT32_MAX
 from app.core.db.errors import constraint_name
 from app.core.db.filters import active_switch_off, disabled_by_expiry, in_ids, visible_rows
+from app.core.db.models import AntifraudIncident, Transaction, User
 from app.core.db.models.addon_entitlement import AddOnEntitlement
 from app.core.db.models.addon_grant_idempotency import AddOnGrantIdempotency
 from app.core.db.models.plan import Plan
@@ -28,7 +29,7 @@ from app.core.db.models.plan_duration import PlanDuration
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
 from app.core.db.partial_update import apply_partial_update
-from app.core.enums import AddOnType, SubscriptionStatus
+from app.core.enums import AddOnType, Role, SubscriptionStatus, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.utils.time import datetime_now
@@ -313,6 +314,42 @@ class SubscriptionRepository:
     async def is_paid(self, subscription_id: int) -> bool:
         stmt = select(exists().where(Subscription.id == subscription_id, is_paid_subscription()))
         return bool(await self.session.scalar(stmt))
+
+    async def trial_protected(self, user_id: int, trial_id: int) -> bool:
+        # Fulfilment can lag behind payment. A closed review also wins over delayed jobs.
+        if await self.has_paid_subscription(user_id):
+            return True
+        paid = exists().where(
+            Transaction.user_id == user_id,
+            Transaction.status == TransactionStatus.PAID,
+            Transaction.is_test.is_(False),
+            Transaction.final_price > 0,
+        )
+        closed = exists().where(
+            AntifraudIncident.subscription_id == trial_id,
+            AntifraudIncident.status.in_(("DISMISSED", "CONFIRMED")),
+        )
+        prior = (
+            select(Subscription.id)
+            .join(User, User.id == Subscription.user_id)
+            .where(
+                Subscription.id == AntifraudIncident.previous_subscription_id,
+                Subscription.user_id == AntifraudIncident.previous_user_id,
+                Subscription.user_id != user_id,
+                Subscription.is_trial.is_(True),
+                User.deleted_at.is_(None),
+                User.role == Role.USER,
+                User.trial_device_exempt.is_(False),
+                User.is_review_account.is_(False),
+            )
+            .correlate(AntifraudIncident)
+            .exists()
+        )
+        changed = exists().where(
+            AntifraudIncident.subscription_id == trial_id,
+            or_(AntifraudIncident.user_id.is_distinct_from(user_id), ~prior),
+        )
+        return bool(await self.session.scalar(select(paid | closed | changed)))
 
     async def has_paid_subscription(self, user_id: int) -> bool:
         stmt = select(exists().where(Subscription.user_id == user_id, is_paid_subscription()))

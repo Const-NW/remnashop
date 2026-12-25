@@ -31,6 +31,7 @@ class DisableAntifraudTrialUseCase(UseCase[int, bool]):
             trial = await self._subscriptions.get_by_id_for_update(data)
             if (
                 not trial.is_trial
+                or await self._subscriptions.trial_protected(trial.user_id, trial.id)
                 or trial.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED)
                 or trial.expire_at <= datetime_now()
             ):

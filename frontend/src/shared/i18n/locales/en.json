@@ -1260,13 +1260,13 @@
     },
     "action": {
       "OBSERVE": "Record only",
-      "DISABLE_TRIAL": "Disable trial only",
-      "BLOCK_ACCOUNT": "Block account and blacklist contacts"
+      "DISABLE_TRIAL": "Suspend trial",
+      "BLOCK_ACCOUNT": "Block account only"
     },
     "actionHelp": {
       "OBSERVE": "Record the incident and notify administrators for manual review.",
       "DISABLE_TRIAL": "Disable the repeated trial in Remnawave.",
-      "BLOCK_ACCOUNT": "Block the customer’s shop account, add their Telegram ID and email to the blacklist when present."
+      "BLOCK_ACCOUNT": "Block only the repeated account. Contacts stay off the blacklist."
     },
     "decisionLabel": {
       "CONFIRM": "Confirm without a restriction",
@@ -1280,25 +1280,14 @@
       "POLICY_CHANGED": "Automatic enforcement settings changed before the action ran.",
       "ACTION_FAILED": "The action failed. Review the incident and retry if needed."
     },
-    "deviceAction": {
-      "PAUSE": "Pause for review",
-      "NONE": "Block this account only",
-      "DISABLE": "Block account and disable trial",
-      "DELETE": "Block account and delete trial"
-    },
-    "deviceHelp": {
-      "PAUSE": "For repeats within 30 days. Pause the trial for manual review. The account remains accessible.",
-      "NONE": "For repeats within 30 days. Block access to this account. Keep its subscription and do not blacklist contacts.",
-      "DISABLE": "For repeats within 30 days. Block access and disable the trial while the account is blocked.",
-      "DELETE": "For repeats within 30 days. Block access and permanently remove the trial from the shop and panel."
-    },
     "history": "Linked accounts and payments",
     "historyHint": "The trial has ended. Automatic enforcement does not apply.",
     "totals": "Trials — {{trials}} · Days granted — {{days}}",
     "noPayments": "No payments",
     "paid": "Paid",
     "refund": "Refunded",
-    "blockHistory": "Block access for account #{{id}} only? Other accounts and subscriptions will remain unchanged."
+    "blockHistory": "Block access for account #{{id}} only? Other accounts and subscriptions will remain unchanged.",
+    "windowDays": "Automatic action window since first HWID observation, days (1–365)"
   },
   "sidebar": {
     "collapse": "Collapse menu",

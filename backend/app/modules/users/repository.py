@@ -26,10 +26,11 @@ from sqlalchemy.orm import InstrumentedAttribute
 from app.core.constants import DEFAULT_PAGE_SIZE, MAX_POINTS_BALANCE, ZERO_AMOUNT
 from app.core.db.errors import constraint_name
 from app.core.db.filters import in_ids
+from app.core.db.models import AntifraudIncident
+from app.core.db.models.antifraud_trial_device import AntifraudTrialDevice
 from app.core.db.models.oauth_identity import OAuthIdentity
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_device_name import SubscriptionDeviceName
-from app.core.db.models.trial_device_history import TrialDeviceHistory
 from app.core.db.models.user import User
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.partial_update import apply_partial_update
@@ -787,25 +788,32 @@ class UserRepository:
         self, observations: dict[bytes, dict[int, int]]
     ) -> dict[bytes, dict[int, int]]:
         """Keep the first trial per device and owner, including singletons."""
-        history = TrialDeviceHistory
+        history = AntifraudTrialDevice
         result: dict[bytes, dict[int, int]] = {}
+        now = datetime_now()
         keys = sorted(observations)
         for start in range(0, len(keys), 500):
             batch = keys[start : start + 500]
             values = [
-                {"digest": key, "user_id": owner, "trial_id": trial}
+                {
+                    "fingerprint": key.hex(),
+                    "owner_id": owner,
+                    "subscription_id": trial,
+                    "first_seen_at": now,
+                    "reviewed_until": now,
+                }
                 for key in batch
                 for owner, trial in sorted(observations[key].items())
             ]
             if values:
                 await self.session.execute(pg_insert(history).on_conflict_do_nothing(), values)
             rows = await self.session.execute(
-                select(history.digest, history.user_id, history.trial_id)
-                .join(User, User.id == history.user_id)
-                .outerjoin(Subscription, Subscription.id == history.trial_id)
+                select(history.fingerprint, history.owner_id, history.subscription_id)
+                .join(User, User.id == history.owner_id)
+                .outerjoin(Subscription, Subscription.id == history.subscription_id)
                 .where(
-                    or_(Subscription.id.is_(None), Subscription.user_id == history.user_id),
-                    history.digest.in_(batch),
+                    or_(Subscription.id.is_(None), Subscription.user_id == history.owner_id),
+                    history.fingerprint.in_([key.hex() for key in batch]),
                     User.deleted_at.is_(None),
                     User.role == Role.USER,
                     User.is_review_account.is_(False),
@@ -813,7 +821,8 @@ class UserRepository:
                 )
             )
             for digest, user_id, trial_id in rows:
-                result.setdefault(digest, {})[user_id] = trial_id
+                owners = result.setdefault(bytes.fromhex(digest), {})
+                owners[user_id] = min(trial_id, owners.get(user_id, trial_id))
         return result
 
     async def trial_device_bindings(self, panel_ids: set[int]) -> dict[int, tuple[int, int]]:
@@ -876,6 +885,12 @@ class UserRepository:
                 User.is_review_account.is_(False),
                 User.trial_device_exempt.is_(False),
                 Subscription.is_trial.is_(True),
+                ~select(AntifraudIncident.id)
+                .where(
+                    AntifraudIncident.subscription_id == Subscription.id,
+                    AntifraudIncident.status.in_(("DISMISSED", "CONFIRMED")),
+                )
+                .exists(),
                 Subscription.status != SubscriptionStatus.DELETED,
             )
             .order_by(User.id)
@@ -1090,7 +1105,7 @@ class UserRepository:
         db_user.trial_device_block_id = None
         db_user.trial_device_exempt = False
         await self.session.execute(
-            sa_delete(TrialDeviceHistory).where(TrialDeviceHistory.user_id == user_id)
+            sa_delete(AntifraudTrialDevice).where(AntifraudTrialDevice.owner_id == user_id)
         )
         # provider subject ids are personal data too; nothing else reads them
         await self.session.execute(sa_delete(OAuthIdentity).where(OAuthIdentity.user_id == user_id))

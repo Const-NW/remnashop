@@ -11,18 +11,26 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.create_table(
-        "trial_device_history",
-        sa.Column("digest", sa.LargeBinary(), nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("trial_id", sa.Integer(), nullable=False),
+        "antifraud_trial_devices",
+        sa.Column("subscription_id", sa.Integer(), nullable=False),
+        sa.Column("fingerprint", sa.String(length=64), nullable=False),
+        sa.Column("first_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
-            "observed_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+            "owner_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
         ),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("digest", "user_id"),
+        sa.Column("reviewed_until", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint(
+            "subscription_id", "fingerprint", name=op.f("pk_antifraud_trial_devices")
+        ),
     )
-    op.create_index("ix_trial_device_history_user_id", "trial_device_history", ["user_id"])
+    op.create_index(
+        "ix_antifraud_trial_devices_history",
+        "antifraud_trial_devices",
+        ["fingerprint", "first_seen_at", "subscription_id"],
+        unique=False,
+    )
+    # ### end Alembic commands ###
 
 
 def downgrade() -> None:
-    op.drop_table("trial_device_history")
+    op.drop_table("antifraud_trial_devices")

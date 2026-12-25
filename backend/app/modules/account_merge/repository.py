@@ -3,7 +3,7 @@ from typing import Any, Final, Optional, Union
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.db.models import (
     AdLinkAttribution,
@@ -28,7 +28,7 @@ from app.core.db.models import (
     User,
     UserRegistration,
 )
-from app.core.db.models.trial_device_history import TrialDeviceHistory
+from app.core.db.models.antifraud_trial_device import AntifraudTrialDevice
 from app.core.enums import SubscriptionStatus
 from app.modules.account_merge.dto import (
     MergeConflictKey,
@@ -43,7 +43,7 @@ from app.modules.users import UserDto
 REASSIGNED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("subscriptions", "user_id"),
-        ("trial_device_history", "user_id"),
+        ("antifraud_trial_devices", "owner_id"),
         ("transactions", "user_id"),
         ("promocode_activations", "user_id"),
         ("passkey_credentials", "user_id"),
@@ -72,7 +72,6 @@ UNTOUCHED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("antifraud_incidents", "reviewed_by_id"),
         ("antifraud_incidents", "user_id"),
         ("antifraud_incidents", "previous_user_id"),
-        ("antifraud_trial_devices", "owner_id"),
         ("event_log_entries", "actor_id"),
         ("event_log_entries", "target_id"),
         ("event_outbox", "actor_id"),
@@ -207,23 +206,11 @@ class AccountMergeRepository:
         )
         await self._keep_earliest(AdLinkAttribution.user_id, AdLinkAttribution.created_at, s, t)
         await self._keep_earliest(UserRegistration.user_id, UserRegistration.created_at, s, t)
-        await self._move_trial_history(s, t)
+        await self._move_owner(AntifraudTrialDevice.owner_id, s, t)
         await self._move_oauth(s, t, sides)
         await self._move_referrals(s, t, sides)
         await self._replace_in_promocode_allowlists(s, t)
         await self.session.flush()
-
-    async def _move_trial_history(self, s: int, t: int) -> None:
-        # Keep the earliest observation and its trial together. Ties favor the target.
-        history = TrialDeviceHistory
-        source = aliased(history)
-        earlier = select(source.digest).where(
-            source.user_id == s,
-            source.digest == history.digest,
-            source.observed_at < history.observed_at,
-        )
-        await self.session.execute(delete(history).where(history.user_id == t, earlier.exists()))
-        await self._move_deduplicated(history.user_id, (history.digest,), s, t)
 
     async def _move_owner(
         self,

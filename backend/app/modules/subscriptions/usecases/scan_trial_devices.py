@@ -1,6 +1,4 @@
-from collections import defaultdict
-from hashlib import sha256
-from typing import Optional
+from typing import NamedTuple
 
 from loguru import logger
 from remnapy import RemnawaveSDK
@@ -9,9 +7,16 @@ from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.exceptions import RemnawavePanelUnavailableError
 from app.core.security.permissions import Permission, PermissionPolicy
+from app.core.trial_inventory import device_key, inventory, sorting
 from app.core.usecase import UseCase
 from app.modules.subscriptions.dto import TrialScanDto
 from app.modules.users import UserRepository
+
+
+class Page(NamedTuple):
+    scanned: int
+    total: int
+    bindings: tuple[tuple[bytes, int], ...]
 
 
 class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
@@ -26,32 +31,21 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
         self._users = user_repository
         self._uow = uow
 
-    async def _inventory(self) -> tuple[int, dict[bytes, set[int]]]:
-        devices: dict[bytes, set[int]] = defaultdict(set)
-        offset = 0
-        total: Optional[int] = None
-        while total is None or offset < total:
-            page = await self._panel.hwid.get_hwid_users(size=1000, start=offset)
-            if total is None:
-                total = int(page.total)
-            if total != page.total or (not page.devices and offset < total):
-                raise RemnawavePanelUnavailableError("Device inventory changed during scan")
-            for device in page.devices:
-                if device.hwid.strip():
-                    group = devices[sha256(device.hwid.encode()).digest()]
-                    if device.user_id in group:
-                        raise RemnawavePanelUnavailableError("Device inventory shifted during scan")
-                    group.add(device.user_id)
-            offset += len(page.devices)
-        if offset != total:
-            raise RemnawavePanelUnavailableError("Incomplete device inventory")
-        return offset, devices
+    async def _page(self, offset: int) -> Page:
+        page = await self._panel.hwid.get_hwid_users(size=500, start=offset, sorting=sorting())
+        return Page(
+            len(page.devices),
+            int(page.total),
+            tuple(
+                (key, d.user_id) for d in page.devices if (key := device_key(d.hwid)) is not None
+            ),
+        )
 
     async def _execute(self, actor: Actor, data: None) -> TrialScanDto:
         PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)
         PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_DEVICES_VIEW)
         try:
-            count, groups = await self._inventory()
+            count, groups = await inventory(self._page)
         except Exception as exc:
             raise RemnawavePanelUnavailableError("Could not read device inventory") from exc
 

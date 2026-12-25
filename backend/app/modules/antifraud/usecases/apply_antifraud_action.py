@@ -19,7 +19,7 @@ from app.modules.antifraud.dto import (
 from app.modules.antifraud.events import AntifraudPenaltyAppliedEvent
 from app.modules.antifraud.repository import AntifraudRepository
 from app.modules.subscriptions import DisableAntifraudTrialUseCase, SubscriptionRepository
-from app.modules.users import BlockUserDto, BlockUserUseCase, UserDto, UserRepository
+from app.modules.users import UserDto, UserRepository
 
 _RETRY_DELAYS: Final[tuple[timedelta, ...]] = (timedelta(minutes=1), timedelta(minutes=5))
 
@@ -30,7 +30,6 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         antifraud_repository: AntifraudRepository,
         user_repository: UserRepository,
         subscription_repository: SubscriptionRepository,
-        block_user_use_case: BlockUserUseCase,
         disable_antifraud_trial_use_case: DisableAntifraudTrialUseCase,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
@@ -38,7 +37,7 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         self._antifraud = antifraud_repository
         self._users = user_repository
         self._subscriptions = subscription_repository
-        self._block_user = block_user_use_case
+
         self._disable_trial = disable_antifraud_trial_use_case
         self._events = event_publisher
         self._uow = uow
@@ -75,11 +74,13 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
     async def _apply(self, actor: Actor, incident: AntifraudIncidentDto) -> None:
         action = incident.action
         if incident.automatic:
-            settings = await self._antifraud.get_settings()
+            settings = await self._antifraud.get_settings(lock=True)
             if (
                 not settings.enabled
                 or settings.action is not action
-                or await self._antifraud.trial_policy_active()
+                or not settings.eligible(
+                    incident.previous_seen_at, incident.first_seen_at, datetime_now()
+                )
             ):
                 await self._antifraud.finish_action(
                     incident.id, AntifraudStatus.OPEN, AntifraudFailure.POLICY_CHANGED
@@ -94,7 +95,14 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
             )
             return
         if action is AntifraudAction.BLOCK_ACCOUNT:
-            await self._block_user.system(BlockUserDto(user_id=user.id, client_ip=""))
+            await self._users.set_blocked(
+                user.id,
+                True,
+                trial_device_block_id=incident.subscription_id,
+                trial_device_matches=[incident.previous_user_id]
+                if incident.previous_user_id
+                else [],
+            )
         elif not await self._disable_trial.system(incident.subscription_id):
             await self._antifraud.finish_action(
                 incident.id,
@@ -132,7 +140,8 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
             return None
         prior_owner = await self._users.find_by_id(incident.previous_user_id)
         if (
-            previous.user_id != incident.previous_user_id
+            not previous.is_trial
+            or previous.user_id != incident.previous_user_id
             or prior_owner is None
             or prior_owner.role is not Role.USER
             or prior_owner.is_review_account
@@ -149,7 +158,7 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         ):
             return None
         if (
-            await self._subscriptions.has_paid_subscription(user.id)
+            await self._subscriptions.trial_protected(user.id, incident.subscription_id)
             or len(await self._subscriptions.get_live_by_user(user.id)) != 1
         ):
             return None
@@ -161,6 +170,9 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         if (
             previous.remnawave_user_id == trial.remnawave_user_id
             or trial.user_id != user.id
+            or trial.plan_snapshot.price_paid != 0
+            or trial.replaced_paid
+            or trial.addon_entitlements
             or not trial.is_trial
             or trial.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED)
             or (

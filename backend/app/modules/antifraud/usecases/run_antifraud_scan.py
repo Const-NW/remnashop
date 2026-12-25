@@ -1,11 +1,12 @@
 import asyncio
-from typing import Final, Optional
+from typing import Final
 
 from loguru import logger
 
 from app.core.actor import Actor
 from app.core.constants import TIME_1M
 from app.core.db.uow import UnitOfWork
+from app.core.trial_inventory import inventory
 from app.core.usecase import UseCase
 from app.modules.antifraud.dto import (
     AntifraudScanResultDto,
@@ -43,23 +44,9 @@ class RunAntifraudScanUseCase(UseCase[str, None]):
         failed = False
         try:
             async with asyncio.timeout(_SCAN_TIMEOUT):
-                initial_total: Optional[int] = None
-                groups: dict[bytes, set[int]] = {}
-                while True:
-                    page = await self._scan.system(ScanTrialDevicesDto(offset=devices))
-                    if not page.scanned and devices < page.total:
-                        raise ValueError(
-                            f"The panel returned an empty HWID page at offset {devices}"
-                        )
-                    _collect(groups, page.bindings)
-                    devices += page.scanned
-                    if initial_total is None:
-                        initial_total = page.total
-                    if page.total != initial_total or devices > initial_total:
-                        raise ValueError("Device inventory changed during scan")
-                    if devices == initial_total:
-                        break
-
+                devices, groups = await inventory(
+                    lambda offset: self._scan.system(ScanTrialDevicesDto(offset=offset))
+                )
                 async with self._uow:
                     matched, added, _ = await self._users.reconcile_trial_inventory(groups)
 
@@ -82,11 +69,3 @@ class RunAntifraudScanUseCase(UseCase[str, None]):
                 added=added,
             )
         )
-
-
-def _collect(groups: dict[bytes, set[int]], bindings: tuple[tuple[bytes, int], ...]) -> None:
-    for digest, user_id in bindings:
-        owners = groups.setdefault(digest, set())
-        if user_id in owners:
-            raise ValueError("Device inventory shifted during scan")
-        owners.add(user_id)

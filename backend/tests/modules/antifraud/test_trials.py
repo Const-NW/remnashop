@@ -48,6 +48,7 @@ from tests.fakes.remnawave import (
     _user_payload,
     make_fake_remnawave_transport,
 )
+from tests.modules.broadcasts.factories import add_paid_transaction
 from tests.modules.subscriptions.factories import create_subscription, make_plan_snapshot
 
 _HWID = "known-device-1234"
@@ -198,7 +199,22 @@ async def test_automatic_action_applies_only_to_the_repeat_and_publishes_one_not
     else:
         assert updated.status is SubscriptionStatus.ACTIVE
         blacklist = await scope.get(BlacklistRepository)
-        assert (await blacklist.get_blacklist()).telegram_ids == [30002]
+        assert (await blacklist.get_blacklist()).telegram_ids == []
+
+
+async def test_payment_before_fulfilment_prevents_automatic_action(
+    scope: AsyncContainer, session: AsyncSession
+) -> None:
+    _, repeat = await _trials(scope, action=AntifraudAction.BLOCK_ACCOUNT)
+    await (await scope.get(DetectRepeatedTrialsUseCase)).system()
+    repository = await scope.get(AntifraudRepository)
+    (incident_id,) = await repository.list_pending_actions(datetime_now(), 10)
+    async with await scope.get(UnitOfWork):
+        await add_paid_transaction(session, repeat.user_id)
+    await (await scope.get(ApplyAntifraudActionUseCase)).system(incident_id)
+    assert (await repository.get_by_id(incident_id)).status is AntifraudStatus.OPEN
+    user = await (await scope.get(UserRepository)).find_by_id(repeat.user_id)
+    assert user and not user.is_blocked
 
 
 async def test_no_action_if_trial_converts_to_paid_before_enforcement(
@@ -287,6 +303,14 @@ async def test_review_permission_and_audited_dismissal(
     assert resolved.status is AntifraudStatus.DISMISSED
     assert resolved.reviewed_by_id == operator.id
     assert resolved.review_note == "Shared device"
+    users = await scope.get(UserRepository)
+    assert incident.user_id and incident.previous_user_id and incident.subscription_id
+    async with await scope.get(UnitOfWork):
+        await users.queue_trial_matches(
+            {incident.user_id: (incident.subscription_id, {incident.previous_user_id})}
+        )
+    owner = await users.find_by_id(incident.user_id)
+    assert owner and owner.trial_device_block_id is None and not owner.is_blocked
     assert (await _event_types(session)).count("AntifraudIncidentReviewedEvent") == 1
     with pytest.raises(ConflictError):
         await review(operator, dismiss)
@@ -425,7 +449,9 @@ async def test_manual_restriction_still_runs_when_auto_enforcement_is_off(
     assert "AntifraudPenaltyAppliedEvent" in await _event_types(session)
 
 
+@pytest.mark.parametrize("reenable", [False, True])
 async def test_turning_off_automation_reopens_a_queued_action(
+    reenable: bool,
     scope: AsyncContainer,
     session: AsyncSession,
 ) -> None:
@@ -435,6 +461,10 @@ async def test_turning_off_automation_reopens_a_queued_action(
     (incident_id,) = await repository.list_pending_actions(datetime_now(), 10)
     async with await scope.get(UnitOfWork):
         await repository.save_settings(AntifraudSettingsDto())
+        if reenable:
+            await repository.save_settings(
+                AntifraudSettingsDto(enabled=True, action=AntifraudAction.BLOCK_ACCOUNT)
+            )
     await (await scope.get(ApplyAntifraudActionUseCase)).system(incident_id)
     incident = await repository.get_by_id(incident_id)
     assert incident.status is AntifraudStatus.OPEN
@@ -501,7 +531,7 @@ async def test_transient_panel_outage_defers_a_durable_retry(
     assert (await _event_types(session)).count("AntifraudPenaltyAppliedEvent") == 1
 
 
-async def test_journal_respects_trial_policy(scope: AsyncContainer) -> None:
+async def test_legacy_settings_do_not_override_journal(scope: AsyncContainer) -> None:
     await _trials(scope, action=AntifraudAction.BLOCK_ACCOUNT)
     async with await scope.get(UnitOfWork):
         await (await scope.get(BlacklistRepository)).update_settings(
@@ -509,11 +539,7 @@ async def test_journal_respects_trial_policy(scope: AsyncContainer) -> None:
         )
     await (await scope.get(DetectRepeatedTrialsUseCase)).system()
     repo = await scope.get(AntifraudRepository)
-    assert not await repo.list_pending_actions(datetime_now(), 10)
-    incidents, total = await repo.list_incidents(
-        ListAntifraudIncidentsDto(page=1, page_size=20, status=AntifraudStatus.OPEN)
-    )
-    assert total == len(incidents) == 1
+    assert len(await repo.list_pending_actions(datetime_now(), 10)) == 1
 
 
 async def test_journal_can_silence_customer_notice(

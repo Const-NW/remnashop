@@ -670,7 +670,11 @@ export interface components {
              * @default true
              */
             notify_customer?: boolean;
-            trial_device_action?: components["schemas"]["TrialDeviceAction"] | null;
+            /**
+             * Window Days
+             * @default 30
+             */
+            window_days?: number;
         };
         /** AntifraudSettingsResponse */
         AntifraudSettingsResponse: {
@@ -682,7 +686,11 @@ export interface components {
              * @default true
              */
             notify_customer: boolean;
-            trial_device_action: components["schemas"]["TrialDeviceAction"] | null;
+            /**
+             * Window Days
+             * @default 30
+             */
+            window_days: number;
         };
         /**
          * AntifraudStatus
@@ -7033,9 +7041,6 @@ export interface components {
         /** UpdateBlacklistSettingsRequest */
         UpdateBlacklistSettingsRequest: {
             subscription_action?: components["schemas"]["BlacklistSubscriptionAction"] | null;
-            trial_device_action?: components["schemas"]["TrialDeviceAction"] | null;
-            /** Trial Device Block Enabled */
-            trial_device_block_enabled?: boolean | null;
         };
         /** UpdateBotCommandsRequest */
         UpdateBotCommandsRequest: {

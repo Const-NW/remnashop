@@ -96,16 +96,10 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         expected_action: Optional[TrialDeviceAction],
     ) -> None:
         async with self._uow:
+            # Legacy automatic jobs must never run after a policy change.
             if manual_action is None:
-                settings = await self._blacklist_repository.get_settings()
-                if (
-                    not settings.trial_device_block_enabled
-                    or settings.trial_device_action is not expected_action
-                ):
-                    return
-                action = settings.trial_device_action
-            else:
-                action = manual_action
+                return
+            action = manual_action
             if action is TrialDeviceAction.NONE:
                 return
             user = await self._user_repository.find_by_id(user_id)
@@ -121,7 +115,7 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
             live = await self._subscription_repository.get_live_by_user(user_id)
             if len(live) != 1 or live[0].id != trial_id or not live[0].is_trial:
                 return
-            if await self._subscription_repository.has_paid_subscription(user_id):
+            if await self._subscription_repository.trial_protected(user_id, trial_id):
                 return
         if action is TrialDeviceAction.PAUSE:
             await self._holds.pause_trial_for_review(actor, user_id, trial_id)
@@ -149,7 +143,7 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
                 len(live) != 1
                 or live[0].id != trial_id
                 or not live[0].is_trial
-                or await self._subscription_repository.has_paid_subscription(user.id)
+                or await self._subscription_repository.trial_protected(user.id, trial_id)
             ):
                 return
             trial = live[0]

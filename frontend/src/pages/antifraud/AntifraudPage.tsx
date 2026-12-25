@@ -36,7 +36,7 @@ export function AntifraudPage() {
       <div className={`${PAGE_SCROLL_CLASS} flex flex-col gap-4`}>
         <h1 className="text-xl font-semibold text-foreground">{t("sidebar.antifraud")}</h1>
         {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
-          <AntifraudSettingsCard canManageDevices={permissions.includes("BLACKLIST_SETTINGS_UPDATE")} canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
+          <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
         )}
         {permissions.includes("ANTIFRAUD_VIEW") && (
           <IncidentList key={revision} refreshDevices={refreshDevices}

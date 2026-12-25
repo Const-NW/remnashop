@@ -70,7 +70,7 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
                 or live[0].id != data.subscription_id
                 or not live[0].is_trial
                 or not _eligible(live[0], data)
-                or await self._subscriptions.has_paid_subscription(user.id)
+                or await self._subscriptions.trial_protected(user.id, data.subscription_id)
             ):
                 raise NotFoundError(
                     "Trial no longer eligible", code=ErrorCode.SUBSCRIPTION_NOT_FOUND

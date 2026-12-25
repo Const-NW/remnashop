@@ -139,7 +139,7 @@ async def update_antifraud_settings(
             enabled=payload.enabled,
             action=payload.action,
             notify_customer=payload.notify_customer,
-            trial_device_action=payload.trial_device_action,
+            window_days=payload.window_days,
         ),
     )
     return AntifraudSettingsResponse.model_validate(saved, from_attributes=True)

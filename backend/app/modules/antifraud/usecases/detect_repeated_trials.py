@@ -46,10 +46,7 @@ class DetectRepeatedTrialsUseCase(
             settings = await self._antifraud.get_settings()
             if not manual and not settings.enabled:
                 return RepeatedTrialsBatchDto()
-            # Manual scans only collect evidence. The existing HWID guard takes precedence.
-            enforce = (
-                settings.enabled and not manual and not await self._antifraud.trial_policy_active()
-            )
+            enforce = settings.enabled and not manual
             action = settings.action if enforce else AntifraudAction.OBSERVE
             candidates = await self._antifraud.list_repeated_trials(
                 datetime_now(), _DETECTION_BATCH_SIZE
@@ -58,7 +55,14 @@ class DetectRepeatedTrialsUseCase(
                 user = await self._users.find_by_id(evidence.user_id)
                 if user is None:
                     continue
-                incident_id = await self._antifraud.add_incident(evidence, action)
+                incident_id = await self._antifraud.add_incident(
+                    evidence,
+                    action
+                    if settings.eligible(
+                        evidence.previous_seen_at, evidence.first_seen_at, datetime_now()
+                    )
+                    else AntifraudAction.OBSERVE,
+                )
                 if incident_id is not None:
                     await self._users.queue_trial_matches(
                         {evidence.user_id: (evidence.subscription_id, {evidence.previous_user_id})}

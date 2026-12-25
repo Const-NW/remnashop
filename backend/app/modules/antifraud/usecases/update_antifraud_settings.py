@@ -1,8 +1,7 @@
 from app.core.db.uow import UnitOfWork
 from app.core.events import changed_fields
-from app.core.exceptions import PermissionDeniedError
 from app.core.ports import EventPublisher
-from app.core.security.permissions import Permission, PermissionPolicy
+from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.antifraud.dto import AntifraudSettingsDto
 from app.modules.antifraud.events import AntifraudSettingsChangedEvent
@@ -26,13 +25,8 @@ class UpdateAntifraudSettingsUseCase(UseCase[AntifraudSettingsDto, AntifraudSett
     async def _execute(self, actor: UserDto, data: AntifraudSettingsDto) -> AntifraudSettingsDto:
         async with self._uow:
             previous = await self._repository.get_settings()
-            if (
-                previous.trial_device_action != data.trial_device_action
-                and not PermissionPolicy.has_permission(actor, Permission.BLACKLIST_SETTINGS_UPDATE)
-            ):
-                raise PermissionDeniedError
             fields = changed_fields(
-                previous, data, ("enabled", "action", "notify_customer", "trial_device_action")
+                previous, data, ("enabled", "action", "notify_customer", "window_days")
             )
             if fields:
                 await self._repository.save_settings(data)

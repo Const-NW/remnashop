@@ -42,7 +42,5 @@ class BlacklistSettingsResponse(ResponseModel):
     trial_device_action: TrialDeviceAction
 
 
-class UpdateBlacklistSettingsRequest(BaseModel):
+class UpdateBlacklistSettingsRequest(BaseModel, extra="forbid"):
     subscription_action: Optional[BlacklistSubscriptionAction] = None
-    trial_device_block_enabled: Optional[bool] = None
-    trial_device_action: Optional[TrialDeviceAction] = None

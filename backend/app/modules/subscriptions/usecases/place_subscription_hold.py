@@ -96,7 +96,9 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                     or subscription.status is not SubscriptionStatus.ACTIVE
                     or subscription.switch_offs
                     or len(await self._subscription_repository.get_live_by_user(owner.id)) != 1
-                    or await self._subscription_repository.has_paid_subscription(owner.id)
+                    or await self._subscription_repository.trial_protected(
+                        owner.id, subscription.id
+                    )
                 ):
                     return subscription
             updated = await self._switch_offs.claim(

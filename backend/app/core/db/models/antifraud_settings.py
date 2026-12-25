@@ -14,6 +14,7 @@ class AntifraudSettings(BaseSql, TimestampMixin):
     notify_customer: Mapped[bool] = mapped_column(server_default="true")
     enabled: Mapped[bool] = mapped_column(server_default="false")
     action: Mapped[str] = mapped_column(String(24), server_default="OBSERVE")
+    window_days: Mapped[int] = mapped_column(default=30, server_default="30")
     policy_since: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

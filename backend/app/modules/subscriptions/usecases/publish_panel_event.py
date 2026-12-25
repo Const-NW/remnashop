@@ -1,11 +1,8 @@
 from collections.abc import Callable
-from datetime import datetime, timezone
-from hashlib import sha256
+from datetime import datetime
 from typing import Final, Optional
 
-from loguru import logger
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from remnapy.models.webhook import (
     BillingNodeDto,
     LoginAttemptDto,
@@ -20,14 +17,13 @@ from remnapy.models.webhook import (
 )
 
 from app.core.actor import Actor
-from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_30D
+from app.core.constants import REDIS_KEY_PREFIX, TTL_1H
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
+from app.core.enums import SubscriptionStatus
 from app.core.events import BaseEvent
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
-from app.modules.blacklist import BlacklistReconciledEvent, BlacklistRepository
 from app.modules.subscriptions.dto import PublishPanelEventDto
 from app.modules.subscriptions.events import (
     NodeBillingDueEvent,
@@ -189,26 +185,6 @@ def _user_event(
     return None
 
 
-async def observe_trial_device(
-    redis: Redis, hwid: str, user_id: int, subscription_id: int
-) -> list[int]:
-    """Only a newly observed owner with an older trial on record is a candidate."""
-    if not hwid.strip():
-        return []
-    digest = sha256(hwid.encode()).hexdigest()
-    key = f"{REDIS_KEY_PREFIX}trial_device:{digest}"
-    # One transaction handles simultaneous adds and webhook retries. A fixed
-    # window bounds retention even when a shared device keeps reappearing.
-    async with redis.pipeline(transaction=True) as pipe:
-        pipe.zadd(key, {str(user_id): subscription_id}, nx=True)
-        pipe.zrange(key, 0, -1, withscores=True)
-        pipe.expire(key, TTL_30D, nx=True)
-        added, bindings, _ = await pipe.execute()
-    if not added or not bindings or bindings[0][1] >= subscription_id:
-        return []
-    return [int(member) for member, _ in bindings if int(member) != user_id]
-
-
 class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
     # system-only: called from the Remnawave webhook handler
     required_permission = None
@@ -220,14 +196,12 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
         uow: UnitOfWork,
         event_publisher: EventPublisher,
         redis: Redis,
-        blacklist_repository: BlacklistRepository,
     ) -> None:
         self._subscription_repository = subscription_repository
         self._user_repository = user_repository
         self._uow = uow
         self._event_publisher = event_publisher
         self._redis = redis
-        self._blacklist_repository = blacklist_repository
 
     async def _execute(self, actor: Actor, data: PublishPanelEventDto) -> None:
         payload = data.payload
@@ -258,108 +232,6 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             if isinstance(event, TorrentBlockerReportEvent) and not await self._first_report(event):
                 return
             await self._event_publisher.publish(event)
-
-        # Observe only committed adds. A shared device is a review signal.
-        if (
-            subscription.is_trial
-            and isinstance(event, SubscriptionDeviceAddedEvent)
-            and event.device_created_at is not None
-            and owner.role is Role.USER
-            and not owner.is_review_account
-            and not owner.trial_device_exempt
-        ):
-            observed = datetime.fromisoformat(event.device_created_at)
-            await self._check_trial_device(
-                event.hwid,
-                subscription.user_id,
-                subscription.id,
-                observed if observed.tzinfo else observed.replace(tzinfo=timezone.utc),
-            )
-
-    async def _check_trial_device(
-        self, hwid: str, user_id: int, subscription_id: int, observed: datetime
-    ) -> None:
-        if not hwid.strip():
-            return
-        digest = sha256(hwid.encode()).digest()
-        async with self._uow:
-            observations = await self._user_repository.remember_trial_devices(
-                {digest: {user_id: subscription_id}}
-            )
-        history = observations.get(digest, {})
-        try:
-            recent = await observe_trial_device(self._redis, hwid, user_id, subscription_id)
-        except RedisError:
-            logger.warning("Trial device window unavailable for subscription {}", subscription_id)
-            recent = []
-        owners = sorted(uid for uid in history if uid != user_id)
-        if not any(history[uid] < subscription_id for uid in owners):
-            return
-        # Durable evidence alone never extends the automatic enforcement window.
-        if not any(uid in history and history[uid] < subscription_id for uid in recent):
-            async with self._uow:
-                await self._user_repository.queue_trial_matches(
-                    {user_id: (subscription_id, set(owners))}
-                )
-            return
-        if owners:
-            logger.warning(
-                "Trial device shared by {} accounts in the current window (subscription {})",
-                len(owners) + 1,
-                subscription_id,
-            )
-
-            await self._review_trial_owner(user_id, subscription_id, owners, observed)
-
-    async def _review_trial_owner(
-        self, user_id: int, subscription_id: int, owners: list[int], observed: datetime
-    ) -> None:
-        # A delayed webhook may now refer to an upgraded or transferred subscription.
-        async with self._uow:
-            settings = await self._blacklist_repository.get_settings()
-            automatic = (
-                settings.trial_device_block_enabled
-                and settings.updated_at is not None
-                and observed >= settings.updated_at
-            )
-            owner = await self._user_repository.find_live_for_update(user_id)
-            if (
-                owner is None
-                or owner.role is not Role.USER
-                or owner.is_blocked
-                or owner.trial_device_exempt
-                or owner.is_review_account
-            ):
-                return
-            live = await self._subscription_repository.get_live_by_user_for_update(user_id)
-            if len(live) != 1:
-                return
-            trial = live[0]
-            if (
-                trial.id != subscription_id
-                or not trial.is_trial
-                or trial.status is not SubscriptionStatus.ACTIVE
-                or trial.expire_at <= datetime_now()
-                or await self._subscription_repository.has_paid_subscription(user_id)
-            ):
-                return
-            # Scope the block to this account. Never blacklist a shared HWID or
-            # add identity-wide entries based on a client-supplied identifier.
-            await self._user_repository.set_blocked(
-                user_id,
-                automatic and settings.trial_device_action is not TrialDeviceAction.PAUSE,
-                trial_device_block_id=subscription_id,
-                trial_device_matches=owners,
-            )
-            if not automatic:
-                return
-            await self._event_publisher.publish(
-                BlacklistReconciledEvent(
-                    blocked_user_ids=[user_id],
-                    trial_subscription_id=subscription_id,
-                    expected_action=settings.trial_device_action,
-                )
-            )
 
     async def _first_report(self, event: TorrentBlockerReportEvent) -> bool:
         # quiet until the block ends, at least an hour: a short block re-fires every few minutes

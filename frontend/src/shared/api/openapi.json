@@ -2083,6 +2083,7 @@
         "type": "object"
       },
       "AntifraudSettingsRequest": {
+        "additionalProperties": false,
         "properties": {
           "action": {
             "$ref": "#/components/schemas/AntifraudAction"
@@ -2096,15 +2097,12 @@
             "title": "Notify Customer",
             "type": "boolean"
           },
-          "trial_device_action": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrialDeviceAction"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "window_days": {
+            "default": 30,
+            "maximum": 365,
+            "minimum": 1,
+            "title": "Window Days",
+            "type": "integer"
           }
         },
         "required": [
@@ -2128,22 +2126,17 @@
             "title": "Notify Customer",
             "type": "boolean"
           },
-          "trial_device_action": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrialDeviceAction"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "window_days": {
+            "default": 30,
+            "title": "Window Days",
+            "type": "integer"
           }
         },
         "required": [
           "enabled",
           "notify_customer",
           "action",
-          "trial_device_action"
+          "window_days"
         ],
         "title": "AntifraudSettingsResponse",
         "type": "object"
@@ -23277,6 +23270,7 @@
         "type": "object"
       },
       "UpdateBlacklistSettingsRequest": {
+        "additionalProperties": false,
         "properties": {
           "subscription_action": {
             "anyOf": [
@@ -23287,27 +23281,6 @@
                 "type": "null"
               }
             ]
-          },
-          "trial_device_action": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrialDeviceAction"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "trial_device_block_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trial Device Block Enabled"
           }
         },
         "title": "UpdateBlacklistSettingsRequest",

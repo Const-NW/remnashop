@@ -38,7 +38,11 @@ class TrialRevocationService:
                 trial = await self._subscriptions.get_by_id_for_update(listed.id)
                 # the panel identity may now belong to a paid upgrade
                 if (
-                    trial.user_id != user.id
+                    (
+                        trial_id is not None
+                        and await self._subscriptions.trial_protected(user.id, trial_id)
+                    )
+                    or trial.user_id != user.id
                     or not trial.is_trial
                     or trial.status not in OWNED_STATUSES
                     or trial.plan_snapshot.price_paid != 0

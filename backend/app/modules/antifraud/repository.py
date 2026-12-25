@@ -17,8 +17,7 @@ from app.core.db.models import (
     Transaction,
     User,
 )
-from app.core.db.models.blacklist_settings import BlacklistSettings
-from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
+from app.core.db.singleton import SINGLETON_ID
 from app.core.enums import Role, SubscriptionStatus, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
@@ -44,36 +43,26 @@ class AntifraudRepository:
     def _to_dto(self, row: AntifraudIncident) -> AntifraudIncidentDto:
         return AntifraudIncidentDto.model_validate(row, from_attributes=True)
 
-    async def trial_policy_active(self) -> bool:
-        row = await self._session.get(BlacklistSettings, SINGLETON_ID, populate_existing=True)
-        return bool(row and row.trial_device_block_enabled)
-
-    async def get_settings(self) -> AntifraudSettingsDto:
-        row = await self._session.get(AntifraudSettings, SINGLETON_ID, populate_existing=True)
-        guard = await self._session.get(BlacklistSettings, SINGLETON_ID, populate_existing=True)
-        device_action = (
-            guard.trial_device_action if guard and guard.trial_device_block_enabled else None
+    async def get_settings(self, *, lock: bool = False) -> AntifraudSettingsDto:
+        row = await self._session.get(
+            AntifraudSettings, SINGLETON_ID, populate_existing=True, with_for_update=lock
         )
+        if row is None:
+            return AntifraudSettingsDto()
         return AntifraudSettingsDto(
-            enabled=device_action is not None or bool(row and row.enabled),
-            notify_customer=row.notify_customer if row else True,
-            action=AntifraudAction(row.action)
-            if row and device_action is None
-            else AntifraudAction.OBSERVE,
-            trial_device_action=device_action,
+            enabled=row.enabled,
+            notify_customer=row.notify_customer,
+            action=AntifraudAction(row.action),
+            window_days=row.window_days,
+            policy_since=row.policy_since,
         )
 
     async def save_settings(self, data: AntifraudSettingsDto) -> None:
-        # Persist both workers' configuration in the same transaction.
-        guard = await get_or_create_singleton(self._session, BlacklistSettings, SINGLETON_ID)
-        guard.trial_device_block_enabled = data.trial_device_action is not None
-        if data.trial_device_action is not None:
-            guard.trial_device_action = data.trial_device_action
-        await self._session.flush()
         statement = insert(AntifraudSettings).values(
             id=SINGLETON_ID,
             policy_since=datetime_now(),
             enabled=data.enabled,
+            window_days=data.window_days,
             action=data.action,
             notify_customer=data.notify_customer,
         )
@@ -85,6 +74,7 @@ class AntifraudRepository:
                     "policy_since": case(
                         (
                             or_(
+                                AntifraudSettings.window_days != statement.excluded.window_days,
                                 AntifraudSettings.enabled != statement.excluded.enabled,
                                 AntifraudSettings.action != statement.excluded.action,
                             ),
@@ -93,6 +83,7 @@ class AntifraudRepository:
                         else_=AntifraudSettings.policy_since,
                     ),
                     "enabled": data.enabled,
+                    "window_days": data.window_days,
                     "notify_customer": data.notify_customer,
                     "action": data.action,
                     "updated_at": func.now(),
@@ -325,17 +316,8 @@ class AntifraudRepository:
             )
             .with_for_update()
         )
-        paid = await self._session.scalar(
-            select(Transaction.id)
-            .where(
-                Transaction.user_id == incident.user_id,
-                Transaction.status == TransactionStatus.PAID,
-                Transaction.final_price > 0,
-                Transaction.is_test.is_(False),
-            )
-            .limit(1)
-        )
-        return previous is not None and paid is None
+        # Payment protection is shared by all paths in BlockTrialDeviceUseCase.
+        return previous is not None
 
     async def account_history(
         self, incident: AntifraudIncidentDto, *, include_payments: bool
@@ -419,7 +401,7 @@ class AntifraudRepository:
         reviewed_at: datetime,
         note: Optional[str],
     ) -> AntifraudIncidentDto:
-        return await self._update(
+        result = await self._update(
             incident_id,
             status=status,
             action=action,
@@ -431,6 +413,7 @@ class AntifraudRepository:
             action_attempts=0,
             action_due_at=None,
         )
+        return result
 
     async def finish_action(
         self, incident_id: int, status: AntifraudStatus, failure: Optional[AntifraudFailure]
@@ -449,6 +432,16 @@ class AntifraudRepository:
                 .returning(AntifraudIncident)
             )
         ).one()
+        if row.status in (AntifraudStatus.DISMISSED, AntifraudStatus.CONFIRMED):
+            await self._session.execute(
+                update(User)
+                .where(
+                    User.id == row.user_id,
+                    User.trial_device_block_id == row.subscription_id,
+                    User.is_blocked.is_(False),
+                )
+                .values(trial_device_block_id=None, trial_device_matches=None)
+            )
         return self._to_dto(row)
 
     async def list_pending_actions(self, now: datetime, limit: int) -> list[int]:
