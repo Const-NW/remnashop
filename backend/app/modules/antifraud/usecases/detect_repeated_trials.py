@@ -64,6 +64,8 @@ class DetectRepeatedTrialsUseCase(
                         {evidence.user_id: (evidence.subscription_id, {evidence.previous_user_id})}
                     )
                     created += 1
+                    if evidence.historical:
+                        continue
                     await self._events.publish(
                         AntifraudIncidentDetectedEvent(
                             actor=actor,

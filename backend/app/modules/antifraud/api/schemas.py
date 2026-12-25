@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.core.dto import ResponseModel
 from app.core.enums import TrialDeviceAction
 from app.modules.antifraud.dto import (
+    AntifraudAccount,
     AntifraudAction,
     AntifraudDecision,
     AntifraudFailure,
@@ -66,6 +67,7 @@ class AntifraudIncidentResponse(ResponseModel):
     reviewed_at: Optional[datetime]
     failure: Optional[AntifraudFailure]
     created_at: datetime
+    accounts: list[AntifraudAccount] = Field(default_factory=list)
 
 
 class AntifraudIncidentPageResponse(ResponseModel):

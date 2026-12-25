@@ -21,6 +21,9 @@ def upgrade() -> None:
         sa.Column("notify_customer", sa.Boolean(), server_default="true", nullable=False),
         sa.Column("enabled", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("action", sa.String(length=24), server_default="OBSERVE", nullable=False),
+        sa.Column(
+            "policy_since", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.Column("scan_offset", sa.Integer(), server_default="0", nullable=False),
         sa.Column(
             "created_at",

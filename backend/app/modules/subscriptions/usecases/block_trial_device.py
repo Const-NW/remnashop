@@ -8,7 +8,7 @@ from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.blacklist import BlacklistReconciledEvent
-from app.modules.subscriptions.dto import BlockTrialDeviceDto
+from app.modules.subscriptions.dto import BlockTrialDeviceDto, SubscriptionDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases.place_subscription_hold import PlaceSubscriptionHoldUseCase
 from app.modules.users import (
@@ -69,8 +69,7 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
                 len(live) != 1
                 or live[0].id != data.subscription_id
                 or not live[0].is_trial
-                or live[0].status is not SubscriptionStatus.ACTIVE
-                or live[0].expire_at <= datetime_now()
+                or not _eligible(live[0], data)
                 or await self._subscriptions.has_paid_subscription(user.id)
             ):
                 raise NotFoundError(
@@ -90,3 +89,11 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
                         manual_action=data.action,
                     )
                 )
+
+
+def _eligible(trial: SubscriptionDto, data: BlockTrialDeviceDto) -> bool:
+    if data.historical:
+        return data.action is TrialDeviceAction.NONE and (
+            trial.expire_at <= datetime_now() or trial.customer_status is SubscriptionStatus.EXPIRED
+        )
+    return trial.status is SubscriptionStatus.ACTIVE and trial.expire_at > datetime_now()

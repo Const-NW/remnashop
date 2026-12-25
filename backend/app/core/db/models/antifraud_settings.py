@@ -1,4 +1,6 @@
-from sqlalchemy import String
+from datetime import datetime
+
+from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
@@ -12,4 +14,7 @@ class AntifraudSettings(BaseSql, TimestampMixin):
     notify_customer: Mapped[bool] = mapped_column(server_default="true")
     enabled: Mapped[bool] = mapped_column(server_default="false")
     action: Mapped[str] = mapped_column(String(24), server_default="OBSERVE")
+    policy_since: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     scan_offset: Mapped[int] = mapped_column(server_default="0")

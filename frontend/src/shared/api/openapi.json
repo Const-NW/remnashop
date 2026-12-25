@@ -1727,6 +1727,51 @@
         "title": "AnnouncementResponse",
         "type": "object"
       },
+      "AntifraudAccount": {
+        "properties": {
+          "free_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Days"
+          },
+          "payments": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AntifraudPayment"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payments"
+          },
+          "trials": {
+            "title": "Trials",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "trials",
+          "free_days",
+          "payments"
+        ],
+        "title": "AntifraudAccount",
+        "type": "object"
+      },
       "AntifraudAction": {
         "enum": [
           "OBSERVE",
@@ -1740,6 +1785,7 @@
         "enum": [
           "CONFIRM",
           "DISMISS",
+          "BLOCK_ONLY",
           "DISABLE_TRIAL",
           "BLOCK_ACCOUNT"
         ],
@@ -1778,6 +1824,13 @@
       },
       "AntifraudIncidentResponse": {
         "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AntifraudAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
           "action": {
             "anyOf": [
               {
@@ -1923,9 +1976,39 @@
           "reviewed_by_id",
           "reviewed_at",
           "failure",
-          "created_at"
+          "created_at",
+          "accounts"
         ],
         "title": "AntifraudIncidentResponse",
+        "type": "object"
+      },
+      "AntifraudPayment": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "title": "Paid At",
+            "type": "string"
+          },
+          "refunded": {
+            "title": "Refunded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paid_at",
+          "amount",
+          "currency",
+          "refunded"
+        ],
+        "title": "AntifraudPayment",
         "type": "object"
       },
       "AntifraudScanResultResponse": {
@@ -2067,6 +2150,7 @@
       },
       "AntifraudStatus": {
         "enum": [
+          "HISTORICAL",
           "OPEN",
           "PENDING",
           "CONFIRMED",

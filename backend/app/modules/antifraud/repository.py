@@ -8,24 +8,27 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.core.db.filters import disabled_by_expiry
+from app.core.db.filters import expired_subscription
 from app.core.db.models import (
     AntifraudIncident,
     AntifraudSettings,
     AntifraudTrialDevice,
     Subscription,
+    Transaction,
     User,
 )
 from app.core.db.models.blacklist_settings import BlacklistSettings
 from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
-from app.core.enums import Role, SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
 from app.core.utils.time import datetime_now
 from app.modules.antifraud.dto import (
+    AntifraudAccount,
     AntifraudAction,
     AntifraudFailure,
     AntifraudIncidentDto,
+    AntifraudPayment,
     AntifraudSettingsDto,
     AntifraudStatus,
     ListAntifraudIncidentsDto,
@@ -69,6 +72,7 @@ class AntifraudRepository:
         await self._session.flush()
         statement = insert(AntifraudSettings).values(
             id=SINGLETON_ID,
+            policy_since=datetime_now(),
             enabled=data.enabled,
             action=data.action,
             notify_customer=data.notify_customer,
@@ -77,6 +81,7 @@ class AntifraudRepository:
             statement.on_conflict_do_update(
                 index_elements=[AntifraudSettings.id],
                 set_={
+                    "policy_since": statement.excluded.policy_since,
                     "enabled": data.enabled,
                     "notify_customer": data.notify_customer,
                     "action": data.action,
@@ -159,6 +164,16 @@ class AntifraudRepository:
         previous = aliased(AntifraudTrialDevice)
         previous_subscription = aliased(Subscription)
         previous_user = aliased(User)
+        cutoff = (
+            select(AntifraudSettings.policy_since)
+            .where(AntifraudSettings.id == SINGLETON_ID)
+            .scalar_subquery()
+        )
+        historical = (
+            (Subscription.expire_at <= now)
+            | expired_subscription()
+            | (Subscription.status == SubscriptionStatus.DELETED)
+        )
         prior_match = (
             select(
                 previous_subscription.id.label("subscription_id"),
@@ -191,10 +206,12 @@ class AntifraudRepository:
                 device.subscription_id,
                 Subscription.user_id,
                 prior_match.c.owner_id.label("previous_user_id"),
+                historical.label("historical"),
                 (
                     # A historical manual import must not exempt future trials.
                     func.coalesce(prior_match.c.reviewed_until >= device.first_seen_at, False)
                     | device.reviewed_until.is_not(None)
+                    | func.coalesce(device.first_seen_at < cutoff, True)
                     | User.is_blocked
                     | (Subscription.status != SubscriptionStatus.ACTIVE)
                     | prior_match.c.subscription_id.is_(None)
@@ -210,9 +227,6 @@ class AntifraudRepository:
             .join(prior_match, true())
             .where(
                 Subscription.is_trial.is_(True),
-                Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED]),
-                ~disabled_by_expiry(),
-                Subscription.expire_at > now,
                 User.role == Role.USER,
                 User.deleted_at.is_(None),
                 device.owner_id == Subscription.user_id,
@@ -233,17 +247,22 @@ class AntifraudRepository:
     async def add_incident(
         self, evidence: RepeatedTrialDto, action: AntifraudAction
     ) -> Optional[int]:
-        if evidence.observe_only:
+        if evidence.observe_only or evidence.historical:
             action = AntifraudAction.OBSERVE
         fields = asdict(evidence)
         fields.pop("observe_only")
+        fields.pop("historical")
         automatic = action is not AntifraudAction.OBSERVE
         return await self._session.scalar(
             insert(AntifraudIncident)
             .values(
                 **fields,
                 automatic=automatic,
-                status=AntifraudStatus.PENDING if automatic else AntifraudStatus.OPEN,
+                status=AntifraudStatus.HISTORICAL
+                if evidence.historical
+                else AntifraudStatus.PENDING
+                if automatic
+                else AntifraudStatus.OPEN,
                 action=action if automatic else None,
             )
             .on_conflict_do_nothing(index_elements=[AntifraudIncident.subscription_id])
@@ -278,6 +297,107 @@ class AntifraudRepository:
                 code=ErrorCode.ANTIFRAUD_INCIDENT_NOT_FOUND,
             )
         return self._to_dto(row)
+
+    async def valid_history(self, incident: AntifraudIncidentDto) -> bool:
+        if incident.previous_user_id is None or incident.previous_user_id == incident.user_id:
+            return False
+        previous = await self._session.scalar(
+            select(Subscription)
+            .join(User, User.id == Subscription.user_id)
+            .where(
+                Subscription.id == incident.previous_subscription_id,
+                Subscription.user_id == incident.previous_user_id,
+                Subscription.is_trial.is_(True),
+                User.deleted_at.is_(None),
+                User.role == Role.USER,
+                User.is_review_account.is_(False),
+                User.trial_device_exempt.is_(False),
+            )
+            .with_for_update()
+        )
+        paid = await self._session.scalar(
+            select(Transaction.id)
+            .where(
+                Transaction.user_id == incident.user_id,
+                Transaction.status == TransactionStatus.PAID,
+                Transaction.final_price > 0,
+                Transaction.is_test.is_(False),
+            )
+            .limit(1)
+        )
+        return previous is not None and paid is None
+
+    async def account_history(
+        self, incident: AntifraudIncidentDto, *, include_payments: bool
+    ) -> list[AntifraudAccount]:
+        # One case per trial. Include peers on every shared device without exposing raw HWIDs.
+        device = AntifraudTrialDevice
+        target = aliased(AntifraudTrialDevice)
+        fingerprints = select(target.fingerprint).where(
+            target.subscription_id == incident.subscription_id, target.owner_id == incident.user_id
+        )
+        owners = set(
+            await self._session.scalars(
+                select(device.owner_id)
+                .join(User, User.id == device.owner_id)
+                .outerjoin(Subscription, Subscription.id == device.subscription_id)
+                .where(
+                    device.fingerprint.in_(fingerprints),
+                    User.role == Role.USER,
+                    User.deleted_at.is_(None),
+                    User.is_review_account.is_(False),
+                    or_(Subscription.id.is_(None), Subscription.user_id == device.owner_id),
+                )
+            )
+        )
+        if not owners:
+            return []
+        days: dict[int, list[int]] = {uid: [] for uid in owners}
+        trials = await self._session.execute(
+            select(Subscription.user_id, Subscription.plan_snapshot["duration_days"].astext).where(
+                Subscription.user_id.in_(owners), Subscription.is_trial.is_(True)
+            )
+        )
+        for uid, duration in trials:
+            days[uid].append(int(duration) if duration and duration.isdecimal() else 0)
+        payments: dict[int, list[AntifraudPayment]] = {uid: [] for uid in owners}
+        if include_payments:
+            rows = await self._session.execute(
+                select(
+                    Transaction.user_id,
+                    Transaction.paid_at,
+                    Transaction.final_price,
+                    Transaction.currency,
+                    Transaction.status,
+                )
+                .where(
+                    Transaction.user_id.in_(owners),
+                    Transaction.is_test.is_(False),
+                    Transaction.final_price > 0,
+                    Transaction.paid_at.is_not(None),
+                    Transaction.status.in_([TransactionStatus.PAID, TransactionStatus.REFUNDED]),
+                )
+                .order_by(Transaction.paid_at.desc(), Transaction.id.desc())
+            )
+            for owner, paid_at, amount, currency, status in rows:
+                if paid_at is not None:
+                    payments[owner].append(
+                        AntifraudPayment(
+                            paid_at=paid_at,
+                            amount=str(amount),
+                            currency=currency.value,
+                            refunded=status == TransactionStatus.REFUNDED,
+                        )
+                    )
+        return [
+            AntifraudAccount(
+                user_id=uid,
+                trials=len(days[uid]),
+                free_days=sum(days[uid]) if days[uid] and all(days[uid]) else None,
+                payments=payments[uid] if include_payments else None,
+            )
+            for uid in sorted(owners, key=lambda uid: (uid != incident.user_id, uid))
+        ]
 
     async def save_review(
         self,

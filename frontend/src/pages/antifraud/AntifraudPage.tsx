@@ -21,7 +21,7 @@ import { AntifraudIncidentDialog, IncidentStatus } from "./AntifraudIncidentDial
 import { AntifraudScanButton } from "./AntifraudScanButton";
 import { AntifraudSettingsCard } from "./AntifraudSettingsCard";
 
-const STATUSES = allValues<AntifraudStatus>()(["OPEN", "PENDING", "CONFIRMED", "DISMISSED"]);
+const STATUSES = allValues<AntifraudStatus>()(["OPEN", "HISTORICAL", "PENDING", "CONFIRMED", "DISMISSED"]);
 
 export function AntifraudPage() {
   const { t } = useTranslation();

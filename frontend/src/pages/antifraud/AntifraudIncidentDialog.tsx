@@ -27,9 +27,9 @@ import { ErrorState } from "@shared/ui/glass/EmptyState";
 import { Field } from "@shared/ui/glass/Field";
 import { TextArea } from "@shared/ui/glass/Input";
 
-const DECISIONS = allValues<AntifraudDecision>()(["CONFIRM", "DISMISS", "DISABLE_TRIAL", "BLOCK_ACCOUNT"]);
+const DECISIONS = allValues<AntifraudDecision>()(["CONFIRM", "DISMISS", "BLOCK_ONLY", "DISABLE_TRIAL", "BLOCK_ACCOUNT"]);
 const STATUS_TONE: Record<AntifraudStatus, BadgeTone> = {
-  OPEN: "warning", PENDING: "accent", CONFIRMED: "success", DISMISSED: "neutral",
+  HISTORICAL: "neutral", OPEN: "warning", PENDING: "accent", CONFIRMED: "success", DISMISSED: "neutral",
 };
 const ACTION_POLL_MS = 5_000;
 const NOTE_MAX_LENGTH = 500;
@@ -77,6 +77,11 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
       setConfirm(null);
     }
   };
+  const [blocking, setBlocking] = useState(false);
+  const historical = incident?.status === "HISTORICAL";
+  const canBlock = canEnforce && permissions.includes("TRIAL_DEVICES_BLOCK") &&
+    permissions.includes("TRIAL_DEVICES_VIEW") && permissions.includes("USERS_BLOCK");
+  const accounts = incident?.accounts ?? [];
   const pending = incident?.status === "PENDING";
 
   useEffect(() => {
@@ -92,7 +97,8 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
     setBusy(true);
     setError("");
     try {
-      setIncident(await reviewAntifraudIncident(incidentId, decision, note));
+      const saved = await reviewAntifraudIncident(incidentId, decision, note);
+      setIncident({ ...saved, accounts });
       onUpdated();
     } catch (err) {
       setError(getErrorMessage(err, t("antifraud.reviewError")));
@@ -119,6 +125,28 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
                 <span className="truncate">{incident.fingerprint}</span>
               </InfoRow>
             </DialogCard>
+            {historical && <p className="text-sm text-muted-foreground">{t("antifraud.historyHint")}</p>}
+            {accounts.length > 0 && (
+              <DialogCard title={t("antifraud.history")}>
+                <p className="text-sm font-medium">{t("antifraud.totals", {
+                  trials: accounts.reduce((n, a) => n + a.trials, 0),
+                  days: accounts.some(a => a.free_days == null) ? "—" : accounts.reduce((n, a) => n + (a.free_days ?? 0), 0),
+                })}</p>
+                {accounts.map(account => (
+                  <div key={account.user_id} className="border-t border-tint/10 py-2 text-sm">
+                    <strong>#{account.user_id} · {t("antifraud.totals", { trials: account.trials, days: account.free_days ?? "—" })}</strong>
+                    {account.payments && (
+                      <div className="text-xs text-muted-foreground">
+                        {account.payments.length === 0 && t("antifraud.noPayments")}
+                        {account.payments.map((p, index) => (
+                          <div key={index}>{formatDateTime(p.paid_at, i18n.language)} · {p.amount} {p.currency} · {t(p.refunded ? "antifraud.refund" : "antifraud.paid")}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </DialogCard>
+            )}
             {(incident.action || incident.review_note || incident.reviewed_at || incident.failure) && (
               <DialogCard title={t("antifraud.review")} variant="form">
                 {incident.action && <p className="text-sm">{t(`antifraud.action.${incident.action}`)}{incident.automatic && ` · ${t("antifraud.automatic")}`}</p>}
@@ -141,9 +169,13 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
               message={t(confirm === "pause" ? "blacklist.devices.pauseConfirm" : "blacklist.devices.confirmAllow")}
               confirmLabel={t(confirm === "pause" ? "blacklist.devices.pause" : "blacklist.devices.allow")}
               cancelLabel={t("common.cancel")} onConfirm={() => void manage()} onCancel={() => setConfirm(null)} />}
-            {canReview && incident.status === "OPEN" && (
+            {blocking && <ConfirmDialog title={t("antifraud.decisionLabel.BLOCK_ONLY")}
+              message={t("antifraud.blockHistory", { id: incident.user_id })}
+              confirmLabel={t("blacklist.devices.block")} cancelLabel={t("common.cancel")} danger
+              onConfirm={() => { setBlocking(false); void review(); }} onCancel={() => setBlocking(false)} />}
+            {canReview && (historical || incident.status === "OPEN") && (
               <DialogCard title={t("antifraud.review")} variant="form">
-                <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void review(); }}>
+                <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (decision === "BLOCK_ONLY") setBlocking(true); else void review(); }}>
                   <Field label={t("antifraud.decision")} htmlFor="antifraud-decision">
                     <SelectDropdown
                       id="antifraud-decision"
@@ -151,7 +183,11 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
                       placeholder={t("antifraud.decision")}
                       value={decision}
                       disabled={busy}
-                      options={DECISIONS.filter((item) => canEnforce || item === "CONFIRM" || item === "DISMISS")
+                      options={DECISIONS.filter((item) => {
+                        if (item === "CONFIRM" || item === "DISMISS") return true;
+                        if (item === "BLOCK_ONLY") return historical && canBlock && !!incident.user_id && !!incident.subscription_id;
+                        return !historical && canEnforce;
+                      })
                         .map((item) => ({ value: item, label: t(`antifraud.decisionLabel.${item}`) }))}
                       onChange={(value) => {
                         const next = DECISIONS.find((item) => item === value);

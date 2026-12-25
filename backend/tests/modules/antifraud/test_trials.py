@@ -569,3 +569,62 @@ async def test_guarded_evidence_cannot_schedule_a_penalty(
     else:
         assert total == 1 and items[0].status is AntifraudStatus.OPEN
         assert not items[0].automatic and items[0].action is None
+
+
+@pytest.mark.parametrize("expired", [True, False])
+async def test_historical_or_pre_policy_evidence_never_auto_enforces(
+    scope: AsyncContainer, session: AsyncSession, expired: bool
+) -> None:
+    first, repeat = await _trials(scope, action=AntifraudAction.OBSERVE)
+    repository = await scope.get(AntifraudRepository)
+    async with await scope.get(UnitOfWork):
+        if expired:
+            await session.execute(
+                update(Subscription)
+                .where(Subscription.id == repeat.id)
+                .values(expire_at=datetime_now() - timedelta(days=1))
+            )
+        await repository.save_settings(
+            AntifraudSettingsDto(enabled=True, action=AntifraudAction.BLOCK_ACCOUNT)
+        )
+    detect = await scope.get(DetectRepeatedTrialsUseCase)
+    assert (await detect.system()).incidents == 1
+    assert (await detect.system()).incidents == 0
+    assert not await repository.list_pending_actions(datetime_now(), 10)
+    expected = AntifraudStatus.HISTORICAL if expired else AntifraudStatus.OPEN
+    items, total = await repository.list_incidents(
+        ListAntifraudIncidentsDto(page=1, page_size=10, status=expected)
+    )
+    assert total == 1
+    item = items[0]
+    assert item.action is None and not item.automatic
+    accounts = await repository.account_history(item, include_payments=True)
+    assert [a.user_id for a in accounts] == [repeat.user_id, first.user_id]
+    assert all(a.trials == 1 and a.free_days == 30 and a.payments == [] for a in accounts)
+    hidden = await repository.account_history(item, include_payments=False)
+    assert all(a.payments is None for a in hidden)
+    if not expired:
+        return
+    assert "AntifraudIncidentDetectedEvent" not in await _event_types(session)
+    review = await scope.get(ReviewAntifraudIncidentUseCase)
+    owner = await _reviewer(scope, Role.OWNER)
+    with pytest.raises(ConflictError):
+        await review(
+            owner,
+            ReviewAntifraudIncidentDto(
+                incident_id=item.id, decision=AntifraudDecision.DISABLE_TRIAL, note=None
+            ),
+        )
+    decision = ReviewAntifraudIncidentDto(
+        incident_id=item.id, decision=AntifraudDecision.BLOCK_ONLY, note="manual"
+    )
+    result = await review(owner, decision)
+    assert result.status is AntifraudStatus.CONFIRMED and not result.automatic
+    users = await scope.get(UserRepository)
+    current = await users.find_by_id(repeat.user_id)
+    prior = await users.find_by_id(first.user_id)
+    assert current and current.is_blocked
+    assert prior and not prior.is_blocked
+    assert not (await (await scope.get(BlacklistRepository)).get_blacklist()).telegram_ids
+    with pytest.raises(ConflictError):
+        await review(owner, decision)

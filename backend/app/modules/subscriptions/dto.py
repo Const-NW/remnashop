@@ -843,6 +843,7 @@ class AdminDeleteDeviceDto:
 
 @dataclass(frozen=True, kw_only=True)
 class BlockTrialDeviceDto:
+    historical: bool = False
     user_id: int
     subscription_id: int
     action: TrialDeviceAction

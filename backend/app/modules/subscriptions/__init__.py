@@ -4,6 +4,7 @@ from app.modules.subscriptions.dispatch import GrantAddOnDispatch, PurchaseSubsc
 from app.modules.subscriptions.domain import owned_active
 from app.modules.subscriptions.dto import (
     ActivateTrialDto,
+    BlockTrialDeviceDto,
     CatalogDurationDto,
     CatalogPlanDto,
     ChannelMembershipAction,
@@ -86,6 +87,7 @@ from app.modules.subscriptions.usage import PanelTrafficUsage, traffic_spent_for
 from app.modules.subscriptions.usecases import (
     ActivateTrialSubscriptionUseCase,
     ApplyChannelMembershipUseCase,
+    BlockTrialDeviceUseCase,
     DeleteAllDevicesUseCase,
     DeleteDeviceUseCase,
     DisableAntifraudTrialUseCase,
@@ -111,6 +113,8 @@ __all__ = [
     "AddOnEntitlementDto",
     "AdminDeleteDeviceDto",
     "ApplyChannelMembershipUseCase",
+    "BlockTrialDeviceDto",
+    "BlockTrialDeviceUseCase",
     "CaptchaResult",
     "CatalogDurationDto",
     "CatalogPlanDto",

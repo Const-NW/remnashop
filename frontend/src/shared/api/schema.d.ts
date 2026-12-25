@@ -543,6 +543,17 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** AntifraudAccount */
+        AntifraudAccount: {
+            /** Free Days */
+            free_days: number | null;
+            /** Payments */
+            payments: components["schemas"]["AntifraudPayment"][] | null;
+            /** Trials */
+            trials: number;
+            /** User Id */
+            user_id: number;
+        };
         /**
          * AntifraudAction
          * @enum {string}
@@ -552,7 +563,7 @@ export interface components {
          * AntifraudDecision
          * @enum {string}
          */
-        AntifraudDecision: "CONFIRM" | "DISMISS" | "DISABLE_TRIAL" | "BLOCK_ACCOUNT";
+        AntifraudDecision: "CONFIRM" | "DISMISS" | "BLOCK_ONLY" | "DISABLE_TRIAL" | "BLOCK_ACCOUNT";
         /**
          * AntifraudFailure
          * @enum {string}
@@ -567,6 +578,8 @@ export interface components {
         };
         /** AntifraudIncidentResponse */
         AntifraudIncidentResponse: {
+            /** Accounts */
+            accounts: components["schemas"]["AntifraudAccount"][];
             action: components["schemas"]["AntifraudAction"] | null;
             /** Automatic */
             automatic: boolean;
@@ -605,6 +618,20 @@ export interface components {
             subscription_id: number | null;
             /** User Id */
             user_id: number | null;
+        };
+        /** AntifraudPayment */
+        AntifraudPayment: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Paid At
+             * Format: date-time
+             */
+            paid_at: string;
+            /** Refunded */
+            refunded: boolean;
         };
         /** AntifraudScanResultResponse */
         AntifraudScanResultResponse: {
@@ -661,7 +688,7 @@ export interface components {
          * AntifraudStatus
          * @enum {string}
          */
-        AntifraudStatus: "OPEN" | "PENDING" | "CONFIRMED" | "DISMISSED";
+        AntifraudStatus: "HISTORICAL" | "OPEN" | "PENDING" | "CONFIRMED" | "DISMISSED";
         /** ApiTokenListResponse */
         ApiTokenListResponse: {
             /** Items */

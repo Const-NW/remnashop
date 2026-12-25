@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 from typing import Final, Optional
 
@@ -263,13 +263,22 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
         if (
             subscription.is_trial
             and isinstance(event, SubscriptionDeviceAddedEvent)
+            and event.device_created_at is not None
             and owner.role is Role.USER
             and not owner.is_review_account
             and not owner.trial_device_exempt
         ):
-            await self._check_trial_device(event.hwid, subscription.user_id, subscription.id)
+            observed = datetime.fromisoformat(event.device_created_at)
+            await self._check_trial_device(
+                event.hwid,
+                subscription.user_id,
+                subscription.id,
+                observed if observed.tzinfo else observed.replace(tzinfo=timezone.utc),
+            )
 
-    async def _check_trial_device(self, hwid: str, user_id: int, subscription_id: int) -> None:
+    async def _check_trial_device(
+        self, hwid: str, user_id: int, subscription_id: int, observed: datetime
+    ) -> None:
         if not hwid.strip():
             return
         digest = sha256(hwid.encode()).digest()
@@ -300,15 +309,19 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 subscription_id,
             )
 
-            await self._review_trial_owner(user_id, subscription_id, owners)
+            await self._review_trial_owner(user_id, subscription_id, owners, observed)
 
     async def _review_trial_owner(
-        self, user_id: int, subscription_id: int, owners: list[int]
+        self, user_id: int, subscription_id: int, owners: list[int], observed: datetime
     ) -> None:
         # A delayed webhook may now refer to an upgraded or transferred subscription.
         async with self._uow:
             settings = await self._blacklist_repository.get_settings()
-            automatic = settings.trial_device_block_enabled
+            automatic = (
+                settings.trial_device_block_enabled
+                and settings.updated_at is not None
+                and observed >= settings.updated_at
+            )
             owner = await self._user_repository.find_live_for_update(user_id)
             if (
                 owner is None

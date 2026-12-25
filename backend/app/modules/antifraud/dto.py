@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import auto
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.dto import BaseDto
 from app.core.enums import TrialDeviceAction, UpperStrEnum
@@ -18,11 +18,13 @@ class AntifraudAction(UpperStrEnum):
 class AntifraudDecision(UpperStrEnum):
     CONFIRM = auto()
     DISMISS = auto()
+    BLOCK_ONLY = auto()
     DISABLE_TRIAL = auto()
     BLOCK_ACCOUNT = auto()
 
 
 class AntifraudStatus(UpperStrEnum):
+    HISTORICAL = auto()
     OPEN = auto()
     PENDING = auto()
     CONFIRMED = auto()
@@ -100,11 +102,26 @@ class RepeatedTrialDto:
     subscription_id: int
     user_id: int
     previous_user_id: int
+    historical: bool
     observe_only: bool
     previous_subscription_id: Optional[int]
     fingerprint: str
     first_seen_at: datetime
     previous_seen_at: datetime
+
+
+class AntifraudPayment(BaseModel):
+    paid_at: datetime
+    amount: str
+    currency: str
+    refunded: bool
+
+
+class AntifraudAccount(BaseModel):
+    user_id: int
+    trials: int
+    free_days: Optional[int]
+    payments: Optional[list[AntifraudPayment]]
 
 
 class AntifraudIncidentDto(BaseDto):
@@ -123,6 +140,7 @@ class AntifraudIncidentDto(BaseDto):
     reviewed_by_id: Optional[int]
     reviewed_at: Optional[datetime]
     failure: Optional[AntifraudFailure]
+    accounts: list[AntifraudAccount] = Field(default_factory=list)
     action_attempts: int
     action_due_at: Optional[datetime]
     created_at: datetime

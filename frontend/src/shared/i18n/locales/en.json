@@ -1255,7 +1255,8 @@
       "OPEN": "Open",
       "PENDING": "Action pending",
       "CONFIRMED": "Confirmed",
-      "DISMISSED": "Dismissed"
+      "DISMISSED": "Dismissed",
+      "HISTORICAL": "Historical incident"
     },
     "action": {
       "OBSERVE": "Record only",
@@ -1271,7 +1272,8 @@
       "CONFIRM": "Confirm without a restriction",
       "DISMISS": "Dismiss as a false positive",
       "DISABLE_TRIAL": "Disable the trial",
-      "BLOCK_ACCOUNT": "Block the account"
+      "BLOCK_ACCOUNT": "Block the account",
+      "BLOCK_ONLY": "Block this account only"
     },
     "failure": {
       "TARGET_CHANGED": "The account or trial changed before the action could be applied.",
@@ -1289,7 +1291,14 @@
       "NONE": "For repeats within 30 days. Block access to this account. Keep its subscription and do not blacklist contacts.",
       "DISABLE": "For repeats within 30 days. Block access and disable the trial while the account is blocked.",
       "DELETE": "For repeats within 30 days. Block access and permanently remove the trial from the shop and panel."
-    }
+    },
+    "history": "Linked accounts and payments",
+    "historyHint": "The trial has ended. Automatic enforcement does not apply.",
+    "totals": "Trials — {{trials}} · Days granted — {{days}}",
+    "noPayments": "No payments",
+    "paid": "Paid",
+    "refund": "Refunded",
+    "blockHistory": "Block access for account #{{id}} only? Other accounts and subscriptions will remain unchanged."
   },
   "sidebar": {
     "collapse": "Collapse menu",

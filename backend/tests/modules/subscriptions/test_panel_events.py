@@ -50,14 +50,14 @@ def _payload(event: str, data: Any, meta: Optional[WebhookMetaDto] = None) -> We
     return WebhookPayloadDto.model_construct(event=event, timestamp=_NOW, data=data, meta=meta)
 
 
-def _device(rw_id: int = _RW_ID) -> UserHwidDeviceEventDto:
+def _device(rw_id: int = _RW_ID, seen: datetime = _NOW) -> UserHwidDeviceEventDto:
     device = HwidUserDeviceDto.model_construct(
         hwid="hw-1",
         platform="iOS",
         device_model="iPhone",
         os_version="18",
         request_ip="1.2.3.4",
-        created_at=_NOW,
+        created_at=seen,
     )
     return UserHwidDeviceEventDto.model_construct(
         data=type("D", (), {"user": _user(rw_id), "hwid_user_device": device})()
@@ -325,7 +325,7 @@ async def test_reused_device_blocks_only_the_new_trial_when_enabled(
         blacklist_repository,
     )
     for rw_id in (_RW_ID - 1, _RW_ID, _RW_ID):
-        device = _device(rw_id)
+        device = _device(rw_id, datetime.now(timezone.utc))
         await use_case.system(
             PublishPanelEventDto(payload=_payload("user_hwid_devices.added", device))
         )
