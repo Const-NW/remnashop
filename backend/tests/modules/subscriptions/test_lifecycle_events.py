@@ -16,7 +16,6 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.exceptions import RetryableTaskError
 from app.core.ports import EventPublisher
-from app.modules.blacklist import BlacklistRepository
 from app.modules.plans.repository import PlanRepository
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
@@ -66,7 +65,6 @@ def _use_case(
         uow,
         event_publisher,
         redis,
-        BlacklistRepository(subscription_repository.session),
     )
     session = subscription_repository.session
     sdk = RemnawaveSDK(
@@ -227,7 +225,6 @@ async def test_deleted_subscription_publishes_nothing(
         uow,
         event_publisher,
         redis,
-        BlacklistRepository(subscription_repository.session),
     )
     payload = WebhookPayloadDto.model_construct(
         event="user.expired",
