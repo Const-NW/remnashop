@@ -1911,6 +1911,7 @@
           "id",
           "user_id",
           "subscription_id",
+          "previous_user_id",
           "previous_subscription_id",
           "fingerprint",
           "first_seen_at",

@@ -71,6 +71,8 @@ UNTOUCHED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("antifraud_incidents", "reviewed_by_id"),
         ("antifraud_incidents", "user_id"),
+        ("antifraud_incidents", "previous_user_id"),
+        ("antifraud_trial_devices", "owner_id"),
         ("event_log_entries", "actor_id"),
         ("event_log_entries", "target_id"),
         ("event_outbox", "actor_id"),

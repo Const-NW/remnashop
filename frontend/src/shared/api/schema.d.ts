@@ -593,7 +593,7 @@ export interface components {
             /** Previous Subscription Id */
             previous_subscription_id: number | null;
             /** Previous User Id */
-            previous_user_id?: number | null;
+            previous_user_id: number | null;
             /** Review Note */
             review_note: string | null;
             /** Reviewed At */

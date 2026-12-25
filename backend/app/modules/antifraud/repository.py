@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.core.db.filters import disabled_by_expiry
 from app.core.db.models import (
     AntifraudIncident,
     AntifraudSettings,
@@ -194,6 +195,7 @@ class AntifraudRepository:
             .where(
                 Subscription.is_trial.is_(True),
                 Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED]),
+                ~disabled_by_expiry(),
                 Subscription.expire_at > now,
                 User.role == Role.USER,
                 User.deleted_at.is_(None),
