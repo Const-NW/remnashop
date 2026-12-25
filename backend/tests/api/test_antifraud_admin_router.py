@@ -59,13 +59,28 @@ async def test_antifraud_settings_require_an_owner_and_are_off_by_default(
         url = f"{API_V1}/antifraud/settings"
         response = await client.get(url, headers=admin)
         assert response.status_code == 200
-        assert response.json() == {"notify_customer": True, "enabled": False, "action": "OBSERVE"}
+        assert response.json() == {
+            "notify_customer": True,
+            "enabled": False,
+            "action": "OBSERVE",
+            "trial_device_action": None,
+        }
         new_settings = {"notify_customer": True, "enabled": True, "action": "DISABLE_TRIAL"}
         response = await client.put(url, headers=admin, json=new_settings)
         assert response.status_code == 403
         response = await client.put(url, headers=owner, json=new_settings)
         assert response.status_code == 200
-        assert response.json() == new_settings
+        assert response.json() == {**new_settings, "trial_device_action": None}
+        conflict = {**new_settings, "trial_device_action": "PAUSE"}
+        assert (await client.put(url, headers=owner, json=conflict)).status_code == 422
+        pause = {**conflict, "action": "OBSERVE"}
+        assert (await client.put(url, headers=owner, json=pause)).json() == pause
+        assert (await client.get(url, headers=owner)).json() == pause
+        assert (await client.put(url, headers=owner, json=new_settings)).status_code == 200
+        assert (await client.get(url, headers=owner)).json() == {
+            **new_settings,
+            "trial_device_action": None,
+        }
         response = await client.get(f"{API_V1}/antifraud/incidents", headers=admin)
         assert response.status_code == 200
         assert response.json() == {"items": [], "total": 0}

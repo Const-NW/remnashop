@@ -17,7 +17,7 @@ from app.core.db.models import (
     User,
 )
 from app.core.db.models.blacklist_settings import BlacklistSettings
-from app.core.db.singleton import SINGLETON_ID
+from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
 from app.core.enums import Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
@@ -47,16 +47,32 @@ class AntifraudRepository:
 
     async def get_settings(self) -> AntifraudSettingsDto:
         row = await self._session.get(AntifraudSettings, SINGLETON_ID, populate_existing=True)
-        if row is None:
-            return AntifraudSettingsDto()
+        guard = await self._session.get(BlacklistSettings, SINGLETON_ID, populate_existing=True)
+        device_action = (
+            guard.trial_device_action if guard and guard.trial_device_block_enabled else None
+        )
         return AntifraudSettingsDto(
-            enabled=row.enabled,
-            notify_customer=row.notify_customer,
-            action=AntifraudAction(row.action),
+            enabled=device_action is not None or bool(row and row.enabled),
+            notify_customer=row.notify_customer if row else True,
+            action=AntifraudAction(row.action)
+            if row and device_action is None
+            else AntifraudAction.OBSERVE,
+            trial_device_action=device_action,
         )
 
     async def save_settings(self, data: AntifraudSettingsDto) -> None:
-        statement = insert(AntifraudSettings).values(id=SINGLETON_ID, **asdict(data))
+        # Persist both workers' configuration in the same transaction.
+        guard = await get_or_create_singleton(self._session, BlacklistSettings, SINGLETON_ID)
+        guard.trial_device_block_enabled = data.trial_device_action is not None
+        if data.trial_device_action is not None:
+            guard.trial_device_action = data.trial_device_action
+        await self._session.flush()
+        statement = insert(AntifraudSettings).values(
+            id=SINGLETON_ID,
+            enabled=data.enabled,
+            action=data.action,
+            notify_customer=data.notify_customer,
+        )
         await self._session.execute(
             statement.on_conflict_do_update(
                 index_elements=[AntifraudSettings.id],

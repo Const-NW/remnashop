@@ -1,3 +1,4 @@
+from hashlib import sha256
 from typing import Final, Optional
 
 from remnapy import RemnawaveSDK
@@ -73,4 +74,12 @@ class ScanTrialDevicesUseCase(UseCase[Optional[ScanTrialDevicesDto], TrialDevice
                 await self._antifraud.set_scan_offset(
                     next_offset if devices and next_offset < total else 0
                 )
-        return TrialDeviceScanPageDto(scanned=len(devices), total=total)
+        return TrialDeviceScanPageDto(
+            scanned=len(devices),
+            total=total,
+            bindings=tuple(
+                (sha256(device.hwid.encode()).digest(), device.user_id)
+                for device in devices
+                if data is not None and device.hwid.strip()
+            ),
+        )

@@ -832,6 +832,34 @@ class UserRepository:
         )
         return {panel_id: (owner, trial) for panel_id, owner, trial in rows}
 
+    async def reconcile_trial_inventory(
+        self, groups: dict[bytes, set[int]]
+    ) -> tuple[int, int, int]:
+        candidates: dict[int, tuple[int, set[int]]] = {}
+        matched = 0
+        bindings = await self.trial_device_bindings(
+            {panel_id for group in groups.values() for panel_id in group}
+        )
+        current = {
+            digest: dict(bindings[key] for key in group if key in bindings)
+            for digest, group in groups.items()
+        }
+        archived = await self.remember_trial_devices(
+            {digest: owners for digest, owners in current.items() if owners}
+        )
+        for digest, live in current.items():
+            trials = archived.get(digest, {})
+            if len(trials) < 2:
+                continue
+            matched += 1
+            # Same ordering as the webhook: the oldest trial is evidence only.
+            first = min(trials.values())
+            for owner, trial in live.items():
+                if owner in trials and trial > first:
+                    candidates.setdefault(owner, (trial, set()))[1].update(trials.keys() - {owner})
+        added, updated = await self.queue_trial_matches(candidates)
+        return matched, added, updated
+
     async def queue_trial_matches(
         self, candidates: dict[int, tuple[int, set[int]]]
     ) -> tuple[int, int]:

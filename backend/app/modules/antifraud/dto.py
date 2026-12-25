@@ -6,7 +6,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from app.core.dto import BaseDto
-from app.core.enums import UpperStrEnum
+from app.core.enums import TrialDeviceAction, UpperStrEnum
 
 
 class AntifraudAction(UpperStrEnum):
@@ -40,6 +40,7 @@ class AntifraudSettingsDto:
     enabled: bool = False
     notify_customer: bool = True
     action: AntifraudAction = AntifraudAction.OBSERVE
+    trial_device_action: Optional[TrialDeviceAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,6 +50,7 @@ class ScanTrialDevicesDto:
 
 @dataclass(frozen=True, kw_only=True)
 class TrialDeviceScanPageDto:
+    bindings: tuple[tuple[bytes, int], ...] = ()
     scanned: int = 0
     total: int = 0
 
@@ -69,6 +71,8 @@ class AntifraudScanResultDto(BaseModel):
     failed: bool
     devices: int
     incidents: int
+    groups: int = 0
+    added: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)

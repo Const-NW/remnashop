@@ -17,7 +17,6 @@ import { PAGE_CLASS, PAGE_SCROLL_CLASS } from "@shared/ui/classes";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 
 import { TrialDevicesCard } from "@pages/blacklist/TrialDevicesCard";
-import { BlacklistSubscriptionsRow } from "@pages/blacklist/BlacklistSubscriptionsRow";
 import { AntifraudIncidentDialog, IncidentStatus } from "./AntifraudIncidentDialog";
 import { AntifraudScanButton } from "./AntifraudScanButton";
 import { AntifraudSettingsCard } from "./AntifraudSettingsCard";
@@ -27,6 +26,7 @@ const STATUSES = allValues<AntifraudStatus>()(["OPEN", "PENDING", "CONFIRMED", "
 export function AntifraudPage() {
   const { t } = useTranslation();
   const permissions = usePermissions();
+  const unifiedScan = permissions.includes("ANTIFRAUD_VIEW") && permissions.includes("ANTIFRAUD_SCAN_START") && permissions.includes("ANTIFRAUD_SCAN_STATUS_VIEW");
   const [deviceRevision, setDeviceRevision] = useState(0);
   const refreshDevices = useCallback(() => setDeviceRevision((v) => v + 1), []);
   const [revision, setRevision] = useState(0);
@@ -36,17 +36,11 @@ export function AntifraudPage() {
       <div className={`${PAGE_SCROLL_CLASS} flex flex-col gap-4`}>
         <h1 className="text-xl font-semibold text-foreground">{t("sidebar.antifraud")}</h1>
         {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
-          <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
-        )}
-        {permissions.includes("BLACKLIST_SETTINGS_VIEW") && (
-          <BlacklistSubscriptionsRow devices canUpdate={permissions.includes("BLACKLIST_SETTINGS_UPDATE")} />
+          <AntifraudSettingsCard canManageDevices={permissions.includes("BLACKLIST_SETTINGS_UPDATE")} canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
         )}
         {permissions.includes("ANTIFRAUD_VIEW") && (
           <IncidentList key={revision} refreshDevices={refreshDevices}
-            canScan={
-              permissions.includes("ANTIFRAUD_SCAN_START") &&
-              permissions.includes("ANTIFRAUD_SCAN_STATUS_VIEW")
-            }
+            canScan={unifiedScan}
             canOpen={permissions.includes("ANTIFRAUD_DETAIL_VIEW")}
             canReview={permissions.includes("ANTIFRAUD_REVIEW")}
             canEnforce={permissions.includes("ANTIFRAUD_ENFORCE")}
@@ -54,7 +48,7 @@ export function AntifraudPage() {
         )}
         {permissions.includes("TRIAL_DEVICES_VIEW") && (
           <TrialDevicesCard key={deviceRevision}
-            canScan={permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
+            canScan={!unifiedScan && permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
             canOpen={permissions.includes("USERS_DETAIL_VIEW")}
             canOpenSubscription={permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW")}
             canPause={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")}

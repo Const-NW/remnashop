@@ -57,7 +57,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "transactions", to: "/dashboard/transactions", icon: Receipt, anyOf: ["TRANSACTIONS_VIEW", "TRANSACTIONS_RECURRING_VIEW"] },
   { key: "admins", to: "/dashboard/admins", icon: ShieldCheck, anyOf: ["ADMINS_MANAGE"] },
   { key: "eventLog", to: "/dashboard/events", icon: ScrollText, anyOf: ["EVENT_LOG_VIEW"] },
-  { key: "antifraud", to: "/dashboard/antifraud", icon: ShieldAlert, anyOf: ["ANTIFRAUD_VIEW", "ANTIFRAUD_SETTINGS_VIEW", "TRIAL_DEVICES_VIEW", "BLACKLIST_SETTINGS_VIEW"] },
+  { key: "antifraud", to: "/dashboard/antifraud", icon: ShieldAlert, anyOf: ["ANTIFRAUD_VIEW", "ANTIFRAUD_SETTINGS_VIEW", "TRIAL_DEVICES_VIEW"] },
   { key: "settings", to: "/dashboard/settings", icon: Settings },
 ];
 

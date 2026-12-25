@@ -356,6 +356,7 @@ async def test_manual_scan_reads_every_page_and_deduplicates_incidents(
         assert result.running_id is None and result.last is not None
         assert result.last.id == scan_id and not result.last.failed
         assert (result.last.devices, result.last.incidents) == (502, expected)
+        assert (result.last.groups, result.last.added) == (1, expected)
 
     incidents, total = await repository.list_incidents(
         ListAntifraudIncidentsDto(page=1, page_size=20, status=None)
@@ -366,6 +367,8 @@ async def test_manual_scan_reads_every_page_and_deduplicates_incidents(
     assert incident.status is AntifraudStatus.OPEN
     assert incident.action is None
     assert await repository.scan_offset() == (0 if action is None else 500)
+    owner = await (await scope.get(UserRepository)).find_by_id(repeat.user_id)
+    assert owner and owner.trial_device_block_id == repeat.id and not owner.is_blocked
     assert await _event_types(session) == ["AntifraudIncidentDetectedEvent"]
 
 

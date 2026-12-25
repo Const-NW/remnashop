@@ -1930,6 +1930,11 @@
       },
       "AntifraudScanResultResponse": {
         "properties": {
+          "added": {
+            "default": 0,
+            "title": "Added",
+            "type": "integer"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
@@ -1937,6 +1942,11 @@
           "failed": {
             "title": "Failed",
             "type": "boolean"
+          },
+          "groups": {
+            "default": 0,
+            "title": "Groups",
+            "type": "integer"
           },
           "id": {
             "title": "Id",
@@ -1951,7 +1961,9 @@
           "id",
           "failed",
           "devices",
-          "incidents"
+          "incidents",
+          "groups",
+          "added"
         ],
         "title": "AntifraudScanResultResponse",
         "type": "object"
@@ -2000,6 +2012,16 @@
             "default": true,
             "title": "Notify Customer",
             "type": "boolean"
+          },
+          "trial_device_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialDeviceAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2022,12 +2044,23 @@
             "default": true,
             "title": "Notify Customer",
             "type": "boolean"
+          },
+          "trial_device_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialDeviceAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "enabled",
           "notify_customer",
-          "action"
+          "action",
+          "trial_device_action"
         ],
         "title": "AntifraudSettingsResponse",
         "type": "object"

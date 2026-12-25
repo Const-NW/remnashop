@@ -55,32 +55,8 @@ class ScanTrialDevicesUseCase(UseCase[None, TrialScanDto]):
         except Exception as exc:
             raise RemnawavePanelUnavailableError("Could not read device inventory") from exc
 
-        candidates: dict[int, tuple[int, set[int]]] = {}
-        matched = 0
         async with self._uow:
-            bindings = await self._users.trial_device_bindings(
-                {panel_id for group in groups.values() for panel_id in group}
-            )
-            current = {
-                digest: dict(bindings[key] for key in group if key in bindings)
-                for digest, group in groups.items()
-            }
-            archived = await self._users.remember_trial_devices(
-                {digest: owners for digest, owners in current.items() if owners}
-            )
-            for digest, live in current.items():
-                trials = archived.get(digest, {})
-                if len(trials) < 2:
-                    continue
-                matched += 1
-                # Same ordering as the webhook: the oldest trial is evidence only.
-                first = min(trials.values())
-                for owner, trial in live.items():
-                    if owner in trials and trial > first:
-                        candidates.setdefault(owner, (trial, set()))[1].update(
-                            trials.keys() - {owner}
-                        )
-            added, updated = await self._users.queue_trial_matches(candidates)
+            matched, added, updated = await self._users.reconcile_trial_inventory(groups)
         logger.info(
             f"{actor.log} HWID scan: {count} rows, {matched} groups, {added} new, {updated} updated"
         )

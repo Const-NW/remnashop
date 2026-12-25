@@ -152,7 +152,8 @@ The Antifraud page combines HWID policy, pending matches, exceptions and the inc
 A removed device remains in the history. Bindings removed before antifraud was enabled may be absent from the source snapshot.
 
 “Check existing devices” starts a background scan from the first page of the panel's current HWID bindings.
-The dashboard shows the number of bindings checked and new incidents. Starting a scan is recorded in the audit log.
+A single inventory pass populates the account review queue and the incident journal. The dashboard reports bindings, shared HWIDs, accounts newly queued and new incidents separately. Operators limited to the legacy inventory permission retain their existing inventory-only action.
+The dashboard saves one choice in a transaction. Live HWID actions require the blacklist settings permission in addition to antifraud management and leave the journal in observation mode. Selecting a journal action clears live enforcement without changing unrelated blacklist settings. Starting a scan is recorded in the audit log.
 Manual scan observations are persisted before advancing each page. They can open review cases but cannot trigger automatic sanctions if the scan stops midway.
 The panel paginates a live list, so deletions during the scan can shift later pages.
 

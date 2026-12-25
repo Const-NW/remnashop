@@ -608,10 +608,20 @@ export interface components {
         };
         /** AntifraudScanResultResponse */
         AntifraudScanResultResponse: {
+            /**
+             * Added
+             * @default 0
+             */
+            added: number;
             /** Devices */
             devices: number;
             /** Failed */
             failed: boolean;
+            /**
+             * Groups
+             * @default 0
+             */
+            groups: number;
             /** Id */
             id: string;
             /** Incidents */
@@ -633,6 +643,7 @@ export interface components {
              * @default true
              */
             notify_customer?: boolean;
+            trial_device_action?: components["schemas"]["TrialDeviceAction"] | null;
         };
         /** AntifraudSettingsResponse */
         AntifraudSettingsResponse: {
@@ -644,6 +655,7 @@ export interface components {
              * @default true
              */
             notify_customer: boolean;
+            trial_device_action: components["schemas"]["TrialDeviceAction"] | null;
         };
         /**
          * AntifraudStatus

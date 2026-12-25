@@ -136,7 +136,10 @@ async def update_antifraud_settings(
     saved = await use_case(
         actor,
         AntifraudSettingsDto(
-            enabled=payload.enabled, action=payload.action, notify_customer=payload.notify_customer
+            enabled=payload.enabled,
+            action=payload.action,
+            notify_customer=payload.notify_customer,
+            trial_device_action=payload.trial_device_action,
         ),
     )
     return AntifraudSettingsResponse.model_validate(saved, from_attributes=True)

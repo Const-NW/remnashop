@@ -1,9 +1,10 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.core.dto import ResponseModel
+from app.core.enums import TrialDeviceAction
 from app.modules.antifraud.dto import (
     AntifraudAction,
     AntifraudDecision,
@@ -16,12 +17,22 @@ class AntifraudSettingsResponse(ResponseModel):
     enabled: bool
     notify_customer: bool = True
     action: AntifraudAction
+    trial_device_action: Optional[TrialDeviceAction] = None
 
 
 class AntifraudSettingsRequest(BaseModel):
     enabled: bool
     notify_customer: bool = True
     action: AntifraudAction
+    trial_device_action: Optional[TrialDeviceAction] = None
+
+    @model_validator(mode="after")
+    def single_policy(self) -> "AntifraudSettingsRequest":
+        if self.trial_device_action is not None and (
+            not self.enabled or self.action is not AntifraudAction.OBSERVE
+        ):
+            raise ValueError("Choose one enabled HWID policy")
+        return self
 
 
 class AntifraudScanResultResponse(ResponseModel):
@@ -29,6 +40,8 @@ class AntifraudScanResultResponse(ResponseModel):
     failed: bool
     devices: int
     incidents: int
+    groups: int = 0
+    added: int = 0
 
 
 class AntifraudScanStatusResponse(ResponseModel):

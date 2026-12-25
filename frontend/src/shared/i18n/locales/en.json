@@ -1220,11 +1220,11 @@
   },
   "antifraud": {
     "notifyCustomer": "Notify customers of restrictions applied from the journal",
-    "priority": "Manual scans only collect matches. When HWID enforcement below is enabled, the journal only observes.",
+    "priority": "A manual scan updates both the journal and device matches without applying penalties.",
     "incidents": "Incident log",
-    "scanExisting": "Check existing devices",
+    "scanExisting": "Check devices",
     "scanRunning": "Checking devices in Remnawave.",
-    "scanFinished": "Device bindings checked — {{devices}}. New incidents — {{incidents}}.",
+    "scanFinished": "Bindings checked — {{devices}}. Shared HWIDs — {{groups}}. Accounts added for review — {{added}}. New incidents — {{incidents}}.",
     "scanFailed": "Failed to complete the device scan. Try running it again.",
     "allStatuses": "All statuses",
     "refresh": "Refresh",
@@ -1240,7 +1240,7 @@
     "decision": "Decision",
     "note": "Internal note",
     "settings": "Detection settings",
-    "enabled": "Detect repeated trials by HWID",
+    "enabled": "Check devices automatically",
     "openIncident": "Open incident",
     "previousCustomer": "First customer",
     "openCustomer": "Open customer",
@@ -1259,8 +1259,8 @@
     },
     "action": {
       "OBSERVE": "Record only",
-      "DISABLE_TRIAL": "Disable the trial",
-      "BLOCK_ACCOUNT": "Block the account"
+      "DISABLE_TRIAL": "Disable trial only",
+      "BLOCK_ACCOUNT": "Block account and blacklist contacts"
     },
     "actionHelp": {
       "OBSERVE": "Record the incident and notify administrators for manual review.",
@@ -1277,6 +1277,18 @@
       "TARGET_CHANGED": "The account or trial changed before the action could be applied.",
       "POLICY_CHANGED": "Automatic enforcement settings changed before the action ran.",
       "ACTION_FAILED": "The action failed. Review the incident and retry if needed."
+    },
+    "deviceAction": {
+      "PAUSE": "Pause for review",
+      "NONE": "Block this account only",
+      "DISABLE": "Block account and disable trial",
+      "DELETE": "Block account and delete trial"
+    },
+    "deviceHelp": {
+      "PAUSE": "For repeats within 30 days. Pause the trial for manual review. The account remains accessible.",
+      "NONE": "For repeats within 30 days. Block access to this account. Keep its subscription and do not blacklist contacts.",
+      "DISABLE": "For repeats within 30 days. Block access and disable the trial while the account is blocked.",
+      "DELETE": "For repeats within 30 days. Block access and permanently remove the trial from the shop and panel."
     }
   },
   "sidebar": {
