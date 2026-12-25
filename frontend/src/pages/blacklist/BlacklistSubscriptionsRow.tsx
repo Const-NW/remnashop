@@ -21,7 +21,7 @@ import { PillTabs } from "@shared/ui/PillTabs";
 const TRIAL_ACTIONS = allValues<TrialDeviceAction>()(["NONE", "PAUSE", "DISABLE", "DELETE"]);
 const ACTIONS = allValues<BlacklistSubscriptionAction>()(["NONE", "DISABLE", "DELETE"]);
 
-export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean }) {
+export function BlacklistSubscriptionsRow({ canUpdate, devices = false }: { canUpdate: boolean; devices?: boolean }) {
   const { t } = useTranslation();
   const [state, , setSettings] = useAsyncResource(getBlacklistSettings);
   const [isSaving, setIsSaving] = useState(false);
@@ -56,7 +56,7 @@ export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean })
 
   return (
     <SectionRows>
-      <Row
+      {!devices && <Row
         icon={CreditCard}
         stackOnPhone="always"
         label={t("blacklist.subscriptions.label")}
@@ -71,8 +71,9 @@ export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean })
             disabled={!canUpdate || isSaving}
           />
         </div>
-      </Row>
+      </Row>}
 
+      {devices && <>
       <Row
         icon={ShieldBan}
         label={t("blacklist.trialDevice.label")}
@@ -109,6 +110,7 @@ export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean })
         </div>
       </Row>
 
+      </>}
       {pending && (
         <ConfirmDialog
           title={t("blacklist.subscriptions.deleteConfirmTitle")}

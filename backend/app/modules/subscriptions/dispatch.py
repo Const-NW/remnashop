@@ -40,6 +40,7 @@ class ApplyBlacklistSubscriptionActionDispatch(Protocol):
         user_ids: list[int],
         trial_subscription_id: Optional[int] = None,
         manual_action: Optional[str] = None,
+        expected_action: Optional[str] = None,
     ) -> object: ...
 
 

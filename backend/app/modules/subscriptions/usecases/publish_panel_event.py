@@ -342,7 +342,9 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
                 return
             await self._event_publisher.publish(
                 BlacklistReconciledEvent(
-                    blocked_user_ids=[user_id], trial_subscription_id=subscription_id
+                    blocked_user_ids=[user_id],
+                    trial_subscription_id=subscription_id,
+                    expected_action=settings.trial_device_action,
                 )
             )
 

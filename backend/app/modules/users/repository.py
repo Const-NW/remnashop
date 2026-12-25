@@ -802,7 +802,9 @@ class UserRepository:
             rows = await self.session.execute(
                 select(history.digest, history.user_id, history.trial_id)
                 .join(User, User.id == history.user_id)
+                .outerjoin(Subscription, Subscription.id == history.trial_id)
                 .where(
+                    or_(Subscription.id.is_(None), Subscription.user_id == history.user_id),
                     history.digest.in_(batch),
                     User.deleted_at.is_(None),
                     User.role == Role.USER,

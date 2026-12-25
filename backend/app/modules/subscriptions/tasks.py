@@ -108,11 +108,13 @@ async def apply_blacklist_subscription_action_task(
     use_case: FromDishka[ApplyBlacklistSubscriptionActionUseCase],
     trial_subscription_id: Optional[int] = None,
     manual_action: Optional[str] = None,
+    expected_action: Optional[str] = None,
 ) -> None:
     await use_case.system(
         ApplyBlacklistSubscriptionActionDto(
             user_ids=user_ids,
             trial_subscription_id=trial_subscription_id,
+            expected_action=TrialDeviceAction(expected_action) if expected_action else None,
             manual_action=TrialDeviceAction(manual_action) if manual_action is not None else None,
         )
     )

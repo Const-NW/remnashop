@@ -65,7 +65,8 @@ class ScanTrialDevicesUseCase(UseCase[Optional[ScanTrialDevicesDto], TrialDevice
                     if (trial_id := trials.get(device.user_id)) is not None
                     if (observation := trial_device(trial_id, device.hwid, device.created_at))
                     is not None
-                ]
+                ],
+                manual=data is not None,
             )
             if data is None:
                 next_offset = offset + len(devices)

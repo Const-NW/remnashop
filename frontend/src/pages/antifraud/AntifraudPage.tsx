@@ -16,6 +16,8 @@ import { Spinner } from "@shared/ui/Spinner";
 import { PAGE_CLASS, PAGE_SCROLL_CLASS } from "@shared/ui/classes";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 
+import { TrialDevicesCard } from "@pages/blacklist/TrialDevicesCard";
+import { BlacklistSubscriptionsRow } from "@pages/blacklist/BlacklistSubscriptionsRow";
 import { AntifraudIncidentDialog, IncidentStatus } from "./AntifraudIncidentDialog";
 import { AntifraudScanButton } from "./AntifraudScanButton";
 import { AntifraudSettingsCard } from "./AntifraudSettingsCard";
@@ -25,6 +27,9 @@ const STATUSES = allValues<AntifraudStatus>()(["OPEN", "PENDING", "CONFIRMED", "
 export function AntifraudPage() {
   const { t } = useTranslation();
   const permissions = usePermissions();
+  const [deviceRevision, setDeviceRevision] = useState(0);
+  const refreshDevices = useCallback(() => setDeviceRevision((v) => v + 1), []);
+  const [revision, setRevision] = useState(0);
 
   return (
     <div data-fills-main data-under-header className={PAGE_CLASS}>
@@ -33,8 +38,11 @@ export function AntifraudPage() {
         {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
           <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
         )}
+        {permissions.includes("BLACKLIST_SETTINGS_VIEW") && (
+          <BlacklistSubscriptionsRow devices canUpdate={permissions.includes("BLACKLIST_SETTINGS_UPDATE")} />
+        )}
         {permissions.includes("ANTIFRAUD_VIEW") && (
-          <IncidentList
+          <IncidentList key={revision} refreshDevices={refreshDevices}
             canScan={
               permissions.includes("ANTIFRAUD_SCAN_START") &&
               permissions.includes("ANTIFRAUD_SCAN_STATUS_VIEW")
@@ -44,12 +52,26 @@ export function AntifraudPage() {
             canEnforce={permissions.includes("ANTIFRAUD_ENFORCE")}
           />
         )}
+        {permissions.includes("TRIAL_DEVICES_VIEW") && (
+          <TrialDevicesCard key={deviceRevision}
+            canScan={permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
+            canOpen={permissions.includes("USERS_DETAIL_VIEW")}
+            canOpenSubscription={permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW")}
+            canPause={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")}
+            canBlock={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("USERS_BLOCK")}
+            canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}
+            canDelete={permissions.includes("SUBSCRIPTIONS_DELETE")}
+            canEdit={permissions.includes("TRIAL_DEVICES_EXCEPTION") && permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
+            onChanged={() => setRevision((v) => v + 1)}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-function IncidentList({ canScan, canOpen, canReview, canEnforce }: {
+function IncidentList({ canScan, canOpen, canReview, canEnforce, refreshDevices }: {
+  refreshDevices: () => void;
   canScan: boolean;
   canOpen: boolean;
   canReview: boolean;
@@ -72,7 +94,8 @@ function IncidentList({ canScan, canOpen, canReview, canEnforce }: {
   const onScanFinished = useCallback(() => {
     setPage(1);
     reload();
-  }, [reload]);
+    refreshDevices();
+  }, [reload, refreshDevices]);
   const total = state.kind === "ready" ? state.data.total : 0;
 
   return (
@@ -142,7 +165,7 @@ function IncidentList({ canScan, canOpen, canReview, canEnforce }: {
           incidentId={selected}
           canReview={canReview}
           canEnforce={canEnforce}
-          onUpdated={reload}
+          onUpdated={onScanFinished}
           onClose={() => setSelected(null)}
         />
       )}

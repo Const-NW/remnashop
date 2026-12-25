@@ -40,7 +40,6 @@ import { formatDateTime } from "@shared/lib/relative-time";
 
 import { BlacklistCard } from "./BlacklistCard";
 import { BlacklistMatchesCard } from "./BlacklistMatchesCard";
-import { TrialDevicesCard } from "./TrialDevicesCard";
 import { BlacklistSubscriptionsRow } from "./BlacklistSubscriptionsRow";
 
 // Sync is fire-and-forget on the backend; refetching after a short delay
@@ -105,19 +104,6 @@ function BlacklistContent({ permissions }: { permissions: Permission[] }) {
           setSources={setSources}
           permissions={permissions}
           onSynced={handleSynced}
-        />
-      )}
-      {permissions.includes("TRIAL_DEVICES_VIEW") && (
-        <TrialDevicesCard
-          canScan={permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
-          canOpen={permissions.includes("USERS_DETAIL_VIEW")}
-          canOpenSubscription={permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW")}
-          canPause={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")}
-          canBlock={permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("USERS_BLOCK")}
-          canDisable={permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")}
-          canDelete={permissions.includes("SUBSCRIPTIONS_DELETE")}
-          canEdit={permissions.includes("TRIAL_DEVICES_EXCEPTION") && permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE")}
-          onChanged={reloadMatches}
         />
       )}
       <ManualEntriesCard state={blacklistState} permissions={permissions} onChanged={handleBlacklistChanged} />

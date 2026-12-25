@@ -6,11 +6,11 @@ import httpx
 import pytest
 from dishka import AsyncContainer, Provider, Scope, provide
 from remnapy import RemnawaveSDK
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
-from app.core.db.models import EventOutboxEntry
+from app.core.db.models import EventOutboxEntry, Subscription, User
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SubscriptionStatus
 from app.core.exceptions import ConflictError, PermissionDeniedError
@@ -24,6 +24,7 @@ from app.modules.antifraud.dto import (
     ListAntifraudIncidentsDto,
     RecordTrialDeviceDto,
     ReviewAntifraudIncidentDto,
+    TrialDeviceDto,
 )
 from app.modules.antifraud.repository import AntifraudRepository
 from app.modules.antifraud.scan_store import AntifraudScanStore
@@ -136,6 +137,7 @@ async def test_repeated_trial_keeps_history_and_creates_one_open_incident(
     (incident,) = incidents
     assert (incident.previous_subscription_id, incident.subscription_id) == (first.id, repeat.id)
     assert incident.user_id == repeat.user_id
+    assert incident.previous_user_id == first.user_id
     assert incident.previous_seen_at < incident.first_seen_at
     assert _HWID not in incident.fingerprint
     assert await _event_types(session) == ["AntifraudIncidentDetectedEvent"]
@@ -527,3 +529,40 @@ async def test_journal_can_silence_customer_notice(
     await (await scope.get(ApplyAntifraudActionUseCase)).system(key)
     assert (await repo.get_by_id(key)).status is AntifraudStatus.CONFIRMED
     assert "AntifraudPenaltyAppliedEvent" not in await _event_types(session)
+
+
+@pytest.mark.parametrize("scenario", ["same_owner", "blocked", "interrupted"])
+async def test_guarded_evidence_cannot_schedule_a_penalty(
+    scope: AsyncContainer, session: AsyncSession, scenario: str
+) -> None:
+    first, repeat = await _trials(scope, action=AntifraudAction.BLOCK_ACCOUNT)
+    repository = await scope.get(AntifraudRepository)
+    async with await scope.get(UnitOfWork):
+        if scenario == "same_owner":
+            await session.execute(
+                update(Subscription)
+                .where(Subscription.id == first.id)
+                .values(user_id=repeat.user_id)
+            )
+        elif scenario == "blocked":
+            await session.execute(
+                update(User).where(User.id == repeat.user_id).values(is_blocked=True)
+            )
+        else:
+            evidence = (await repository.list_repeated_trials(datetime_now(), 10))[0]
+            binding = TrialDeviceDto(
+                subscription_id=repeat.id,
+                fingerprint=evidence.fingerprint,
+                first_seen_at=evidence.first_seen_at,
+            )
+            await repository.record_devices([binding], manual=True)
+            await repository.record_devices([binding])
+    await (await scope.get(DetectRepeatedTrialsUseCase)).system()
+    items, total = await repository.list_incidents(
+        ListAntifraudIncidentsDto(page=1, page_size=20, status=None)
+    )
+    if scenario == "same_owner":
+        assert total == 0
+    else:
+        assert total == 1 and items[0].status is AntifraudStatus.OPEN
+        assert not items[0].automatic and items[0].action is None

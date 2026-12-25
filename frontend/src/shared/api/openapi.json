@@ -1836,6 +1836,17 @@
             ],
             "title": "Previous Subscription Id"
           },
+          "previous_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous User Id"
+          },
           "review_note": {
             "anyOf": [
               {

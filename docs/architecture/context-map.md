@@ -147,12 +147,13 @@ Every publish goes through a transactional outbox, not straight to in-process su
 
 `antifraud` depends on the public interfaces of `subscriptions` and `users`.
 It records first observations from device add/remove events and reconciles the panel's current HWID bindings in pages.
-Detection uses distinct panel user IDs to distinguish trials and targets the later device binding on a currently active trial.
+Both HWID views use the lower trial ID as the earlier subscription. Detection requires distinct shop owners and panel IDs. A transfer cannot silently reassign archived device evidence. Only live, active trials qualify for automatic action. Already blocked or disabled targets remain visible for observation.
+The Antifraud page combines HWID policy, pending matches, exceptions and the incident journal. Each operation keeps its original permissions. A queued automatic HWID subscription action must match the action captured at dispatch. Trial-only restrictions do not follow a paid conversion.
 A removed device remains in the history. Bindings removed before antifraud was enabled may be absent from the source snapshot.
 
 “Check existing devices” starts a background scan from the first page of the panel's current HWID bindings.
 The dashboard shows the number of bindings checked and new incidents. Starting a scan is recorded in the audit log.
-The scan uses the saved automatic action when antifraud is enabled and opens incidents for manual review when it is off.
+Manual scan observations are persisted before advancing each page. They can open review cases but cannot trigger automatic sanctions if the scan stops midway.
 The panel paginates a live list, so deletions during the scan can shift later pages.
 
 The feature is off by default. The dashboard can record incidents for manual review, disable a repeated trial in Remnawave, or block the shop account through the users module.

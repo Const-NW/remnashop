@@ -11,6 +11,10 @@ import { formatDateTime } from "@shared/lib/relative-time";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Badge } from "@shared/ui/Badge";
 import type { BadgeTone } from "@shared/ui/Badge";
+import { usePermissions } from "@entities/user/use-current-user";
+import { blockTrialDevice, setTrialDeviceException } from "@entities/blacklist/api";
+import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
+import { toast } from "@shared/lib/toast";
 import { Button } from "@shared/ui/Button";
 import { InfoRow } from "@shared/ui/InfoRow";
 import { Modal } from "@shared/ui/Modal";
@@ -51,6 +55,28 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const incident = state.kind === "ready" ? state.data : null;
+  const permissions = usePermissions();
+  const [confirm, setConfirm] = useState<"pause" | "allow" | null>(null);
+  const manage = async () => {
+    if (!incident?.user_id || !incident.subscription_id || !confirm || busy) return;
+    setBusy(true);
+    try {
+      if (confirm === "pause") {
+        await blockTrialDevice(incident.user_id, incident.subscription_id, "PAUSE");
+        toast.success(t("blacklist.devices.pausedNotice"));
+      } else {
+        await setTrialDeviceException({ id: incident.user_id, trial_device_block_id: incident.subscription_id }, true);
+        toast.success(t("common.saved"));
+      }
+      onUpdated();
+      onClose();
+    } catch {
+      toast.error(t("antifraud.reviewError"));
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
   const pending = incident?.status === "PENDING";
 
   useEffect(() => {
@@ -101,6 +127,20 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
                 {incident.failure && <p role="alert" className="text-sm text-warning">{t(`antifraud.failure.${incident.failure}`)}</p>}
               </DialogCard>
             )}
+            {incident.status === "OPEN" && incident.user_id && incident.subscription_id && permissions.includes("TRIAL_DEVICES_VIEW") && (
+              <div className="flex flex-wrap gap-2">
+                {permissions.includes("TRIAL_DEVICES_BLOCK") && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE") && (
+                  <Button variant="glass" disabled={busy} onClick={() => setConfirm("pause")}>{t("blacklist.devices.pause")}</Button>
+                )}
+                {permissions.includes("TRIAL_DEVICES_EXCEPTION") && permissions.includes("USERS_UNBLOCK") && permissions.includes("BLACKLIST_SETTINGS_UPDATE") && (
+                  <Button variant="glass" disabled={busy} onClick={() => setConfirm("allow")}>{t("blacklist.devices.allow")}</Button>
+                )}
+              </div>
+            )}
+            {confirm && <ConfirmDialog title={t("antifraud.repeatedTrial")}
+              message={t(confirm === "pause" ? "blacklist.devices.pauseConfirm" : "blacklist.devices.confirmAllow")}
+              confirmLabel={t(confirm === "pause" ? "blacklist.devices.pause" : "blacklist.devices.allow")}
+              cancelLabel={t("common.cancel")} onConfirm={() => void manage()} onCancel={() => setConfirm(null)} />}
             {canReview && incident.status === "OPEN" && (
               <DialogCard title={t("antifraud.review")} variant="form">
                 <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void review(); }}>
@@ -132,7 +172,7 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
       </div>
       {incident?.user_id && (
         <OpenUserFooter
-          links={[{ label: t("antifraud.openCustomer"), icon: User, user: { id: incident.user_id } }]}
+          links={[{ label: t("antifraud.openCustomer"), icon: User, user: { id: incident.user_id } }, { label: t("antifraud.previousCustomer"), icon: User, user: incident.previous_user_id ? { id: incident.previous_user_id } : null }]}
         />
       )}
     </Modal>

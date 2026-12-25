@@ -1220,7 +1220,7 @@
   },
   "antifraud": {
     "notifyCustomer": "Notify customers of restrictions applied from the journal",
-    "priority": "Manual scans only record matches. When automatic HWID actions are enabled in the blacklist, they take priority and the journal only observes.",
+    "priority": "Manual scans only collect matches. When HWID enforcement below is enabled, the journal only observes.",
     "incidents": "Incident log",
     "scanExisting": "Check existing devices",
     "scanRunning": "Checking devices in Remnawave.",
@@ -1242,6 +1242,7 @@
     "settings": "Detection settings",
     "enabled": "Detect repeated trials by HWID",
     "openIncident": "Open incident",
+    "previousCustomer": "First customer",
     "openCustomer": "Open customer",
     "automaticAction": "Automatic response",
     "automatic": "Automatic",
@@ -1263,14 +1264,14 @@
     },
     "actionHelp": {
       "OBSERVE": "Record the incident and notify administrators for manual review.",
-      "DISABLE_TRIAL": "Disable the repeated trial in Remnawave and notify the customer.",
-      "BLOCK_ACCOUNT": "Block the customer’s shop account, add their Telegram ID and email to the blacklist when present, and notify them."
+      "DISABLE_TRIAL": "Disable the repeated trial in Remnawave.",
+      "BLOCK_ACCOUNT": "Block the customer’s shop account, add their Telegram ID and email to the blacklist when present."
     },
     "decisionLabel": {
       "CONFIRM": "Confirm without a restriction",
       "DISMISS": "Dismiss as a false positive",
-      "DISABLE_TRIAL": "Disable the trial and notify",
-      "BLOCK_ACCOUNT": "Block the account and notify"
+      "DISABLE_TRIAL": "Disable the trial",
+      "BLOCK_ACCOUNT": "Block the account"
     },
     "failure": {
       "TARGET_CHANGED": "The account or trial changed before the action could be applied.",

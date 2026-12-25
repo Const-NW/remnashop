@@ -64,7 +64,11 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         if data.trial_subscription_id is not None:
             for user_id in data.user_ids:
                 await self._apply_trial(
-                    actor, user_id, data.trial_subscription_id, data.manual_action
+                    actor,
+                    user_id,
+                    data.trial_subscription_id,
+                    data.manual_action,
+                    data.expected_action,
                 )
             return
         async with self._uow:
@@ -89,11 +93,15 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         user_id: int,
         trial_id: int,
         manual_action: Optional[TrialDeviceAction],
+        expected_action: Optional[TrialDeviceAction],
     ) -> None:
         async with self._uow:
             if manual_action is None:
                 settings = await self._blacklist_repository.get_settings()
-                if not settings.trial_device_block_enabled:
+                if (
+                    not settings.trial_device_block_enabled
+                    or settings.trial_device_action is not expected_action
+                ):
                     return
                 action = settings.trial_device_action
             else:
@@ -120,7 +128,41 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         elif action is TrialDeviceAction.DELETE:
             await self._trial_revocation.revoke(actor, user, trial_id=trial_id)
         elif action is TrialDeviceAction.DISABLE and not _switched_off(live[0]):
-            await self._switch_off(actor, user, live[0])
+            await self._disable_trial(actor, user, trial_id)
+
+    async def _disable_trial(self, actor: Actor, user: UserDto, trial_id: int) -> None:
+        # A paid conversion reuses the panel ID. Serialize the panel write with
+        # conversion and never promote this restriction to a paid subscription.
+        async with self._uow:
+            owner = await self._user_repository.find_live_for_update(user.id)
+            if (
+                not owner
+                or not owner.is_blocked
+                or owner.trial_device_exempt
+                or owner.trial_device_block_id != trial_id
+                or owner.role is not Role.USER
+                or owner.is_review_account
+            ):
+                return
+            live = await self._subscription_repository.get_live_by_user_for_update(user.id)
+            if (
+                len(live) != 1
+                or live[0].id != trial_id
+                or not live[0].is_trial
+                or await self._subscription_repository.has_paid_subscription(user.id)
+            ):
+                return
+            trial = live[0]
+            if _switched_off(trial):
+                return
+            if trial.switch_off(SwitchOffSource.BLACKLIST) is None:
+                await self._switch_offs.claim(trial.id, SwitchOffSource.BLACKLIST, trial_only=True)
+                await self._publish(actor, owner, trial.id, "add")
+            if trial.status is SubscriptionStatus.DISABLED:
+                return
+            disabled = await self._remnawave_sdk.users.disable_user(trial.remnawave_user_id)
+            await self._lifecycle_service.sync_status(trial.id, SubscriptionStatus(disabled.status))
+            await drop_connections(self._remnawave_sdk, trial.remnawave_user_id)
 
     async def _apply(self, actor: Actor, user_id: int, action: BlacklistSubscriptionAction) -> None:
         async with self._uow:

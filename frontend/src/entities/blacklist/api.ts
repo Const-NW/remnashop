@@ -103,7 +103,7 @@ export function listTrialDevices(exempt: boolean, pending: boolean, page: number
   return apiGet<ApiSchema<"TrialDevicePageResponse">>(`/users/trial-devices?${params}`, signal);
 }
 
-export function setTrialDeviceException(user: TrialDeviceUser, exempt: boolean) {
+export function setTrialDeviceException(user: Pick<TrialDeviceUser, "id" | "trial_device_block_id">, exempt: boolean) {
   return apiPost<ApiSchema<"TrialDeviceExceptionResponse">, ApiSchema<"TrialDeviceExceptionRequest">>(
     `/users/${user.id}/actions/trial-device-exception`,
     { exempt, block_id: user.trial_device_block_id },

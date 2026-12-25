@@ -20,6 +20,7 @@ class BlacklistReconciledEvent(SystemEvent):
     blocked_user_ids: list[int]
     trial_subscription_id: Optional[int] = None
     manual_action: Optional[TrialDeviceAction] = None
+    expected_action: Optional[TrialDeviceAction] = None
 
 
 @dataclass(frozen=True, kw_only=True)

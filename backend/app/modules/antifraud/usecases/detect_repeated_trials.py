@@ -60,6 +60,9 @@ class DetectRepeatedTrialsUseCase(
                     continue
                 incident_id = await self._antifraud.add_incident(evidence, action)
                 if incident_id is not None:
+                    await self._users.queue_trial_matches(
+                        {evidence.user_id: (evidence.subscription_id, {evidence.previous_user_id})}
+                    )
                     created += 1
                     await self._events.publish(
                         AntifraudIncidentDetectedEvent(

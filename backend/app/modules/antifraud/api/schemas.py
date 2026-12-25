@@ -40,6 +40,7 @@ class AntifraudIncidentResponse(ResponseModel):
     id: int
     user_id: Optional[int]
     subscription_id: Optional[int]
+    previous_user_id: Optional[int] = None
     previous_subscription_id: Optional[int]
     fingerprint: str
     first_seen_at: datetime

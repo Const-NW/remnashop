@@ -118,6 +118,27 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
     async def _target(self, incident: AntifraudIncidentDto) -> Optional[UserDto]:
         if incident.user_id is None or incident.subscription_id is None:
             return None
+        if (
+            incident.previous_subscription_id is None
+            or incident.previous_user_id is None
+            or incident.previous_user_id == incident.user_id
+        ):
+            return None
+        try:
+            previous = await self._subscriptions.get_by_id_for_update(
+                incident.previous_subscription_id
+            )
+        except NotFoundError:
+            return None
+        prior_owner = await self._users.find_by_id(incident.previous_user_id)
+        if (
+            previous.user_id != incident.previous_user_id
+            or prior_owner is None
+            or prior_owner.role is not Role.USER
+            or prior_owner.is_review_account
+            or prior_owner.trial_device_exempt
+        ):
+            return None
         user = await self._users.find_live_for_update(incident.user_id)
         if (
             user is None
@@ -138,7 +159,8 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
             return None
         # A paid successor or a transfer after the incident never inherits the sanction.
         if (
-            trial.user_id != user.id
+            previous.remnawave_user_id == trial.remnawave_user_id
+            or trial.user_id != user.id
             or not trial.is_trial
             or trial.status not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED)
             or (

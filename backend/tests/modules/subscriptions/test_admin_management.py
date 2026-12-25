@@ -2188,14 +2188,29 @@ async def test_trial_device_policy_is_independent_of_blacklist(
         )
     )
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.ACTIVE
+    if enabled and action is TrialDeviceAction.DELETE:
+        # A queued disable must not become a deletion when the policy changes.
+        await use_case.system(
+            ApplyBlacklistSubscriptionActionDto(
+                user_ids=[trial.user_id],
+                trial_subscription_id=trial.id,
+                expected_action=TrialDeviceAction.DISABLE,
+            )
+        )
+        assert (
+            await subscription_repository.get_by_id(trial.id)
+        ).status is SubscriptionStatus.ACTIVE
     for _ in range(2):
         await use_case.system(
             ApplyBlacklistSubscriptionActionDto(
-                user_ids=[trial.user_id], trial_subscription_id=trial.id
+                user_ids=[trial.user_id], trial_subscription_id=trial.id, expected_action=action
             )
         )
         assert (await subscription_repository.get_by_id(trial.id)).status is expected
 
+    if enabled and action is TrialDeviceAction.DISABLE:
+        disabled = await subscription_repository.get_by_id(trial.id)
+        assert any(off.trial_only for off in disabled.switch_offs)
     if action is TrialDeviceAction.PAUSE:
         held = await subscription_repository.get_by_id(trial.id)
         assert held.admin_hold is not None

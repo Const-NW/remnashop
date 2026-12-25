@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select, true, tuple_, update
+from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -20,6 +20,7 @@ from app.core.db.singleton import SINGLETON_ID
 from app.core.enums import Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
+from app.core.utils.time import datetime_now
 from app.modules.antifraud.dto import (
     AntifraudAction,
     AntifraudFailure,
@@ -82,7 +83,9 @@ class AntifraudRepository:
             .values(scan_offset=offset)
         )
 
-    async def record_devices(self, devices: Sequence[TrialDeviceDto]) -> None:
+    async def record_devices(
+        self, devices: Sequence[TrialDeviceDto], *, manual: bool = False
+    ) -> None:
         # A panel scan and a webhook can observe the same binding in either order.
         # Keep the original observation even if the device has since been reattached.
         unique: dict[tuple[int, str], TrialDeviceDto] = {}
@@ -93,17 +96,44 @@ class AntifraudRepository:
                 unique[key] = device
         if not unique:
             return
-        statement = insert(AntifraudTrialDevice).values(
-            [asdict(unique[key]) for key in sorted(unique)]
+        owners = dict(
+            (
+                await self._session.execute(
+                    select(Subscription.id, Subscription.user_id).where(
+                        Subscription.id.in_({key[0] for key in unique})
+                    )
+                )
+            )
+            .tuples()
+            .all()
         )
+        cutoff = datetime_now() if manual else None
+        values = [
+            dict(asdict(unique[key]), owner_id=owners[key[0]], reviewed_until=cutoff)
+            for key in sorted(unique)
+            if key[0] in owners
+        ]
+        if not values:
+            return
+        statement = insert(AntifraudTrialDevice).values(values)
         await self._session.execute(
             statement.on_conflict_do_update(
                 index_elements=[
                     AntifraudTrialDevice.subscription_id,
                     AntifraudTrialDevice.fingerprint,
                 ],
-                set_={"first_seen_at": statement.excluded.first_seen_at},
-                where=statement.excluded.first_seen_at < AntifraudTrialDevice.first_seen_at,
+                set_={
+                    "first_seen_at": func.least(
+                        statement.excluded.first_seen_at, AntifraudTrialDevice.first_seen_at
+                    ),
+                    "reviewed_until": func.greatest(
+                        AntifraudTrialDevice.reviewed_until, statement.excluded.reviewed_until
+                    ),
+                },
+                where=or_(
+                    statement.excluded.first_seen_at < AntifraudTrialDevice.first_seen_at,
+                    statement.excluded.reviewed_until.is_not(None),
+                ),
             )
         )
 
@@ -113,18 +143,29 @@ class AntifraudRepository:
         previous_subscription = aliased(Subscription)
         previous_user = aliased(User)
         prior_match = (
-            select(previous.subscription_id, previous.first_seen_at)
-            .join(previous_subscription, previous_subscription.id == previous.subscription_id)
-            .join(previous_user, previous_user.id == previous_subscription.user_id)
+            select(
+                previous_subscription.id.label("subscription_id"),
+                previous.first_seen_at,
+                previous.owner_id,
+                previous.reviewed_until,
+            )
+            .outerjoin(previous_subscription, previous_subscription.id == previous.subscription_id)
+            .join(previous_user, previous_user.id == previous.owner_id)
             .where(
                 previous.fingerprint == device.fingerprint,
-                tuple_(previous.first_seen_at, previous.subscription_id)
-                < tuple_(device.first_seen_at, device.subscription_id),
-                previous_subscription.remnawave_user_id != Subscription.remnawave_user_id,
+                previous.subscription_id < device.subscription_id,
+                previous.owner_id != Subscription.user_id,
+                or_(
+                    previous_subscription.id.is_(None),
+                    (previous_subscription.user_id == previous.owner_id)
+                    & (previous_subscription.remnawave_user_id != Subscription.remnawave_user_id),
+                ),
+                previous_user.is_review_account.is_(False),
+                previous_user.trial_device_exempt.is_(False),
                 previous_user.role == Role.USER,
                 previous_user.deleted_at.is_(None),
             )
-            .order_by(previous.first_seen_at, previous.subscription_id)
+            .order_by(previous.subscription_id)
             .limit(1)
             .lateral()
         )
@@ -132,6 +173,15 @@ class AntifraudRepository:
             select(
                 device.subscription_id,
                 Subscription.user_id,
+                prior_match.c.owner_id.label("previous_user_id"),
+                (
+                    # A historical manual import must not exempt future trials.
+                    func.coalesce(prior_match.c.reviewed_until >= device.first_seen_at, False)
+                    | device.reviewed_until.is_not(None)
+                    | User.is_blocked
+                    | (Subscription.status != SubscriptionStatus.ACTIVE)
+                    | prior_match.c.subscription_id.is_(None)
+                ).label("observe_only"),
                 prior_match.c.subscription_id.label("previous_subscription_id"),
                 device.fingerprint,
                 device.first_seen_at,
@@ -143,11 +193,11 @@ class AntifraudRepository:
             .join(prior_match, true())
             .where(
                 Subscription.is_trial.is_(True),
-                Subscription.status == SubscriptionStatus.ACTIVE,
+                Subscription.status.in_([SubscriptionStatus.ACTIVE, SubscriptionStatus.DISABLED]),
                 Subscription.expire_at > now,
                 User.role == Role.USER,
                 User.deleted_at.is_(None),
-                User.is_blocked.is_(False),
+                device.owner_id == Subscription.user_id,
                 User.trial_device_exempt.is_(False),
                 User.is_review_account.is_(False),
                 ~select(AntifraudIncident.id)
@@ -165,11 +215,15 @@ class AntifraudRepository:
     async def add_incident(
         self, evidence: RepeatedTrialDto, action: AntifraudAction
     ) -> Optional[int]:
+        if evidence.observe_only:
+            action = AntifraudAction.OBSERVE
+        fields = asdict(evidence)
+        fields.pop("observe_only")
         automatic = action is not AntifraudAction.OBSERVE
         return await self._session.scalar(
             insert(AntifraudIncident)
             .values(
-                **asdict(evidence),
+                **fields,
                 automatic=automatic,
                 status=AntifraudStatus.PENDING if automatic else AntifraudStatus.OPEN,
                 action=action if automatic else None,
