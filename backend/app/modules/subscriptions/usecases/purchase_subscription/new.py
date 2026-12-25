@@ -330,6 +330,6 @@ class NewPurchase:
 def _kept_off(trial: SubscriptionDto) -> bool:
     # the paid term ends the expiry's, and a paid row is out of the channel guard's reach
     return any(
-        off.source not in (SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL)
+        not off.trial_only and off.source not in (SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL)
         for off in trial.switch_offs
     )

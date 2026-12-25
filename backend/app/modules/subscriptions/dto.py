@@ -213,6 +213,8 @@ class HoldReason(UpperStrEnum):
 class SwitchOffDto(BaseDto):
     """An active reason a subscription is switched off."""
 
+    trial_only: bool = False
+
     subscription_id: int
     source: SwitchOffSource
     # ADMIN only; None = until lifted

@@ -46,6 +46,7 @@ class SubscriptionSwitchOff(BaseSql):
     comment: Mapped[Optional[str]] = mapped_column(String(500))
     notify_customer: Mapped[bool] = mapped_column(default=True, server_default="true")
     # lifting the pause moves the expiry on by the time it held
+    trial_only: Mapped[bool] = mapped_column(default=False, server_default="false")
     return_days: Mapped[bool] = mapped_column(default=False, server_default="false")
     actor_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True

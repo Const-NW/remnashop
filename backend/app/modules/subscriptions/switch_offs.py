@@ -28,6 +28,8 @@ async def carry_switch_offs(
     if new.status is not SubscriptionStatus.DISABLED:
         return new
     for off in old.switch_offs:
+        if off.trial_only and not new.is_trial:
+            continue
         if off.source is SwitchOffSource.EXPIRY and new.expire_at > datetime_now():
             # the paid term ends it, as a renewal does
             continue
@@ -42,6 +44,7 @@ async def carry_switch_offs(
             reason=off.reason,
             comment=off.comment,
             notify_customer=off.notify_customer,
+            trial_only=off.trial_only,
             return_days=off.return_days,
             actor_id=off.actor_id,
         )
@@ -131,6 +134,7 @@ class SwitchOffService:
         reason: Optional[HoldReason] = None,
         comment: Optional[str] = None,
         notify_customer: bool = True,
+        trial_only: bool = False,
         return_days: bool = False,
         actor_id: Optional[int] = None,
     ) -> SubscriptionDto:
@@ -148,6 +152,7 @@ class SwitchOffService:
                 reason=reason,
                 comment=comment,
                 notify_customer=notify_customer,
+                trial_only=trial_only,
                 return_days=return_days,
                 actor_id=actor_id,
             )

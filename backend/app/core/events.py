@@ -182,6 +182,7 @@ PERSONAL_FIELDS: Final[frozenset[str]] = frozenset(
         "browser",
         "credential_name",
         "destination",
+        "device_created_at",
         "device_model",
         "hwid",
         "last4",

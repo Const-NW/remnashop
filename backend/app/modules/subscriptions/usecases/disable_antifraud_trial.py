@@ -38,7 +38,6 @@ class DisableAntifraudTrialUseCase(UseCase[int, bool]):
             # The panel user survives a trial conversion. Keep its trial row locked
             # through the call so conversion cannot write a paid plan over this claim.
             await self._disable_in_panel(trial.remnawave_user_id)
-            await self._lifecycle.sync_status(trial.id, SubscriptionStatus.DISABLED)
             if trial.admin_hold is None:
                 await self._subscriptions.add_switch_off(
                     trial.id,
@@ -47,7 +46,9 @@ class DisableAntifraudTrialUseCase(UseCase[int, bool]):
                     reason=HoldReason.OTHER,
                     comment="Antifraud review",
                     notify_customer=False,
+                    trial_only=True,
                 )
+            await self._lifecycle.sync_status(trial.id, SubscriptionStatus.DISABLED)
             await drop_connections(self._sdk, trial.remnawave_user_id)
             return True
 

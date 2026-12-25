@@ -192,6 +192,7 @@ async def test_automatic_action_applies_only_to_the_repeat_and_publishes_one_not
         assert remnawave_store[repeat.remnawave_user_id]["status"] == "DISABLED"
         assert updated.status is SubscriptionStatus.DISABLED
         assert updated.admin_hold is not None
+        assert updated.admin_hold.trial_only and len(updated.switch_offs) == 1
     else:
         assert updated.status is SubscriptionStatus.ACTIVE
         blacklist = await scope.get(BlacklistRepository)

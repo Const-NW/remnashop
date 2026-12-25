@@ -31,7 +31,7 @@ _IMPERSONAL_FIELDS: Final[frozenset[str]] = frozenset(
     previous_referrer_id previous_status previous_subscription_id promocode_id provider
     purchase_type reason referral_code referrer_id replaced_order_id restored return_days
     reward_type rewarded rewards_reversed rollback_subscription session_id source subscription_id
-    subscription_ids traffic_limit_mb until
+    incident_id subscription_ids traffic_limit_mb until
     """.split()
 )
 

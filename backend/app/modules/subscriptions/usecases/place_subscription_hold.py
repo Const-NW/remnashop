@@ -107,6 +107,7 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 comment=data.comment,
                 notify_customer=data.notify_customer,
                 return_days=data.return_days,
+                trial_only=data.trial_review_owner is not None,
                 actor_id=actor_user_id(actor),
             )
             # new terms of a pause already in place stay even if the panel call below

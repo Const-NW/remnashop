@@ -78,6 +78,7 @@ from app.modules.subscriptions.usecases import (
     GrantAddOnUseCase,
     PurchaseSubscriptionUseCase,
 )
+from app.modules.subscriptions.usecases.disable_antifraud_trial import DisableAntifraudTrialUseCase
 from app.modules.transactions.dto import CreateTransactionDto
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.unpaid_orders import FreeOrderFailer, PaidOrderHolder
@@ -4304,9 +4305,10 @@ async def test_a_paid_trial_upgrade_reapplies_the_plan_after_antifraud_switches_
         calls += 1
         panel_user = await original_update(dto)
         if calls == 1:
-            async with uow:
-                await remnawave_sdk.users.disable_user(trial.remnawave_user_id)
-                await lifecycle.sync_status(trial.id, SubscriptionStatus.DISABLED)
+            disable = DisableAntifraudTrialUseCase(
+                subscription_repository, remnawave_sdk, lifecycle, uow
+            )
+            assert await disable.system(trial.id)
         return panel_user
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", update_while_antifraud_disables_trial)
