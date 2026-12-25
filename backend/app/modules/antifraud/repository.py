@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select, true, update
+from sqlalchemy import case, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -81,7 +81,17 @@ class AntifraudRepository:
             statement.on_conflict_do_update(
                 index_elements=[AntifraudSettings.id],
                 set_={
-                    "policy_since": statement.excluded.policy_since,
+                    # Notification preferences do not change enforcement eligibility.
+                    "policy_since": case(
+                        (
+                            or_(
+                                AntifraudSettings.enabled != statement.excluded.enabled,
+                                AntifraudSettings.action != statement.excluded.action,
+                            ),
+                            statement.excluded.policy_since,
+                        ),
+                        else_=AntifraudSettings.policy_since,
+                    ),
                     "enabled": data.enabled,
                     "notify_customer": data.notify_customer,
                     "action": data.action,
