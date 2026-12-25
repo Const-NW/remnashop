@@ -20,6 +20,10 @@ from tests.fakes.events import RecordingEventPublisher
 
 # subscription events kept for good: money and access
 _KEPT_SUBSCRIPTION_EVENTS = {
+    "AntifraudIncidentDetectedEvent",
+    "AntifraudIncidentReviewedEvent",
+    "AntifraudPenaltyAppliedEvent",
+    "AntifraudScanStartedEvent",
     "PanelSyncCompletedEvent",
     "PanelSyncStartedEvent",
     "SubscriptionAddOnGrantedEvent",

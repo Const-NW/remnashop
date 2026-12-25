@@ -3,6 +3,7 @@ from typing import Final, Mapping, Optional
 
 from app.core.enums import UpperStrEnum
 from app.modules.account_merge import AccountsMergedEvent
+from app.modules.antifraud import AntifraudPenaltyAppliedEvent
 from app.modules.cabinet_auth import CabinetNewDeviceSignInEvent
 from app.modules.recurring_payments import (
     RecurringPaymentExhaustedEvent,
@@ -50,8 +51,14 @@ ALWAYS_BOTH: Final[frozenset[str]] = frozenset(
         RecurringPaymentExhaustedEvent,
         CabinetNewDeviceSignInEvent,
         AccountsMergedEvent,
+        AntifraudPenaltyAppliedEvent,
     )
 )
+
+
+def notify_blocked_customer(event_type: str) -> bool:
+    # The notice explains the block itself, so it must reach the customer after the write commits.
+    return event_type == AntifraudPenaltyAppliedEvent.__name__
 
 
 def channels_for(

@@ -69,6 +69,8 @@ REASSIGNED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
 # history stays as it happened; sessions are revoked through SessionRevoker
 UNTOUCHED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
     {
+        ("antifraud_incidents", "reviewed_by_id"),
+        ("antifraud_incidents", "user_id"),
         ("event_log_entries", "actor_id"),
         ("event_log_entries", "target_id"),
         ("event_outbox", "actor_id"),

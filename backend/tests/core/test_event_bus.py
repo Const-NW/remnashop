@@ -10,6 +10,9 @@ from app.core.events import BaseEvent, EventCategory, StoredEvent
 from app.core.outbox_event_publisher import _build_payload
 from app.modules.account_merge.events import AccountsMergedEvent
 from app.modules.advertising.tasks import record_ad_link_attribution_task
+from app.modules.antifraud.dto import AntifraudAction
+from app.modules.antifraud.events import AntifraudPenaltyAppliedEvent
+from app.modules.antifraud.tasks import record_antifraud_trial_device_task
 from app.modules.auth.events import (
     BootstrapConflictEvent,
     LoginFailedEvent,
@@ -55,6 +58,8 @@ from app.modules.settings.events import AccessSettingsChangedEvent
 from app.modules.subscriptions.events import (
     SubscriptionAddOnGrantedEvent,
     SubscriptionChangedEvent,
+    SubscriptionDeviceAddedEvent,
+    SubscriptionDeviceRemovedEvent,
     SubscriptionExpiredAgoEvent,
     SubscriptionExpiredEvent,
     SubscriptionExpiringEvent,
@@ -98,6 +103,15 @@ _TARGET = UserDto(id=2, login="target", name="target", role=Role.ADMIN, language
 _REGISTERED_EVENTS: dict[str, BaseEvent] = {
     event.event_type: event
     for event in [
+        SubscriptionDeviceAddedEvent(user=_USER, subscription_id=1, hwid="test-hwid"),
+        SubscriptionDeviceRemovedEvent(user=_USER, subscription_id=1, hwid="test-hwid"),
+        AntifraudPenaltyAppliedEvent(
+            actor=_USER,
+            target=_TARGET,
+            incident_id=1,
+            subscription_id=1,
+            action=AntifraudAction.BLOCK_ACCOUNT,
+        ),
         OwnerBootstrappedEvent(user=_USER),
         LoginSucceededEvent(user=_USER),
         LoginFailedEvent(login="someone"),
@@ -354,6 +368,7 @@ async def test_registered_handler_reads_its_real_payload_shape(
     monkeypatch.setattr(notify_customer_task, "kiq", _noop_kiq)
     monkeypatch.setattr(show_payment_canceled_task, "kiq", _noop_kiq)
     monkeypatch.setattr(attach_referral_on_registration_task, "kiq", _noop_kiq)
+    monkeypatch.setattr(record_antifraud_trial_device_task, "kiq", _noop_kiq)
     monkeypatch.setattr(record_ad_link_attribution_task, "kiq", _noop_kiq)
     monkeypatch.setattr(notify_payment_waitlist_task, "kiq", _noop_kiq)
     monkeypatch.setattr(apply_blacklist_subscription_action_task, "kiq", _noop_kiq)

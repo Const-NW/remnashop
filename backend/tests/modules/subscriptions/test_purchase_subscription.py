@@ -4275,6 +4275,48 @@ async def test_a_trial_upgrade_redoes_its_panel_config_over_an_addon_pushed_mean
     assert update_calls[1] == update_calls[0]
 
 
+async def test_a_paid_trial_upgrade_reapplies_the_plan_after_antifraud_switches_it_off(
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    monkeypatch: pytest.MonkeyPatch,
+    idempotency_repository: PurchaseIdempotencyRepository,
+) -> None:
+    buyer = await _create_buyer(user_repository, 4404)
+    use_case = _purchase_use_case(
+        subscription_repository, remnawave_sdk, uow, event_publisher, idempotency_repository
+    )
+    trial_plan = await _create_plan(plan_repository, "antifraud-trial")
+    paid_plan = await _create_plan(plan_repository, "antifraud-paid")
+    trial = await use_case(buyer, _buy(buyer, trial_plan, is_trial=True))
+    lifecycle = SubscriptionLifecycleService(
+        subscription_repository, CreditSegmentRepository(subscription_repository.session)
+    )
+    original_update = remnawave_sdk.users.update_user
+    calls = 0
+
+    async def update_while_antifraud_disables_trial(dto: UpdateUserRequestDto) -> object:
+        nonlocal calls
+        calls += 1
+        panel_user = await original_update(dto)
+        if calls == 1:
+            async with uow:
+                await remnawave_sdk.users.disable_user(trial.remnawave_user_id)
+                await lifecycle.sync_status(trial.id, SubscriptionStatus.DISABLED)
+        return panel_user
+
+    monkeypatch.setattr(remnawave_sdk.users, "update_user", update_while_antifraud_disables_trial)
+    paid = await use_case(buyer, _buy(buyer, paid_plan))
+    assert calls == 2
+    assert not paid.is_trial
+    assert paid.status is SubscriptionStatus.ACTIVE
+    assert remnawave_store[paid.remnawave_user_id]["status"] == "ACTIVE"
+
+
 async def test_a_change_retries_over_an_addon_pushed_meanwhile(
     plan_repository: PlanRepository,
     subscription_repository: SubscriptionRepository,

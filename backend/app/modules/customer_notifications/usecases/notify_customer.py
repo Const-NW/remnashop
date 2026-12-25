@@ -54,6 +54,7 @@ from app.modules.customer_notifications.repository import CustomerNotificationRe
 from app.modules.customer_notifications.routing import (
     CustomerChannel,
     channels_for,
+    notify_blocked_customer,
     should_notify_customer,
 )
 from app.modules.customer_notifications.waitlist import PAYMENTS_RESTORED
@@ -238,7 +239,7 @@ class NotifyCustomerUseCase(UseCase[NotifyCustomerDto, None]):
             user = await self._user_repository.find_by_id(data.user_id)
         if (
             user is None
-            or user.is_blocked
+            or (user.is_blocked and not notify_blocked_customer(data.event_type))
             or user.deleted_at is not None
             or await self._renews_automatically(data)
         ):

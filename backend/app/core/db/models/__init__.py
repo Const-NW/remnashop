@@ -7,6 +7,9 @@ from app.core.db.models.addon_entitlement import AddOnEntitlement
 from app.core.db.models.addon_grant_idempotency import AddOnGrantIdempotency
 from app.core.db.models.addon_price_override import AddOnPriceOverride
 from app.core.db.models.announcement import Announcement, AnnouncementView
+from app.core.db.models.antifraud_incident import AntifraudIncident
+from app.core.db.models.antifraud_settings import AntifraudSettings
+from app.core.db.models.antifraud_trial_device import AntifraudTrialDevice
 from app.core.db.models.api_token import ApiToken
 from app.core.db.models.appearance_settings import AppearanceSettings
 from app.core.db.models.backup_run import BackupRun
@@ -82,6 +85,9 @@ __all__ = [
     "AddOnPriceOverride",
     "Announcement",
     "AnnouncementView",
+    "AntifraudIncident",
+    "AntifraudSettings",
+    "AntifraudTrialDevice",
     "ApiToken",
     "AppearanceSettings",
     "BackupRun",

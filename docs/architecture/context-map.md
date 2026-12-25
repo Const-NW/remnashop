@@ -17,6 +17,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `api_tokens` | Supporting | Scoped API tokens for programmatic dashboard access |
 | `translations` | Supporting | Fluent (`.ftl`) translation entries per locale, DB-editable, and the set of active locales (`/settings/locales` routes live here) |
 | `gateways` | Supporting | Payment gateway configuration (which providers are enabled, field-level settings) |
+| `antifraud` | Supporting | Trial HWID history, repeated-trial incidents, manual review and optional account or trial restrictions |
 | `blacklist` | Supporting | Telegram-id/email ban list, entries added manually or synced from external source lists |
 | `backups` | Generic | Signed Postgres dumps, media archives, local rotation, S3 uploads and restore. S3 credentials are encrypted and the bucket controls remote retention. |
 | `advertising` | Supporting | Ad-link tracking — attribution codes, per-link conversion stats |
@@ -92,7 +93,7 @@ Every module's `tasks.py` is imported by both the worker and the scheduler (`--t
 Real cross-module edges (`users` omitted), all through the target module's public `__init__.py`, from grepping `app.modules.*` imports:
 
 ```
-customer_notifications -> account_merge, cabinet_auth, email, notifications, promocodes, recurring_payments, referrals, settings, subscriptions, transactions
+customer_notifications -> account_merge, antifraud, cabinet_auth, email, notifications, promocodes, recurring_payments, referrals, settings, subscriptions, transactions
 overview      -> api_tokens, backups, broadcasts, email, event_log, notifications, plans, pricing, settings, subscriptions, transactions
 cabinet_auth  -> access, auth, blacklist, email, legal, oauth, settings
 identity_links -> account_merge, auth, blacklist, cabinet_auth, email, oauth, settings
@@ -103,6 +104,7 @@ referrals     -> plans, pricing, settings, subscriptions, transactions
 loyalty       -> account_merge, plans, pricing, subscriptions, transactions
 broadcasts    -> email, promocodes, settings, subscriptions, translations
 promocodes    -> plans, pricing, subscriptions, transactions
+antifraud     -> subscriptions
 subscriptions -> plans, pricing, settings
 advertising   -> pricing, promocodes, settings, transactions
 access        -> advertising, settings
@@ -140,3 +142,23 @@ api_tokens, blacklist, connect_guide, pricing, translations -> (nothing)
 Every publish goes through a transactional outbox, not straight to in-process subscribers — `core/outbox_event_publisher.py`'s `OutboxEventPublisher` (bound to the `EventPublisher` port every usecase injects) writes an `EventOutboxEntry` row in the *same* DB transaction as the usecase and kicks the worker after commit. `event_log`'s `process_outbox_entries_task` (one per committed transaction)/`sweep_outbox_task` (running in the `worker` process) pick the rows up — a row written by a bulk job carries its `bulk_job_id`, hidden from the general log — persist each permanently to the audit log, and call `bus.dispatch_stored()` to run any type-specific `EventBus` subscriber (e.g. auth's per-event logging) — so `event_log` sits on the delivery path for every event in the system, not just as a passive listener. See [events.md](events.md).
 
 **Boundary enforcement:** `backend/.importlinter`'s `module-boundaries` contract (custom type `ModuleBoundariesContract` in `backend/import_contracts.py`) covers every child of `app.modules` automatically: everything under `app.modules.<x>.*` is importable only from the module itself and from the two composition roots that wire it (`app.api.routers`, `app.worker.subscribers`), so a new file is private by default — only the graph above, through `__init__.py`, is allowed. Next to it: `modules-acyclic` (no cycles), `core-layer` (core imports no module or process), `modules-layer` (only routers reach their process), `telegram-extra` (aiogram/aiogram-dialog/fluentogram only inside the `telegram` process) and `usecases-without-sqlalchemy`. The bot's request-time code reading only through usecases is a test, `tests/telegram/test_no_repositories_at_request_time.py`, since repositories are exported from the same `__init__.py` as usecases and the import graph can't tell them apart. Run via `uv run lint-imports` (part of the standard verification command).
+
+## HWID antifraud
+
+`antifraud` depends on the public interfaces of `subscriptions` and `users`.
+It records first observations from device add/remove events and reconciles the panel's current HWID bindings in pages.
+Detection uses distinct panel user IDs to distinguish trials and targets the later device binding on a currently active trial.
+A removed device remains in the history. Bindings removed before antifraud was enabled may be absent from the source snapshot.
+
+“Check existing devices” starts a background scan from the first page of the panel's current HWID bindings.
+The dashboard shows the number of bindings checked and new incidents. Starting a scan is recorded in the audit log.
+The scan uses the saved automatic action when antifraud is enabled and opens incidents for manual review when it is off.
+The panel paginates a live list, so deletions during the scan can shift later pages.
+
+The feature is off by default. The dashboard can record incidents for manual review, disable a repeated trial in Remnawave, or block the shop account through the users module.
+An account block also adds the customer's linked Telegram ID and email to the shop blacklist. A trial disable affects the implicated VPN subscription.
+Before applying a measure, the worker verifies the target again. Automatic work still in the queue also checks the current settings.
+Incident state, actions and notifications are recorded through the same unit of work and event outbox.
+Temporary panel failures retry from the persisted queue. A permanent failure, exhausted retry or stale target returns the incident to manual review. A staff account and a paid successor are ineligible.
+
+`customer_notifications` subscribes to the applied-restriction event and may deliver that specific notice to a blocked account using its current contact channels.

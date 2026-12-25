@@ -6,13 +6,15 @@ interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  id?: string;
 }
 
 /** 48×28 switch; off it is a sunken well like the fields. data-switch: Row gives it its own end inset. */
-export function Switch({ checked, onChange, disabled = false }: SwitchProps) {
+export function Switch({ checked, onChange, disabled = false, id }: SwitchProps) {
   return (
     <button
       type="button"
+      id={id}
       data-switch
       disabled={disabled}
       onClick={() => onChange(!checked)}

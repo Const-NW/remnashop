@@ -55,6 +55,7 @@ def test_discovery_actually_found_the_known_admin_routers() -> None:
     discovered = {label for label, _ in _discover_admin_routers()}
     assert discovered == {
         "account_merge.router",
+        "antifraud.router",
         "advertising.router",
         "advertising.user_router",
         "announcements.router",

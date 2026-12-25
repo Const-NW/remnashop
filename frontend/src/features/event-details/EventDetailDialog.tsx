@@ -15,12 +15,14 @@ import {
   MousePointerClick,
   Send,
   Shield,
+  ShieldAlert,
   Tag,
   User,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import type { EventLogEntry } from "@entities/event-log/api";
 import {
@@ -35,10 +37,12 @@ import {
 import type { UserSnapshot } from "@entities/event-log/describe-entry";
 import { EventTypeIcon } from "@entities/event-log/EventTypeIcon";
 import { DailyReportSections } from "@features/event-details/DailyReportSections";
+import { usePermissions } from "@entities/user/use-current-user";
 import { OpenUserFooter } from "@features/open-user/OpenUserFooter";
 import { copyToClipboard } from "@shared/lib/clipboard";
 import { useMeasuredHeight } from "@shared/lib/use-measured-height";
 import { DialogTabs, type DialogTabItem } from "@shared/ui/DialogTabs";
+import { Button } from "@shared/ui/Button";
 import { InfoRow } from "@shared/ui/InfoRow";
 import { Modal } from "@shared/ui/Modal";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
@@ -140,13 +144,19 @@ function ParticipantSection({ title, icon: Icon, user, missingLabel, ipAddress }
 export function EventDetailDialog({ entry, onClose }: EventDetailDialogProps) {
   return (
     <Modal onClose={onClose} size="lg" scrollable>
-      <EventDetailDialogBody entry={entry} />
+      <EventDetailDialogBody entry={entry} onClose={onClose} />
     </Modal>
   );
 }
 
-function EventDetailDialogBody({ entry }: { entry: EventLogEntry }) {
+function EventDetailDialogBody({ entry, onClose }: EventDetailDialogProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const permissions = usePermissions();
+  const incidentId = entry.payload?.incident_id;
+  const canOpenIncident = entry.event_type.startsWith("Antifraud")
+    && typeof incidentId === "number" && Number.isSafeInteger(incidentId) && incidentId > 0
+    && permissions.includes("ANTIFRAUD_VIEW") && permissions.includes("ANTIFRAUD_DETAIL_VIEW");
   const [tab, setTab] = useState<EventDetailTab>("details");
   const targetUser = getUserSnapshot(entry, PAYLOAD_TARGET_KEY);
   const initiator = getInitiator(entry);
@@ -275,7 +285,20 @@ function EventDetailDialogBody({ entry }: { entry: EventLogEntry }) {
           },
           { label: t("eventLog.detail.openTarget"), icon: Crosshair, user: targetUser },
         ]}
-      />
+      >
+        {canOpenIncident && (
+          <Button
+            variant="glass"
+            icon={ShieldAlert}
+            onClick={() => {
+              onClose();
+              navigate(`/dashboard/antifraud?incident=${incidentId}`);
+            }}
+          >
+            {t("antifraud.openIncident")}
+          </Button>
+        )}
+      </OpenUserFooter>
     </>
   );
 }

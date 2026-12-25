@@ -105,3 +105,18 @@ resolved at read time. Deleted, staff and review accounts are omitted.
 This snapshot survives Redis expiry and remains visible on the Exceptions
 tab until checks resume. A manual scan can add peers to a pending record. With user detail
 permission, select any name to open its dashboard profile in place.
+
+## Antifraud incident journal
+
+The journal integrates ideas and code from [efinskiy’s PR #311](https://github.com/remnashop/remnashop/pull/311)
+at d9f572bc. The original commits are included in the merge. Migration 1087 follows
+the device policy and history migrations. Enable incident detection under Antifraud.
+Security alerts, incident evidence, review notes and the background inventory scan
+are available there. The customer notification switch applies to journal penalties.
+Retryable panel failures wait one minute and then five minutes before returning
+to manual review after the final failure.
+
+Manual scans collect evidence only. When automatic handling in Blacklist is enabled,
+it takes precedence over automatic journal enforcement. Use Blacklist for exceptions,
+trial-only holds, and the separate disable/delete options. A journal account block
+uses the standard identity blacklist. Dismissing a report does not exempt the account.

@@ -169,6 +169,9 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
     admin = ROLE_PERMISSIONS[Role.ADMIN]
     assert admin - PERMISSION_METADATA.keys() == {Permission.OWN_ACCOUNT_MANAGE}
     assert PERMISSION_METADATA.keys() - admin == {
+        Permission.ANTIFRAUD_ENFORCE,
+        Permission.ANTIFRAUD_SETTINGS_MANAGE,
+        Permission.ANTIFRAUD_SCAN_START,
         Permission.OAUTH_SETTINGS_MANAGE,
         Permission.EMAIL_SETTINGS_MANAGE,
         Permission.EMAIL_SETTINGS_BULK_RESET,

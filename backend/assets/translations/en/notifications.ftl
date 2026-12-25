@@ -758,3 +758,14 @@ ntf-customer-subscription-switch-off = Your subscription { $action ->
     }
     .emoji = 🚨
 recurring-terms-saved-card = - The card is saved to your account: you can pay for purchases with it without entering its details, and you confirm every payment yourself. Unlink the card at any time
+
+ntf-antifraud-incident-detected = A device previously used for another trial was observed on trial #{ $subscription_id }. Open Antifraud to review incident #{ $incident_id }.
+    .title = Repeated trial detected
+    .emoji = 🛡
+
+ntf-customer-antifraud-penalty-applied = { $action ->
+    [BLOCK_ACCOUNT] We detected repeated use of a trial on a device and blocked your account. Contact support if you believe this was a mistake.
+   *[other] We detected repeated use of a trial on a device and disabled your trial subscription. Contact support if you believe this was a mistake.
+ }
+    .title = Trial usage notice
+    .emoji = 🛡

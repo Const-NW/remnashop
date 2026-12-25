@@ -94,6 +94,8 @@ ntf-customer-paid-order-not-fulfilled = Not issued.
     .title = Problem
 ntf-customer-torrent-blocker-report = Torrents are forbidden.
     .title = Torrents
+ntf-customer-antifraud-penalty-applied = The shop blocked your account.
+    .title = Trial usage notice
 ntf-customer-accounts-merged = Accounts merged.
     .title = Merged
 ntf-customer-promocode-discount-expiring = { $percent }% off ends soon.
@@ -311,6 +313,14 @@ async def test_blocked_user_gets_nothing(fx: _Fixture) -> None:
 
     assert fx.telegram.messages == []
     assert fx.email.messages == []
+
+
+async def test_antifraud_notice_reaches_a_blocked_user(fx: _Fixture) -> None:
+    user = await fx.create(name="a", telegram_id=8023, email="a@example.com", is_blocked=True)
+    await fx.notify(user, "AntifraudPenaltyAppliedEvent", args={"action": "BLOCK_ACCOUNT"})
+    assert len(fx.telegram.messages) == 1
+    assert len(fx.email.messages) == 1
+    assert "blocked your account" in fx.telegram.messages[0]["text"]
 
 
 async def test_missing_translation_falls_back_to_default_locale(fx: _Fixture) -> None:

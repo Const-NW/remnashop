@@ -4,6 +4,7 @@ from app.core.event_bus import EventBus
 from app.modules.advertising.subscribers import (
     register_subscribers as register_advertising_subscribers,
 )
+from app.modules.antifraud.subscribers import register_subscribers as register_antifraud_subscribers
 from app.modules.auth.subscribers import register_subscribers as register_auth_subscribers
 from app.modules.customer_notifications.subscribers import (
     register_subscribers as register_customer_notification_subscribers,
@@ -24,6 +25,7 @@ from app.modules.transactions.subscribers import (
 
 def register_all_subscribers(bus: EventBus) -> None:
     # only the worker dispatches stored events (outbox sweep), so only it registers
+    register_antifraud_subscribers(bus)
     register_auth_subscribers(bus)
     register_oauth_subscribers(bus)
     register_referral_subscribers(bus)

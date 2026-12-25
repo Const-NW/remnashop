@@ -6,6 +6,7 @@ from app.core.constants import TTL_1D
 from app.core.event_bus import EventBus
 from app.core.events import StoredEvent
 from app.modules.account_merge import AccountsMergedEvent
+from app.modules.antifraud import AntifraudPenaltyAppliedEvent
 from app.modules.cabinet_auth import CabinetNewDeviceSignInEvent
 from app.modules.customer_notifications.dispatch import (
     NotifyCustomerDispatch,
@@ -330,7 +331,12 @@ async def _on_recurring(
     await _notify(entry, event.user_id, args, subscription_id=event.subscription_id)
 
 
+async def _on_antifraud_penalty(event: AntifraudPenaltyAppliedEvent, entry: StoredEvent) -> None:
+    await _notify(entry, event.target.id, {"action": event.action.value})
+
+
 def register_subscribers(bus: EventBus) -> None:
+    bus.subscribe(AntifraudPenaltyAppliedEvent, _on_antifraud_penalty)
     bus.subscribe(RecurringPaymentUpcomingEvent, _on_recurring)
     bus.subscribe(RecurringPaymentFailedEvent, _on_recurring)
     bus.subscribe(RecurringPaymentPausedEvent, _on_recurring)

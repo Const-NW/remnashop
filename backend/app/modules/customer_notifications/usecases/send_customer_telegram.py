@@ -10,7 +10,7 @@ from app.core.usecase import UseCase
 from app.modules.customer_notifications.dispatch import NotifyCustomerDispatch
 from app.modules.customer_notifications.dto import SendCustomerTelegramDto
 from app.modules.customer_notifications.metrics import CUSTOMER_NOTIFICATIONS
-from app.modules.customer_notifications.routing import CustomerChannel
+from app.modules.customer_notifications.routing import CustomerChannel, notify_blocked_customer
 from app.modules.notifications import BotTokenSource, TelegramSendResult, send_telegram_text
 from app.modules.users import UserRepository, mark_bot_blocked
 
@@ -42,7 +42,12 @@ class SendCustomerTelegramUseCase(UseCase[SendCustomerTelegramDto, None]):
         if (
             user is None
             or user.telegram_id is None
-            or user.is_blocked
+            or (
+                user.is_blocked
+                and not (
+                    data.notification and notify_blocked_customer(data.notification.event_type)
+                )
+            )
             or user.is_bot_blocked
             or user.deleted_at is not None
         ):

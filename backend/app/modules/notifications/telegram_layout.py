@@ -311,6 +311,7 @@ LAYOUTS: Final[dict[str, CardLayout]] = {
         details=(("channel", _const("channel-cabinet"), False),),
         hashtag="RegistrationBlockedEvent",
     ),
+    "AntifraudIncidentDetectedEvent": CardLayout(sections=_SUBSCRIPTION),
     "SubscriptionFirstConnectedEvent": CardLayout(sections=_SUBSCRIPTION),
     "TorrentBlockerReportEvent": CardLayout(
         details=(_NODE, ("destination", _arg("destination"), True)), sections=_SUBSCRIPTION

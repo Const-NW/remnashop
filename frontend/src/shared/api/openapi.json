@@ -1727,6 +1727,309 @@
         "title": "AnnouncementResponse",
         "type": "object"
       },
+      "AntifraudAction": {
+        "enum": [
+          "OBSERVE",
+          "DISABLE_TRIAL",
+          "BLOCK_ACCOUNT"
+        ],
+        "title": "AntifraudAction",
+        "type": "string"
+      },
+      "AntifraudDecision": {
+        "enum": [
+          "CONFIRM",
+          "DISMISS",
+          "DISABLE_TRIAL",
+          "BLOCK_ACCOUNT"
+        ],
+        "title": "AntifraudDecision",
+        "type": "string"
+      },
+      "AntifraudFailure": {
+        "enum": [
+          "TARGET_CHANGED",
+          "ACTION_FAILED",
+          "POLICY_CHANGED"
+        ],
+        "title": "AntifraudFailure",
+        "type": "string"
+      },
+      "AntifraudIncidentPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AntifraudIncidentResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "AntifraudIncidentPageResponse",
+        "type": "object"
+      },
+      "AntifraudIncidentResponse": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AntifraudAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AntifraudFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "previous_seen_at": {
+            "format": "date-time",
+            "title": "Previous Seen At",
+            "type": "string"
+          },
+          "previous_subscription_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Subscription Id"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AntifraudStatus"
+          },
+          "subscription_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "subscription_id",
+          "previous_subscription_id",
+          "fingerprint",
+          "first_seen_at",
+          "previous_seen_at",
+          "status",
+          "action",
+          "automatic",
+          "review_note",
+          "reviewed_by_id",
+          "reviewed_at",
+          "failure",
+          "created_at"
+        ],
+        "title": "AntifraudIncidentResponse",
+        "type": "object"
+      },
+      "AntifraudScanResultResponse": {
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "incidents": {
+            "title": "Incidents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "failed",
+          "devices",
+          "incidents"
+        ],
+        "title": "AntifraudScanResultResponse",
+        "type": "object"
+      },
+      "AntifraudScanStatusResponse": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AntifraudScanResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Id"
+          }
+        },
+        "required": [
+          "running_id",
+          "last"
+        ],
+        "title": "AntifraudScanStatusResponse",
+        "type": "object"
+      },
+      "AntifraudSettingsRequest": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AntifraudAction"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "notify_customer": {
+            "default": true,
+            "title": "Notify Customer",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "action"
+        ],
+        "title": "AntifraudSettingsRequest",
+        "type": "object"
+      },
+      "AntifraudSettingsResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AntifraudAction"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "notify_customer": {
+            "default": true,
+            "title": "Notify Customer",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "notify_customer",
+          "action"
+        ],
+        "title": "AntifraudSettingsResponse",
+        "type": "object"
+      },
+      "AntifraudStatus": {
+        "enum": [
+          "OPEN",
+          "PENDING",
+          "CONFIRMED",
+          "DISMISSED"
+        ],
+        "title": "AntifraudStatus",
+        "type": "string"
+      },
       "ApiTokenListResponse": {
         "properties": {
           "items": {
@@ -8434,6 +8737,8 @@
           "SUBSCRIPTION_HOLD_UNTIL_INVALID",
           "SUBSCRIPTION_LIMIT_REACHED",
           "SUBSCRIPTION_MISSING_IN_PANEL",
+          "ANTIFRAUD_INCIDENT_NOT_FOUND",
+          "ANTIFRAUD_INCIDENT_NOT_OPEN",
           "SUBSCRIPTION_NOT_FOUND",
           "SUBSCRIPTION_ROLLBACK_BLOCKED",
           "SUBSCRIPTION_STATUS_TRANSITION_INVALID",
@@ -13546,6 +13851,14 @@
           "BACKUPS_S3_OBJECTS_VIEW",
           "BACKUPS_S3_CONNECTION_TEST",
           "BACKUPS_RESTORE",
+          "ANTIFRAUD_VIEW",
+          "ANTIFRAUD_DETAIL_VIEW",
+          "ANTIFRAUD_REVIEW",
+          "ANTIFRAUD_ENFORCE",
+          "ANTIFRAUD_SETTINGS_VIEW",
+          "ANTIFRAUD_SETTINGS_MANAGE",
+          "ANTIFRAUD_SCAN_STATUS_VIEW",
+          "ANTIFRAUD_SCAN_START",
           "BLACKLIST_VIEW",
           "BLACKLIST_SOURCES_VIEW",
           "BLACKLIST_SOURCE_DETAIL_VIEW",
@@ -18146,6 +18459,30 @@
           "recurring_consent"
         ],
         "title": "ReviewAccessResponse",
+        "type": "object"
+      },
+      "ReviewAntifraudIncidentRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/AntifraudDecision"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewAntifraudIncidentRequest",
         "type": "object"
       },
       "ReviewSignInRequest": {

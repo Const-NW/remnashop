@@ -52,7 +52,12 @@ def _payload(event: str, data: Any, meta: Optional[WebhookMetaDto] = None) -> We
 
 def _device(rw_id: int = _RW_ID) -> UserHwidDeviceEventDto:
     device = HwidUserDeviceDto.model_construct(
-        hwid="hw-1", platform="iOS", device_model="iPhone", os_version="18", request_ip="1.2.3.4"
+        hwid="hw-1",
+        platform="iOS",
+        device_model="iPhone",
+        os_version="18",
+        request_ip="1.2.3.4",
+        created_at=_NOW,
     )
     return UserHwidDeviceEventDto.model_construct(
         data=type("D", (), {"user": _user(rw_id), "hwid_user_device": device})()

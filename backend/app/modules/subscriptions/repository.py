@@ -403,6 +403,16 @@ class SubscriptionRepository:
         entitlements_by_subscription = await self._load_entitlements([row.id for row in rows])
         return [self._to_dto(row, entitlements_by_subscription.get(row.id, [])) for row in rows]
 
+    async def list_trial_ids_by_panel_user_ids(self, panel_user_ids: list[int]) -> dict[int, int]:
+        rows = await self.session.execute(
+            select(Subscription.remnawave_user_id, Subscription.id).where(
+                in_ids(Subscription.remnawave_user_id, panel_user_ids),
+                Subscription.is_trial.is_(True),
+                Subscription.status != SubscriptionStatus.DELETED,
+            )
+        )
+        return {row.remnawave_user_id: row.id for row in rows}
+
     async def find_by_remnawave_user_id(self, remnawave_user_id: int) -> Optional[SubscriptionDto]:
         result = await self.session.execute(
             select(Subscription)

@@ -139,7 +139,7 @@ def _traffic_threshold_event(
 
 
 def _user_event(
-    payload: WebhookPayloadDto, owner: UserDto, subscription_id: int
+    payload: WebhookPayloadDto, owner: UserDto, subscription_id: int, *, is_trial: bool
 ) -> Optional[BaseEvent]:
     event, data, meta = payload.event, payload.data, payload.meta
     if event == "user.expiration":
@@ -170,6 +170,9 @@ def _user_event(
             platform=device.platform,
             device_model=device.device_model,
             os_version=device.os_version,
+            device_created_at=device.created_at.isoformat(),
+            is_trial=is_trial,
+            occurred_at=payload.timestamp,
             ip_address=device.request_ip,
         )
     if isinstance(data, TorrentBlockerReportDto):
@@ -249,7 +252,7 @@ class PublishPanelEventUseCase(UseCase[PublishPanelEventDto, None]):
             owner = await self._user_repository.find_by_id(subscription.user_id)
             if owner is None:
                 return
-            event = _user_event(payload, owner, subscription.id)
+            event = _user_event(payload, owner, subscription.id, is_trial=subscription.is_trial)
             if event is None:
                 return
             if isinstance(event, TorrentBlockerReportEvent) and not await self._first_report(event):

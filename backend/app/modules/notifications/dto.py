@@ -46,6 +46,7 @@ SENDER_DELIVERED_EVENT_TYPES: Final[frozenset[str]] = frozenset(
 NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
     NotificationGroup.SECURITY: frozenset(
         {
+            "AntifraudIncidentDetectedEvent",
             "SessionTheftDetectedEvent",
             "LoginFailedEvent",
             "PasskeyLoginFailedEvent",

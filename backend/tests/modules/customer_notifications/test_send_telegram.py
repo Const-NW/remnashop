@@ -146,3 +146,16 @@ async def test_forbidden_marks_the_bot_blocked_and_stops_sending(
     assert loaded is not None and loaded.is_bot_blocked is True
     assert sent == [(9004, "hi")]
     assert len(publisher.events) == 1
+
+
+async def test_sends_the_antifraud_notice_after_the_account_is_blocked(
+    user_repository: UserRepository, uow: UnitOfWork, sent: list[tuple[int, str]]
+) -> None:
+    notification = NotifyCustomerDto(
+        user_id=0,
+        event_type="AntifraudPenaltyAppliedEvent",
+        outbox_id=27,
+        args={"action": "BLOCK_ACCOUNT"},
+    )
+    await _run(user_repository, uow, "t", notification, telegram_id=9009, is_blocked=True)
+    assert sent == [(9009, "hi")]

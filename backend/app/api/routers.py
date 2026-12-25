@@ -8,6 +8,7 @@ from app.modules.advertising.api import public_router as advertising_public_rout
 from app.modules.advertising.api import user_router as advertising_user_router
 from app.modules.analytics.api import admin_router as analytics_admin_router
 from app.modules.announcements.api import admin_router as announcements_admin_router
+from app.modules.antifraud.api import admin_router as antifraud_admin_router
 from app.modules.api_tokens.api import admin_router as api_tokens_admin_router
 from app.modules.auth.api import router as auth_router
 from app.modules.auth.api import sessions_router as auth_sessions_router
@@ -122,6 +123,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     emoji_packs_router,
     blacklist_admin_router,
     event_log_admin_router,
+    antifraud_admin_router,
     notifications_admin_router,
     notifications_settings_router,
     customer_notifications_public_router,

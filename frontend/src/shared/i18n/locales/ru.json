@@ -1033,6 +1033,11 @@
       "SubscriptionRevokedEvent": "Ссылка подписки перевыпущена",
       "SubscriptionDeviceAddedEvent": "Устройство добавлено",
       "SubscriptionDeviceRemovedEvent": "Устройство удалено",
+      "AntifraudIncidentDetectedEvent": "Обнаружен повторный триал",
+      "AntifraudIncidentReviewedEvent": "Инцидент антифрода разобран",
+      "AntifraudPenaltyAppliedEvent": "Применена мера антифрода",
+      "AntifraudSettingsChangedEvent": "Изменены настройки антифрода",
+      "AntifraudScanStartedEvent": "Запущена проверка устройств антифродом",
       "TorrentBlockerReportEvent": "Торрент-трафик заблокирован",
       "NodeConnectionLostEvent": "Соединение с узлом потеряно",
       "NodeConnectionRestoredEvent": "Соединение с узлом восстановлено",
@@ -1293,6 +1298,66 @@
       }
     }
   },
+  "antifraud": {
+    "notifyCustomer": "Уведомлять клиента о санкциях из журнала",
+    "priority": "Ручная проверка только собирает совпадения. Если включена автоматическая обработка HWID в чёрном списке, её правила имеют приоритет, а журнал работает в режиме наблюдения.",
+    "incidents": "Журнал инцидентов",
+    "scanExisting": "Проверить имеющиеся",
+    "scanRunning": "Идёт проверка устройств в Remnawave.",
+    "scanFinished": "Проверено привязок устройств — {{devices}}. Новых инцидентов — {{incidents}}.",
+    "scanFailed": "Не удалось завершить проверку устройств. Запустите её ещё раз.",
+    "allStatuses": "Все статусы",
+    "refresh": "Обновить",
+    "empty": "Инциденты не найдены.",
+    "repeatedTrial": "Повторный триал",
+    "subscription": "Пробная подписка",
+    "previousSubscription": "Предыдущий триал",
+    "customer": "ID клиента",
+    "previousSeen": "Привязка на предыдущем триале",
+    "firstSeen": "Привязка на повторном триале",
+    "fingerprint": "Хеш HWID",
+    "review": "Разбор инцидента",
+    "decision": "Решение",
+    "note": "Внутренний комментарий",
+    "settings": "Настройки обнаружения",
+    "enabled": "Выявлять повторные триалы по HWID",
+    "openIncident": "Открыть инцидент",
+    "openCustomer": "Открыть клиента",
+    "automaticAction": "Автоматическая реакция",
+    "automatic": "Автоматически",
+    "saveError": "Не удалось сохранить настройки антифрода.",
+    "reviewError": "Не удалось сохранить решение по инциденту.",
+    "page": "Страница {{page}}",
+    "previousPage": "Назад",
+    "nextPage": "Далее",
+    "status": {
+      "OPEN": "Открыт",
+      "PENDING": "Мера в очереди",
+      "CONFIRMED": "Подтверждён",
+      "DISMISSED": "Отклонён"
+    },
+    "action": {
+      "OBSERVE": "Только регистрировать",
+      "DISABLE_TRIAL": "Отключать триал",
+      "BLOCK_ACCOUNT": "Блокировать аккаунт"
+    },
+    "actionHelp": {
+      "OBSERVE": "Регистрировать инцидент и уведомлять администраторов для ручного разбора.",
+      "DISABLE_TRIAL": "Отключать повторный триал в Remnawave и уведомлять клиента.",
+      "BLOCK_ACCOUNT": "Блокировать аккаунт в магазине, добавлять Telegram ID и почту в чёрный список при их наличии и уведомлять клиента."
+    },
+    "decisionLabel": {
+      "CONFIRM": "Подтвердить без ограничения",
+      "DISMISS": "Отклонить как ложное срабатывание",
+      "DISABLE_TRIAL": "Отключить триал и уведомить",
+      "BLOCK_ACCOUNT": "Заблокировать аккаунт и уведомить"
+    },
+    "failure": {
+      "TARGET_CHANGED": "Аккаунт или триал изменился до применения меры.",
+      "POLICY_CHANGED": "Настройки автоматической реакции изменились до применения меры.",
+      "ACTION_FAILED": "Меру применить не удалось. Разберите инцидент и при необходимости повторите действие."
+    }
+  },
   "sidebar": {
     "collapse": "Свернуть меню",
     "expand": "Развернуть меню",
@@ -1308,6 +1373,7 @@
     "transactions": "Транзакции",
     "analytics": "Аналитика",
     "admins": "Администраторы",
+    "antifraud": "Антифрод",
     "eventLog": "Журнал событий",
     "broadcasts": "Рассылки"
   },
@@ -2939,6 +3005,14 @@
     "BACKUPS_S3_OBJECTS_VIEW": "Просмотр резервных копий в S3",
     "BACKUPS_S3_CONNECTION_TEST": "Проверка подключения к S3",
     "BACKUPS_RESTORE": "Восстановление резервных копий",
+    "ANTIFRAUD_VIEW": "Просмотр инцидентов антифрода",
+    "ANTIFRAUD_DETAIL_VIEW": "Просмотр карточек инцидентов антифрода",
+    "ANTIFRAUD_REVIEW": "Разбор инцидентов антифрода",
+    "ANTIFRAUD_ENFORCE": "Применение мер антифрода",
+    "ANTIFRAUD_SETTINGS_VIEW": "Просмотр настроек антифрода",
+    "ANTIFRAUD_SETTINGS_MANAGE": "Управление автоматической реакцией антифрода",
+    "ANTIFRAUD_SCAN_STATUS_VIEW": "Просмотр статуса проверки устройств",
+    "ANTIFRAUD_SCAN_START": "Запуск проверки устройств",
     "BLACKLIST_VIEW": "Просмотр чёрного списка",
     "BLACKLIST_SOURCES_VIEW": "Просмотр источников чёрного списка",
     "BLACKLIST_SOURCE_DETAIL_VIEW": "Просмотр источника чёрного списка",
@@ -3027,6 +3101,7 @@
     "TRANSACTIONS_RECURRING_CONSENT_VIEW": "Просмотр согласия клиента на автопродление"
   },
   "permissionCategories": {
+    "antifraud": "Антифрод",
     "botSettings": "Telegram-бот",
     "shopSettings": "Магазин",
     "oauthSettings": "OAuth-провайдеры",
@@ -5679,6 +5754,8 @@
     "TRIAL_NOT_RENEWABLE": "Пробный период нельзя продлить или сменить тариф. Купите подписку.",
     "SUBSCRIPTION_LIMIT_REACHED": "Достигнут лимит подписок.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "В панели нет пользователя для этой подписки: отправьте её в панель или удалите.",
+    "ANTIFRAUD_INCIDENT_NOT_FOUND": "Инцидент антифрода не найден.",
+    "ANTIFRAUD_INCIDENT_NOT_OPEN": "Этот инцидент уже закрыт или по нему выполняется мера.",
     "SUBSCRIPTION_NOT_FOUND": "Подписка не найдена.",
     "SUBSCRIPTION_ROLLBACK_BLOCKED": "Подписка изменилась после этой покупки, откатить её нельзя.",
     "SUBSCRIPTION_STATUS_TRANSITION_INVALID": "Такая смена статуса подписки недопустима.",

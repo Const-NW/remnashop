@@ -23,6 +23,7 @@ from app.modules.subscriptions.usecases.delete_subscription import DeleteSubscri
 from app.modules.subscriptions.usecases.delete_user_subscriptions import (
     DeleteUserSubscriptionsUseCase,
 )
+from app.modules.subscriptions.usecases.disable_antifraud_trial import DisableAntifraudTrialUseCase
 from app.modules.subscriptions.usecases.disable_expired_subscription import (
     DisableExpiredSubscriptionUseCase,
 )
@@ -140,6 +141,7 @@ __all__ = [
     "DeleteDeviceUseCase",
     "DeleteSubscriptionUseCase",
     "DeleteUserSubscriptionsUseCase",
+    "DisableAntifraudTrialUseCase",
     "DisableExpiredSubscriptionUseCase",
     "EndGraceUseCase",
     "EnterGraceUseCase",

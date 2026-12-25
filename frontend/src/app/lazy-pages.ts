@@ -64,6 +64,9 @@ export const TranslationsSettingsPage = lazy(() =>
 export const DashboardPage = lazy(() =>
   import("@pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
+export const AntifraudPage = lazy(() =>
+  import("@pages/antifraud/AntifraudPage").then((m) => ({ default: m.AntifraudPage })),
+);
 export const EventLogPage = lazy(() =>
   import("@pages/event-log/EventLogPage").then((m) => ({ default: m.EventLogPage })),
 );

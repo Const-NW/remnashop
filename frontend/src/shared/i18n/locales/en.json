@@ -955,6 +955,11 @@
       "SubscriptionRevokedEvent": "Subscription link reissued",
       "SubscriptionDeviceAddedEvent": "Device added",
       "SubscriptionDeviceRemovedEvent": "Device removed",
+      "AntifraudIncidentDetectedEvent": "Repeated trial detected",
+      "AntifraudIncidentReviewedEvent": "Antifraud incident reviewed",
+      "AntifraudPenaltyAppliedEvent": "Antifraud restriction applied",
+      "AntifraudSettingsChangedEvent": "Antifraud settings changed",
+      "AntifraudScanStartedEvent": "Antifraud device scan started",
       "TorrentBlockerReportEvent": "Torrent traffic blocked",
       "NodeConnectionLostEvent": "Connection to node lost",
       "NodeConnectionRestoredEvent": "Connection to node restored",
@@ -1213,6 +1218,66 @@
       }
     }
   },
+  "antifraud": {
+    "notifyCustomer": "Notify customers of restrictions applied from the journal",
+    "priority": "Manual scans only record matches. When automatic HWID actions are enabled in the blacklist, they take priority and the journal only observes.",
+    "incidents": "Incident log",
+    "scanExisting": "Check existing devices",
+    "scanRunning": "Checking devices in Remnawave.",
+    "scanFinished": "Device bindings checked — {{devices}}. New incidents — {{incidents}}.",
+    "scanFailed": "Failed to complete the device scan. Try running it again.",
+    "allStatuses": "All statuses",
+    "refresh": "Refresh",
+    "empty": "No incidents found.",
+    "repeatedTrial": "Repeated trial",
+    "subscription": "Trial subscription",
+    "previousSubscription": "Previous trial",
+    "customer": "Customer ID",
+    "previousSeen": "Previous trial device linked",
+    "firstSeen": "Repeat trial device linked",
+    "fingerprint": "HWID hash",
+    "review": "Incident review",
+    "decision": "Decision",
+    "note": "Internal note",
+    "settings": "Detection settings",
+    "enabled": "Detect repeated trials by HWID",
+    "openIncident": "Open incident",
+    "openCustomer": "Open customer",
+    "automaticAction": "Automatic response",
+    "automatic": "Automatic",
+    "saveError": "Failed to save antifraud settings.",
+    "reviewError": "Failed to review the incident.",
+    "page": "Page {{page}}",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "status": {
+      "OPEN": "Open",
+      "PENDING": "Action pending",
+      "CONFIRMED": "Confirmed",
+      "DISMISSED": "Dismissed"
+    },
+    "action": {
+      "OBSERVE": "Record only",
+      "DISABLE_TRIAL": "Disable the trial",
+      "BLOCK_ACCOUNT": "Block the account"
+    },
+    "actionHelp": {
+      "OBSERVE": "Record the incident and notify administrators for manual review.",
+      "DISABLE_TRIAL": "Disable the repeated trial in Remnawave and notify the customer.",
+      "BLOCK_ACCOUNT": "Block the customer’s shop account, add their Telegram ID and email to the blacklist when present, and notify them."
+    },
+    "decisionLabel": {
+      "CONFIRM": "Confirm without a restriction",
+      "DISMISS": "Dismiss as a false positive",
+      "DISABLE_TRIAL": "Disable the trial and notify",
+      "BLOCK_ACCOUNT": "Block the account and notify"
+    },
+    "failure": {
+      "TARGET_CHANGED": "The account or trial changed before the action could be applied.",
+      "POLICY_CHANGED": "Automatic enforcement settings changed before the action ran.",
+      "ACTION_FAILED": "The action failed. Review the incident and retry if needed."
+    }
+  },
   "sidebar": {
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -1228,6 +1293,7 @@
     "transactions": "Transactions",
     "analytics": "Analytics",
     "admins": "Admins",
+    "antifraud": "Antifraud",
     "eventLog": "Event log",
     "broadcasts": "Broadcasts"
   },
@@ -2845,6 +2911,14 @@
     "BACKUPS_S3_OBJECTS_VIEW": "View backups in S3",
     "BACKUPS_S3_CONNECTION_TEST": "Test the S3 connection",
     "BACKUPS_RESTORE": "Restore backups",
+    "ANTIFRAUD_VIEW": "View antifraud incidents",
+    "ANTIFRAUD_DETAIL_VIEW": "View antifraud incident details",
+    "ANTIFRAUD_REVIEW": "Review antifraud incidents",
+    "ANTIFRAUD_ENFORCE": "Apply antifraud restrictions",
+    "ANTIFRAUD_SETTINGS_VIEW": "View antifraud settings",
+    "ANTIFRAUD_SETTINGS_MANAGE": "Manage automatic antifraud response",
+    "ANTIFRAUD_SCAN_STATUS_VIEW": "View antifraud device scan status",
+    "ANTIFRAUD_SCAN_START": "Start antifraud device scans",
     "BLACKLIST_VIEW": "View blacklist",
     "BLACKLIST_SOURCES_VIEW": "View blacklist sources",
     "BLACKLIST_SOURCE_DETAIL_VIEW": "View a blacklist source",
@@ -2933,6 +3007,7 @@
     "TRANSACTIONS_RECURRING_CONSENT_VIEW": "View the auto-renewal consent a customer accepted"
   },
   "permissionCategories": {
+    "antifraud": "Antifraud",
     "botSettings": "Telegram bot",
     "shopSettings": "Shop",
     "oauthSettings": "OAuth providers",
@@ -5543,6 +5618,8 @@
     "TRIAL_NOT_RENEWABLE": "A trial can’t be renewed or changed. Buy a subscription instead.",
     "SUBSCRIPTION_LIMIT_REACHED": "The subscription limit is reached.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "The panel has no user for this subscription: send it to the panel or delete it.",
+    "ANTIFRAUD_INCIDENT_NOT_FOUND": "Antifraud incident not found.",
+    "ANTIFRAUD_INCIDENT_NOT_OPEN": "This incident is no longer open for review.",
     "SUBSCRIPTION_NOT_FOUND": "Subscription not found.",
     "SUBSCRIPTION_ROLLBACK_BLOCKED": "The subscription changed after this purchase and can’t be rolled back.",
     "SUBSCRIPTION_STATUS_TRANSITION_INVALID": "This subscription status change isn’t allowed.",

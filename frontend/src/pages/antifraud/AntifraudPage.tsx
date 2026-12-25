@@ -1,0 +1,151 @@
+import { ChevronLeft, ChevronRight, Filter, RefreshCw, ShieldAlert } from "lucide-react";
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
+
+import { ANTIFRAUD_PAGE_SIZE, listAntifraudIncidents } from "@entities/antifraud/api";
+import type { AntifraudStatus } from "@entities/antifraud/api";
+import { usePermissions } from "@entities/user/use-current-user";
+import { allValues } from "@shared/lib/all-values";
+import { formatDateTime } from "@shared/lib/relative-time";
+import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { Button } from "@shared/ui/Button";
+import { ListRow } from "@shared/ui/ListRow";
+import { SelectDropdown } from "@shared/ui/SelectDropdown";
+import { Spinner } from "@shared/ui/Spinner";
+import { PAGE_CLASS, PAGE_SCROLL_CLASS } from "@shared/ui/classes";
+import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
+
+import { AntifraudIncidentDialog, IncidentStatus } from "./AntifraudIncidentDialog";
+import { AntifraudScanButton } from "./AntifraudScanButton";
+import { AntifraudSettingsCard } from "./AntifraudSettingsCard";
+
+const STATUSES = allValues<AntifraudStatus>()(["OPEN", "PENDING", "CONFIRMED", "DISMISSED"]);
+
+export function AntifraudPage() {
+  const { t } = useTranslation();
+  const permissions = usePermissions();
+
+  return (
+    <div data-fills-main data-under-header className={PAGE_CLASS}>
+      <div className={`${PAGE_SCROLL_CLASS} flex flex-col gap-4`}>
+        <h1 className="text-xl font-semibold text-foreground">{t("sidebar.antifraud")}</h1>
+        {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
+          <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
+        )}
+        {permissions.includes("ANTIFRAUD_VIEW") && (
+          <IncidentList
+            canScan={
+              permissions.includes("ANTIFRAUD_SCAN_START") &&
+              permissions.includes("ANTIFRAUD_SCAN_STATUS_VIEW")
+            }
+            canOpen={permissions.includes("ANTIFRAUD_DETAIL_VIEW")}
+            canReview={permissions.includes("ANTIFRAUD_REVIEW")}
+            canEnforce={permissions.includes("ANTIFRAUD_ENFORCE")}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function IncidentList({ canScan, canOpen, canReview, canEnforce }: {
+  canScan: boolean;
+  canOpen: boolean;
+  canReview: boolean;
+  canEnforce: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const [status, setStatus] = useState<AntifraudStatus | "">("");
+  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const selected = Number(params.get("incident"));
+  const setSelected = (id: number | null) => {
+    const next = new URLSearchParams(params);
+    if (id === null) next.delete("incident");
+    else next.set("incident", String(id));
+    setParams(next, { replace: true });
+  };
+  const [state, reload] = useAsyncResource(
+    (signal) => listAntifraudIncidents(page, status, signal), { deps: [page, status] },
+  );
+  const onScanFinished = useCallback(() => {
+    setPage(1);
+    reload();
+  }, [reload]);
+  const total = state.kind === "ready" ? state.data.total : 0;
+
+  return (
+    <section className="glass-panel flex min-w-0 flex-col gap-3 rounded-3xl p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="px-1 text-base font-semibold">{t("antifraud.incidents")}</h2>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <SelectDropdown
+            value={status}
+            icon={Filter}
+            placeholder={t("antifraud.allStatuses")}
+            options={[
+              { value: "", label: t("antifraud.allStatuses") },
+              ...STATUSES.map((value) => ({ value, label: t(`antifraud.status.${value}`) })),
+            ]}
+            onChange={(value) => {
+              setStatus(STATUSES.find((item) => item === value) ?? "");
+              setPage(1);
+            }}
+          />
+          <Button variant="glass" icon={RefreshCw} onClick={reload}>{t("antifraud.refresh")}</Button>
+        </div>
+      </div>
+      {canScan && <AntifraudScanButton onFinished={onScanFinished} />}
+      {state.kind === "loading" && <Spinner size="card" />}
+      {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
+      {state.kind === "ready" && state.data.items.length === 0 && <EmptyState text={t("antifraud.empty")} />}
+      {state.kind === "ready" && state.data.items.map((incident) => (
+        <ListRow
+          key={incident.id}
+          disabled={!canOpen}
+          onClick={() => setSelected(incident.id)}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 md:grid-cols-[minmax(0,1fr)_auto_170px_16px] md:gap-4"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ShieldAlert className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{t("antifraud.repeatedTrial")} #{incident.id}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {t("antifraud.subscription")} {incident.subscription_id ?? t("common.none")}
+              </span>
+            </span>
+          </span>
+          <IncidentStatus status={incident.status} />
+          <time dateTime={incident.created_at} className="col-span-2 pl-6 text-xs text-muted-foreground md:col-span-1 md:pl-0">
+            {formatDateTime(incident.created_at, i18n.language)}
+          </time>
+          <ChevronRight className="hidden size-4 text-muted-foreground md:block" />
+        </ListRow>
+      ))}
+      {(page > 1 || total > ANTIFRAUD_PAGE_SIZE) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button variant="glass" icon={ChevronLeft} disabled={page === 1} onClick={() => setPage(page - 1)}>
+            {t("antifraud.previousPage")}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {t("antifraud.page", { page: page.toLocaleString(i18n.language) })}
+          </span>
+          <Button variant="glass" icon={ChevronRight} disabled={page * ANTIFRAUD_PAGE_SIZE >= total} onClick={() => setPage(page + 1)}>
+            {t("antifraud.nextPage")}
+          </Button>
+        </div>
+      )}
+      {canOpen && Number.isSafeInteger(selected) && selected > 0 && (
+        <AntifraudIncidentDialog
+          key={selected}
+          incidentId={selected}
+          canReview={canReview}
+          canEnforce={canEnforce}
+          onUpdated={reload}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </section>
+  );
+}

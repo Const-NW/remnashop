@@ -238,6 +238,7 @@ class NewPurchase:
                 if (
                     locked_trial.addon_entitlements != trial.addon_entitlements
                     or locked_trial.switch_offs != trial.switch_offs
+                    or locked_trial.status != trial.status
                 ):
                     # an addon grant pushed the trial's limits over this plan's meanwhile, or
                     # something switched it off; each holds this lock while it writes the
