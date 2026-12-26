@@ -18,7 +18,7 @@ def upgrade() -> None:
         sa.Column("days", sa.Integer(), nullable=False),
         sa.Column(
             "status",
-            sa.Enum("PENDING", "DONE", "REFUNDED", name="bonusdayapplicationstatus"),
+            sa.Enum("PENDING", "DONE", "REFUNDED", "STUCK", name="bonusdayapplicationstatus"),
             nullable=False,
         ),
         sa.Column(

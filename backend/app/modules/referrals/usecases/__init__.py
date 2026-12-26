@@ -37,6 +37,9 @@ from app.modules.referrals.usecases.reset_referral_code import ResetReferralCode
 from app.modules.referrals.usecases.reset_referral_settings import ResetReferralSettingsUseCase
 from app.modules.referrals.usecases.resume_bonus_renewal import ResumeBonusRenewalUseCase
 from app.modules.referrals.usecases.reverse_referral_rewards import ReverseReferralRewardsUseCase
+from app.modules.referrals.usecases.sweep_bonus_day_applications import (
+    SweepBonusDayApplicationsUseCase,
+)
 from app.modules.referrals.usecases.update_referral_settings import UpdateReferralSettingsUseCase
 
 __all__ = [
@@ -69,5 +72,6 @@ __all__ = [
     "ResetReferralSettingsUseCase",
     "ResumeBonusRenewalUseCase",
     "ReverseReferralRewardsUseCase",
+    "SweepBonusDayApplicationsUseCase",
     "UpdateReferralSettingsUseCase",
 ]

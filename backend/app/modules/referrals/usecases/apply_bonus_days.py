@@ -68,7 +68,13 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
         ) as acquired:
             if not acquired:
                 raise RetryableTaskError(f"Bonus days of user '{data.user_id}' are being applied")
-            await self._apply(data)
+            try:
+                await self._apply(data)
+            except (AppError, RetryableTaskError):
+                raise
+            except Exception as error:
+                # the row and the renewal's key make a repeat safe at any step
+                raise RetryableTaskError(str(error)) from error
 
     async def _apply(self, data: ApplyBonusDaysDto) -> None:
         async with self._uow:
@@ -113,6 +119,12 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
             return None
         try:
             async with self._uow:
+                # its date is pinned but maybe not on the panel yet: a renewal in
+                # between would be overwritten by the repeat
+                if await self._application_repository.has_pending(target.id):
+                    raise RetryableTaskError(
+                        f"Subscription '{target.id}' has unfinished bonus days"
+                    )
                 await self._user_repository.credit_bonus_days(data.user_id, -data.days)
                 return await self._application_repository.create(
                     key=data.idempotency_key,
@@ -128,7 +140,15 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
     async def _only_target(self, user_id: int) -> Optional[SubscriptionDto]:
         async with self._uow:
             subscriptions = await self._subscription_repository.get_live_by_user(user_id)
-        targets = [s for s in subscriptions if await self._targets.accepts(s)]
+        targets = []
+        for subscription in subscriptions:
+            # not accepts(): it takes an unreadable subscription for a refused
+            # one, which would leave one target where the customer has a choice
+            try:
+                await self._targets.assert_accepts(subscription)
+            except ValidationError:
+                continue
+            targets.append(subscription)
         # an expired one is left alone: its days would run out unused
         if len(targets) != 1 or targets[0].customer_status is not SubscriptionStatus.ACTIVE:
             return None
@@ -136,9 +156,10 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
 
     async def _finish(self, user: UserDto, application: BonusDayApplicationDto) -> None:
         async with self._uow:
-            if not await self._application_repository.settle(
+            owner_id = await self._application_repository.settle(
                 application.key, BonusDayApplicationStatus.DONE
-            ):
+            )
+            if owner_id is None:
                 return
             await self._event_publisher.publish(
                 BonusDaysRedeemedEvent(
@@ -153,21 +174,27 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
     async def _fail(
         self, application: BonusDayApplicationDto, error: Exception, *, final_attempt: bool
     ) -> None:
-        in_flight = isinstance(error, AppError) and error.code in _IN_FLIGHT_CODES
-        if not final_attempt and (in_flight or is_infrastructure_error(error)):
+        code = error.code if isinstance(error, AppError) else None
+        # left pending even by the last attempt: the sweep comes back once the claim is stale
+        in_flight = code in _IN_FLIGHT_CODES
+        # a merge moved the subscription since the row was read; the repeat reads the new owner
+        moved = code is ErrorCode.TARGET_SUBSCRIPTION_NOT_OWNED
+        if in_flight or (not final_attempt and (moved or is_infrastructure_error(error))):
             raise RetryableTaskError(str(error)) from error
         async with self._uow:
             pinned = await self._idempotency.find_pending_renew_expire_at(application.key)
-            if pinned is None and not in_flight:
+            if pinned is None:
                 # the panel was never written: give the days back
-                if await self._application_repository.settle(
+                owner_id = await self._application_repository.settle(
                     application.key, BonusDayApplicationStatus.REFUNDED
-                ):
-                    await self._user_repository.credit_bonus_days(
-                        application.user_id, application.days
-                    )
+                )
+                if owner_id is not None:
+                    await self._user_repository.credit_bonus_days(owner_id, application.days)
                 logger.warning(f"Bonus days '{application.key}' returned to the balance: {error}")
                 return
+            await self._application_repository.settle(
+                application.key, BonusDayApplicationStatus.STUCK
+            )
             await self._event_publisher.publish(
                 BonusDaysRenewalStuckEvent(
                     user_id=application.user_id,

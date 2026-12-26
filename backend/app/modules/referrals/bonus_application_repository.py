@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional, cast
 
-from sqlalchemy import CursorResult, delete, update
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.bonus_day_application import BonusDayApplication
@@ -30,23 +30,47 @@ class BonusDayApplicationRepository:
         await self.session.flush()
         return self._to_dto(row)
 
-    async def settle(self, key: str, status: BonusDayApplicationStatus) -> bool:
-        """True only for the one call that closed a pending application."""
-        result = await self.session.execute(
+    async def has_pending(self, subscription_id: int) -> bool:
+        stmt = select(BonusDayApplication.key).where(
+            BonusDayApplication.subscription_id == subscription_id,
+            BonusDayApplication.status == BonusDayApplicationStatus.PENDING,
+        )
+        return await self.session.scalar(stmt.limit(1)) is not None
+
+    async def take_stale(self, before: datetime, *, now: datetime) -> list[BonusDayApplicationDto]:
+        """Pending ones untouched since `before`, marked as touched now: two
+        sweeps never take the same one."""
+        rows = await self.session.scalars(
+            update(BonusDayApplication)
+            .where(
+                BonusDayApplication.status == BonusDayApplicationStatus.PENDING,
+                BonusDayApplication.updated_at < before,
+            )
+            .values(updated_at=now)
+            .returning(BonusDayApplication)
+        )
+        return [self._to_dto(row) for row in rows]
+
+    async def settle(self, key: str, status: BonusDayApplicationStatus) -> Optional[int]:
+        """The current owner, only for the one call that closed a pending application."""
+        owner_id: Optional[int] = await self.session.scalar(
             update(BonusDayApplication)
             .where(
                 BonusDayApplication.key == key,
                 BonusDayApplication.status == BonusDayApplicationStatus.PENDING,
             )
             .values(status=status)
+            .returning(BonusDayApplication.user_id)
         )
-        return cast(CursorResult, result).rowcount > 0
+        return owner_id
 
     async def delete_settled(self, before: datetime) -> int:
-        # a pending one is debited days an admin may still have to finish
+        # the rest are debited days still to be finished, by the sweep or by an admin
         result = await self.session.execute(
             delete(BonusDayApplication).where(
-                BonusDayApplication.status != BonusDayApplicationStatus.PENDING,
+                BonusDayApplication.status.in_(
+                    (BonusDayApplicationStatus.DONE, BonusDayApplicationStatus.REFUNDED)
+                ),
                 BonusDayApplication.updated_at < before,
             )
         )

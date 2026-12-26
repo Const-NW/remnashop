@@ -18,6 +18,7 @@ from app.modules.referrals.usecases import (
     PruneReferralInvitesUseCase,
     ResumeBonusRenewalUseCase,
     ReverseReferralRewardsUseCase,
+    SweepBonusDayApplicationsUseCase,
 )
 
 _RESUME_MAX_RETRIES: Final[int] = 10
@@ -104,6 +105,14 @@ async def apply_bonus_days_task(
             final_attempt=_is_final_attempt(context, _APPLY_MAX_RETRIES),
         )
     )
+
+
+@broker.task(schedule=[{"cron": "*/10 * * * *"}])
+@inject(patch_module=True)
+async def sweep_bonus_day_applications_task(
+    use_case: FromDishka[SweepBonusDayApplicationsUseCase],
+) -> None:
+    await use_case.system()
 
 
 @broker.task(schedule=[{"cron": "25 4 * * *"}])

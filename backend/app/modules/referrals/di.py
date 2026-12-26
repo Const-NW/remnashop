@@ -47,6 +47,7 @@ from app.modules.referrals.usecases import (
     ResetReferralSettingsUseCase,
     ResumeBonusRenewalUseCase,
     ReverseReferralRewardsUseCase,
+    SweepBonusDayApplicationsUseCase,
     UpdateReferralSettingsUseCase,
 )
 from app.modules.subscriptions import ReferrerLookup
@@ -83,6 +84,7 @@ class ReferralsProvider(Provider):
         GetUserReferralRevenueUseCase,
         RedeemBonusDaysUseCase,
         ApplyBonusDaysUseCase,
+        SweepBonusDayApplicationsUseCase,
         ListBonusDaysTargetsUseCase,
         ResumeBonusRenewalUseCase,
         AttachInvitedUserUseCase,
