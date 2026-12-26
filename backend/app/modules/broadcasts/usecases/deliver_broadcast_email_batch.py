@@ -156,12 +156,12 @@ class DeliverBroadcastEmailBatchUseCase(UseCase[int, None]):
                 marketing=broadcast.category is BroadcastCategory.MARKETING,
             )
             if not pending:
-                # rows still leased by a crashed chain: the stall watchdog re-kicks later
-                if not await self._recipient_repository.has_pending(data):
-                    await complete_broadcast(
-                        self._broadcast_repository, self._event_publisher, data
-                    )
-                return False
+                return await complete_broadcast(
+                    self._broadcast_repository,
+                    self._recipient_repository,
+                    self._event_publisher,
+                    broadcast,
+                )
             contexts = await self._recipient_repository.recipient_contexts(
                 [p.user_id for p in pending]
             )

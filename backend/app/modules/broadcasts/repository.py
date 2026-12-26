@@ -297,6 +297,9 @@ class BroadcastRepository:
     ) -> None:
         await self._write(broadcast_id, {"status": status, "completed_at": completed_at})
 
+    async def add_to_total(self, broadcast_id: int, count: int) -> None:
+        await self._write(broadcast_id, {"total_count": Broadcast.total_count + count})
+
     async def cancel_scheduled(self, broadcast_id: int, completed_at: datetime) -> None:
         await self._write(
             broadcast_id,
