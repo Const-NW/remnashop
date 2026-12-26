@@ -3759,6 +3759,8 @@
       },
       "daysRequirePaidLabel": "Award days only after the first payment",
       "daysRequirePaidHint": "Days aren’t credited to someone who has never paid for a subscription.",
+      "autoApplyDaysLabel": "Apply bonus days automatically",
+      "autoApplyDaysHint": "If the customer has one eligible active subscription, it’s extended by the reward right away. Otherwise the days stay on the balance. Days already applied aren’t taken back after a refund.",
       "unlimitedRewardDaysLabel": "Unlimited counts as",
       "unlimitedRewardDaysHint": "A percent of days needs a number of days: a purchase of an unlimited subscription counts as this many.",
       "links": {

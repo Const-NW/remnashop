@@ -146,6 +146,7 @@ export function ReferralSettingsPage() {
   const [rewardStrategy, setRewardStrategy] = useState<ReferralRewardStrategy>("AMOUNT");
   const [rewardAmounts, setRewardAmounts] = useState<ReferralRewardAmounts>({ 1: "", 2: "", 3: "" });
   const [daysRequirePaid, setDaysRequirePaid] = useState(true);
+  const [autoApplyDays, setAutoApplyDays] = useState(false);
   const [unlimitedRewardDays, setUnlimitedRewardDays] = useState("365");
   const [inviteeRewardType, setInviteeRewardType] = useState<ReferralRewardType>("EXTRA_DAYS");
   const [inviteeRewardTrigger, setInviteeRewardTrigger] = useState<InviteeRewardTrigger>("REGISTRATION");
@@ -173,6 +174,7 @@ export function ReferralSettingsPage() {
     setRewardStrategy(settings.reward_strategy);
     setRewardAmounts(settings.reward_amounts);
     setDaysRequirePaid(settings.days_require_paid_subscription);
+    setAutoApplyDays(settings.auto_apply_bonus_days);
     setUnlimitedRewardDays(String(settings.unlimited_reward_days));
     setInviteeRewardType(settings.invitee_reward_type);
     setInviteeRewardTrigger(settings.invitee_reward_trigger);
@@ -198,6 +200,7 @@ export function ReferralSettingsPage() {
         reward_strategy: rewardStrategy,
         reward_amounts: amountsToSave(),
         days_require_paid_subscription: daysRequirePaid,
+        auto_apply_bonus_days: autoApplyDays,
         // a field locked or hidden by now can't be fixed either: left out, it stays as stored
         ...(!isUnlimitedDaysInvalid && { unlimited_reward_days: Number(unlimitedRewardDays) }),
         invitee_reward_type: inviteeRewardType,
@@ -287,6 +290,7 @@ export function ReferralSettingsPage() {
       rewardStrategy !== saved.reward_strategy ||
       activeLevels.some((level) => rewardAmounts[level] !== saved.reward_amounts[level]) ||
       daysRequirePaid !== saved.days_require_paid_subscription ||
+      autoApplyDays !== saved.auto_apply_bonus_days ||
       unlimitedRewardDays !== String(saved.unlimited_reward_days) ||
       linkMode !== saved.link_mode ||
       (isOneTime &&
@@ -376,6 +380,15 @@ export function ReferralSettingsPage() {
                     <FieldHint text={t("referrals.settings.daysRequirePaidHint")} />
                   </span>
                   <Switch checked={daysRequirePaid} onChange={setDaysRequirePaid} disabled={areSettingsLocked} />
+                </div>
+              )}
+              {(rewardType === "EXTRA_DAYS" || inviteeRewardType === "EXTRA_DAYS") && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className={SWITCH_LABEL_CLASS}>
+                    {t("referrals.settings.autoApplyDaysLabel")}
+                    <FieldHint text={t("referrals.settings.autoApplyDaysHint")} />
+                  </span>
+                  <Switch checked={autoApplyDays} onChange={setAutoApplyDays} disabled={areSettingsLocked} />
                 </div>
               )}
             </div>

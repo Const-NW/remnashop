@@ -17035,6 +17035,10 @@
               }
             ]
           },
+          "auto_apply_bonus_days": {
+            "title": "Auto Apply Bonus Days",
+            "type": "boolean"
+          },
           "days_require_paid_subscription": {
             "title": "Days Require Paid Subscription",
             "type": "boolean"
@@ -17094,6 +17098,7 @@
           "reward_strategy",
           "reward_amounts",
           "days_require_paid_subscription",
+          "auto_apply_bonus_days",
           "unlimited_reward_days",
           "invitee_reward_type",
           "invitee_reward_amount",
@@ -24225,6 +24230,17 @@
                 "type": "null"
               }
             ]
+          },
+          "auto_apply_bonus_days": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Apply Bonus Days"
           },
           "days_require_paid_subscription": {
             "anyOf": [
