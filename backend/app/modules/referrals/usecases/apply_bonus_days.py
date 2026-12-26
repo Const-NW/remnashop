@@ -1,14 +1,17 @@
 from typing import Final, Optional
 
 from loguru import logger
+from redis.asyncio import Redis
 
 from app.core.actor import Actor
+from app.core.constants import TTL_5M
 from app.core.db.uow import UnitOfWork
 from app.core.enums import BonusDayApplicationStatus, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError, RetryableTaskError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.core.utils.lock import cron_lock
 from app.modules.referrals.bonus_application_repository import BonusDayApplicationRepository
 from app.modules.referrals.bonus_renewal import bonus_renewal
 from app.modules.referrals.bonus_targets import BonusDaysTargets
@@ -45,6 +48,7 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
         idempotency_repository: PurchaseIdempotencyRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        redis: Redis,
     ) -> None:
         self._user_repository = user_repository
         self._subscription_repository = subscription_repository
@@ -54,8 +58,19 @@ class ApplyBonusDaysUseCase(UseCase[ApplyBonusDaysDto, None]):
         self._idempotency = idempotency_repository
         self._uow = uow
         self._event_publisher = event_publisher
+        self._redis = redis
 
     async def _execute(self, actor: Actor, data: ApplyBonusDaysDto) -> None:
+        # a renewal writes the panel an absolute date: two at once would overwrite
+        # each other and lose one reward's days
+        async with cron_lock(
+            self._redis, f"apply_bonus_days:{data.user_id}", ttl_seconds=TTL_5M
+        ) as acquired:
+            if not acquired:
+                raise RetryableTaskError(f"Bonus days of user '{data.user_id}' are being applied")
+            await self._apply(data)
+
+    async def _apply(self, data: ApplyBonusDaysDto) -> None:
         async with self._uow:
             application = await self._application_repository.find(data.idempotency_key)
         if application is None:

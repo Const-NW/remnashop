@@ -42,7 +42,13 @@ from app.modules.transactions.dto import CreateTransactionDto
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.dispatch import RecordingDispatch
 from tests.modules.subscriptions.factories import add_paid_term, make_plan_snapshot
+
+
+@pytest.fixture
+def apply_dispatch() -> RecordingDispatch:
+    return RecordingDispatch()
 
 
 @pytest.fixture
@@ -52,6 +58,7 @@ def assign_rewards(
     subscription_repository: SubscriptionRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    apply_dispatch: RecordingDispatch,
 ) -> AssignReferralRewardsUseCase:
     session = referral_repository.session
     return AssignReferralRewardsUseCase(
@@ -61,6 +68,7 @@ def assign_rewards(
         subscription_repository,
         uow,
         event_publisher,
+        apply_dispatch,
     )
 
 
@@ -757,9 +765,10 @@ def attach_on_registration(
     user_repository: UserRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    apply_dispatch: RecordingDispatch,
 ) -> AttachReferralOnRegistrationUseCase:
     return AttachReferralOnRegistrationUseCase(
-        referral_repository, user_repository, uow, event_publisher
+        referral_repository, user_repository, uow, event_publisher, apply_dispatch
     )
 
 
@@ -1634,3 +1643,81 @@ async def test_invitee_reward_waiting_a_purchase_is_dropped_by_a_switch_to_regis
     )
 
     assert (await user_repository.find_by_id(newcomer)).bonus_days == 0
+
+
+@pytest.mark.parametrize(
+    ("auto_apply", "reward_type", "scheduled"),
+    [
+        (True, ReferralRewardType.EXTRA_DAYS, True),
+        (False, ReferralRewardType.EXTRA_DAYS, False),
+        (True, ReferralRewardType.POINTS, False),
+    ],
+)
+async def test_referrer_reward_schedules_auto_apply(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    assign_rewards: AssignReferralRewardsUseCase,
+    apply_dispatch: RecordingDispatch,
+    auto_apply: bool,
+    reward_type: ReferralRewardType,
+    scheduled: bool,
+) -> None:
+    await _enable_day_rewards(referral_repository, require_paid=False)
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(reward_type=reward_type, auto_apply_bonus_days=auto_apply)
+    )
+    referrer = await _create_user(user_repository, 4701)
+    buyer = await _create_user(user_repository, 4702)
+    await referral_repository.create_referral(referrer_id=referrer, referred_id=buyer, level=1)
+    buyer_sub = await _create_active_subscription(subscription_repository, buyer, 4702)
+
+    await _paid_order(referral_repository.session, buyer, "aa-1")
+    # a redelivered payment schedules nothing more
+    for _ in range(2):
+        await assign_rewards.system(
+            AssignReferralRewardsDto(
+                user_id=buyer, subscription_id=buyer_sub, is_new_purchase=True, payment_key="aa-1"
+            )
+        )
+
+    if not scheduled:
+        assert apply_dispatch.messages == []
+        return
+    [message] = apply_dispatch.messages
+    assert len(message.pop("idempotency_key")) == 36
+    assert message == {"user_id": referrer, "days": 7}
+
+
+@pytest.mark.parametrize("trigger", list(InviteeRewardTrigger))
+async def test_invitee_reward_schedules_auto_apply(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+    assign_rewards: AssignReferralRewardsUseCase,
+    apply_dispatch: RecordingDispatch,
+    trigger: InviteeRewardTrigger,
+) -> None:
+    await _invitee_reward_on_purchase(referral_repository)
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(
+            invitee_reward_trigger=trigger,
+            auto_apply_bonus_days=True,
+            reward_type=ReferralRewardType.POINTS,
+        )
+    )
+    referrer = await _create_user(user_repository, 4711)
+    newcomer = await _create_user(user_repository, 4712)
+
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+    on_registration = len(apply_dispatch.messages)
+    await _first_purchase(
+        referral_repository, subscription_repository, assign_rewards, newcomer, 4712, "aa-2"
+    )
+
+    assert on_registration == (trigger is InviteeRewardTrigger.REGISTRATION)
+    [message] = apply_dispatch.messages
+    assert (message["user_id"], message["days"]) == (newcomer, 5)

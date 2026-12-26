@@ -1,7 +1,8 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import pytest
+from redis.asyncio import Redis
 from remnapy import RemnawaveSDK
 from sqlalchemy import select, update
 
@@ -18,7 +19,8 @@ from app.modules.plans.repository import PlanRepository
 from app.modules.referrals.bonus_application_repository import BonusDayApplicationRepository
 from app.modules.referrals.bonus_targets import BonusDaysTargets
 from app.modules.referrals.dto import ApplyBonusDaysDto
-from app.modules.referrals.usecases import ApplyBonusDaysUseCase
+from app.modules.referrals.invite_repository import ReferralInviteRepository
+from app.modules.referrals.usecases import ApplyBonusDaysUseCase, PruneReferralInvitesUseCase
 from app.modules.subscriptions import PanelTrafficUsage
 from app.modules.subscriptions.dto import SubscriptionDto
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
@@ -52,6 +54,7 @@ def apply(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     remnawave_sdk: RemnawaveSDK,
+    redis: Redis,
 ) -> ApplyBonusDaysUseCase:
     return ApplyBonusDaysUseCase(
         user_repository,
@@ -62,6 +65,7 @@ def apply(
         idempotency_repository,
         uow,
         event_publisher,
+        redis,
     )
 
 
@@ -396,3 +400,33 @@ async def test_resumes_for_the_owner_after_an_account_merge(
     assert await _added_days(subscription_repository, subscription) == 4
     assert await _bonus_days(user_repository, owner.id) == 6
     assert await _bonus_days(user_repository, source.id) == 0
+
+
+async def test_prune_drops_only_old_settled_applications(
+    applications: BonusDayApplicationRepository,
+    customer: tuple[UserDto, PlanDto, SubscriptionDto],
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    user, _, subscription = customer
+    now = datetime.now(timezone.utc)
+    done, pending = BonusDayApplicationStatus.DONE, BonusDayApplicationStatus.PENDING
+    for key, status, age in (
+        ("old-done", done, 31),
+        ("old-refunded", BonusDayApplicationStatus.REFUNDED, 31),
+        ("old-pending", pending, 31),
+        ("recent-done", done, 29),
+    ):
+        await applications.create(key=key, user_id=user.id, subscription_id=subscription.id, days=1)
+        await user_repository.session.execute(
+            update(BonusDayApplication)
+            .where(BonusDayApplication.key == key)
+            .values(status=status, updated_at=now - timedelta(days=age))
+        )
+
+    await PruneReferralInvitesUseCase(
+        ReferralInviteRepository(user_repository.session), applications, uow
+    ).system()
+
+    left = set(await user_repository.session.scalars(select(BonusDayApplication.key)))
+    assert left == {"old-pending", "recent-done"}
