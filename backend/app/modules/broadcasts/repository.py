@@ -391,8 +391,9 @@ class BroadcastRepository:
     async def list_failed_since(self, since: datetime) -> builtins.list[BroadcastDto]:
         rows = await self.session.scalars(
             select(Broadcast)
-            .where(Broadcast.status == BroadcastStatus.FAILED, Broadcast.updated_at >= since)
-            .order_by(Broadcast.updated_at.desc())
+            # a recall touches updated_at, not the time of the failure
+            .where(Broadcast.status == BroadcastStatus.FAILED, Broadcast.completed_at >= since)
+            .order_by(Broadcast.completed_at.desc())
         )
         return [self._to_dto(row) for row in rows]
 

@@ -61,18 +61,27 @@ class RecallBroadcastUseCase(UseCase[int, BroadcastDto]):
                     code=ErrorCode.BROADCAST_INVALID_STATUS,
                 )
             # a repeat picks up deletes Telegram didn't confirm the first time
-            if broadcast.recall_requested_at is not None:
-                if now - broadcast.recall_requested_at < RECALL_REPEAT_AFTER:
-                    raise ConflictError(
-                        f"Broadcast '{data}' recall is still running",
-                        code=ErrorCode.BROADCAST_RECALL_IN_PROGRESS,
-                    )
-                left = await self._recipient_repository.count_recallable(data)
-                if left == 0 and broadcast.channel_message_id is None:
-                    raise ConflictError(
-                        f"Broadcast '{data}' has nothing left to recall",
-                        code=ErrorCode.BROADCAST_INVALID_STATUS,
-                    )
+            if (
+                broadcast.recall_requested_at is not None
+                and now - broadcast.recall_requested_at < RECALL_REPEAT_AFTER
+            ):
+                raise ConflictError(
+                    f"Broadcast '{data}' recall is still running",
+                    code=ErrorCode.BROADCAST_RECALL_IN_PROGRESS,
+                )
+            # a recall rules a retry out: a broadcast that failed before anything went out keeps it
+            if (
+                (
+                    broadcast.recall_requested_at is not None
+                    or broadcast.status is BroadcastStatus.FAILED
+                )
+                and broadcast.channel_message_id is None
+                and await self._recipient_repository.count_recallable(data) == 0
+            ):
+                raise ConflictError(
+                    f"Broadcast '{data}' has nothing left to recall",
+                    code=ErrorCode.BROADCAST_INVALID_STATUS,
+                )
             if now - broadcast.started_at > RECALL_WINDOW:
                 raise ValidationError(
                     "Recall window has passed", code=ErrorCode.BROADCAST_RECALL_EXPIRED

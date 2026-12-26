@@ -6,7 +6,7 @@ from typing import Final
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.actor import SyntheticActor
@@ -968,9 +968,36 @@ async def test_a_failed_broadcast_can_be_recalled(
         [BroadcastRecipientStatus.SENT, BroadcastRecipientStatus.FAILED],
         9445,
     )
+    await session.execute(
+        update(BroadcastRecipient)
+        .where(BroadcastRecipient.status == BroadcastRecipientStatus.SENT)
+        .values(telegram_message_id=7)
+    )
     result = await recall_use_case(admin, failed.id)
     assert result.status is BroadcastStatus.FAILED
     assert recall_dispatch.messages == [{"broadcast_id": failed.id}]
+
+
+async def test_a_failed_broadcast_with_nothing_sent_keeps_its_retry(
+    session: AsyncSession,
+    recall_use_case: RecallBroadcastUseCase,
+    broadcast_repository: BroadcastRepository,
+    user_repository: UserRepository,
+    admin: UserDto,
+) -> None:
+    failed = await _make(broadcast_repository, BroadcastStatus.FAILED)
+    await set_broadcast(broadcast_repository.session, failed.id, started_at=datetime_now())
+    await _recipients(
+        session,
+        broadcast_repository,
+        user_repository,
+        failed,
+        [BroadcastRecipientStatus.FAILED],
+        9447,
+    )
+    with pytest.raises(ConflictError) as caught:
+        await recall_use_case(admin, failed.id)
+    assert caught.value.code == ErrorCode.BROADCAST_INVALID_STATUS
 
 
 async def test_recall_without_start_refused(
