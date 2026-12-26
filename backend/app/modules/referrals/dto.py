@@ -76,6 +76,8 @@ class ReferralSettingsDto(BaseDto, TimestampMixin):
     reward_amounts: dict[int, Decimal] = field(default_factory=lambda: dict(DEFAULT_REWARD_AMOUNTS))
     # EXTRA_DAYS only: no days for someone who never paid for a subscription
     days_require_paid_subscription: bool = True
+    # extend the only eligible subscription as soon as days are credited
+    auto_apply_bonus_days: bool = False
     # EXTRA_DAYS + PERCENT: the days an unlimited purchase counts as
     unlimited_reward_days: int = DEFAULT_UNLIMITED_REWARD_DAYS
     # what a user registering through a link gets; 0 = nothing
@@ -150,6 +152,7 @@ class UpdateReferralSettingsDto:
     reward_strategy: Optional[ReferralRewardStrategy] = None
     reward_amounts: Optional[dict[int, Decimal]] = None
     days_require_paid_subscription: Optional[bool] = None
+    auto_apply_bonus_days: Optional[bool] = None
     unlimited_reward_days: Optional[int] = None
     invitee_reward_type: Optional[ReferralRewardType] = None
     invitee_reward_amount: Optional[int] = None

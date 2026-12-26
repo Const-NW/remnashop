@@ -17,6 +17,7 @@ from app.core.db.models.blacklist_settings import BlacklistSettings
 from app.core.db.models.blacklist_source import BlacklistSource
 from app.core.db.models.bot_command import BotCommand
 from app.core.db.models.bot_requirements import BotRequirements
+from app.core.db.models.bonus_day_application import BonusDayApplication
 from app.core.db.models.bot_settings import BotSettings
 from app.core.db.models.bot_translation import BotTranslation
 from app.core.db.models.broadcast import Broadcast, BroadcastEmailImage, BroadcastRecipient
@@ -91,6 +92,7 @@ __all__ = [
     "BlacklistSource",
     "BotCommand",
     "BotRequirements",
+    "BonusDayApplication",
     "BotSettings",
     "BotTranslation",
     "Broadcast",

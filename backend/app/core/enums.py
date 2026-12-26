@@ -185,6 +185,12 @@ class ReferralRewardType(UpperStrEnum):
     POINTS = auto()
 
 
+class BonusDayApplicationStatus(UpperStrEnum):
+    PENDING = auto()
+    DONE = auto()
+    REFUNDED = auto()
+
+
 class ReferralAccrualStrategy(UpperStrEnum):
     FIRST_PAYMENT = auto()
     EVERY_PAYMENT = auto()
