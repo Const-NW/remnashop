@@ -950,6 +950,29 @@ async def test_recall_cancels_sending_and_kicks(
     ]
 
 
+async def test_a_failed_broadcast_can_be_recalled(
+    session: AsyncSession,
+    recall_use_case: RecallBroadcastUseCase,
+    recall_dispatch: RecordingDispatch,
+    broadcast_repository: BroadcastRepository,
+    user_repository: UserRepository,
+    admin: UserDto,
+) -> None:
+    failed = await _make(broadcast_repository, BroadcastStatus.FAILED)
+    await set_broadcast(broadcast_repository.session, failed.id, started_at=datetime_now())
+    await _recipients(
+        session,
+        broadcast_repository,
+        user_repository,
+        failed,
+        [BroadcastRecipientStatus.SENT, BroadcastRecipientStatus.FAILED],
+        9445,
+    )
+    result = await recall_use_case(admin, failed.id)
+    assert result.status is BroadcastStatus.FAILED
+    assert recall_dispatch.messages == [{"broadcast_id": failed.id}]
+
+
 async def test_recall_without_start_refused(
     recall_use_case: RecallBroadcastUseCase,
     broadcast_repository: BroadcastRepository,

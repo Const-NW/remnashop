@@ -23,8 +23,14 @@ from app.modules.broadcasts.repository import BroadcastRepository
 RECALL_WINDOW: Final[timedelta] = timedelta(hours=48)
 # since the chain's last batch: a repeat while it works would delete the same rows twice
 RECALL_REPEAT_AFTER: Final[timedelta] = timedelta(minutes=5)
+# FAILED: messages went out before the failure, or only the emails failed
 _RECALLABLE: Final[frozenset[BroadcastStatus]] = frozenset(
-    {BroadcastStatus.SENDING, BroadcastStatus.COMPLETED, BroadcastStatus.CANCELED}
+    {
+        BroadcastStatus.SENDING,
+        BroadcastStatus.COMPLETED,
+        BroadcastStatus.CANCELED,
+        BroadcastStatus.FAILED,
+    }
 )
 
 
