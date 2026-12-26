@@ -5,14 +5,13 @@ from uuid import uuid4
 
 from loguru import logger
 
-from app.core.constants import ZERO_AMOUNT
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Currency, PurchaseType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
+from app.modules.referrals.bonus_renewal import bonus_renewal
 from app.modules.referrals.bonus_targets import BonusDaysTargets
 from app.modules.referrals.dispatch import BonusRenewalDispatch
 from app.modules.referrals.dto import MAX_BONUS_DAYS, BonusDaysRedemptionDto, RedeemBonusDaysDto
@@ -20,7 +19,6 @@ from app.modules.referrals.events import BonusDaysRedeemedEvent, BonusDaysRenewa
 from app.modules.referrals.failures import is_infrastructure_error
 from app.modules.subscriptions import (
     PurchaseIdempotencyRepository,
-    PurchaseSubscriptionDto,
     PurchaseSubscriptionUseCase,
     SubscriptionDto,
     SubscriptionRepository,
@@ -76,17 +74,7 @@ class RedeemBonusDaysUseCase(UseCase[RedeemBonusDaysDto, BonusDaysRedemptionDto,
                 "Not enough bonus days", code=ErrorCode.BONUS_DAYS_INSUFFICIENT
             ) from error
         key = str(uuid4())
-        renewal = PurchaseSubscriptionDto(
-            user_id=actor.id,
-            plan_snapshot=target.plan_snapshot,
-            duration_days=data.days,
-            price_paid=ZERO_AMOUNT,
-            currency=Currency.USD,
-            purchase_type=PurchaseType.RENEW,
-            target_subscription_id=target.id,
-            idempotency_key=key,
-            exact_days=True,
-        )
+        renewal = bonus_renewal(actor.id, target, data.days, key)
         try:
             subscription = await self._purchase_subscription_use_case(actor, renewal)
         except Exception:

@@ -13,6 +13,7 @@ from app.core.constants import (
 )
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
+    BonusDayApplicationStatus,
     Currency,
     InviteeRewardTrigger,
     ReferralAccrualStrategy,
@@ -365,6 +366,23 @@ class ResumeBonusRenewalDto:
     idempotency_key: str
     # the worker's last try: a failure now is flagged instead of retried
     final_attempt: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApplyBonusDaysDto:
+    user_id: int
+    days: int
+    idempotency_key: str
+    # the worker's last try: a failure now is settled instead of retried
+    final_attempt: bool = False
+
+
+class BonusDayApplicationDto(BaseDto, TimestampMixin):
+    key: str
+    user_id: int
+    subscription_id: int
+    days: int
+    status: BonusDayApplicationStatus
 
 
 @dataclass(frozen=True, kw_only=True)

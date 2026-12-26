@@ -1,5 +1,6 @@
 from app.modules.referrals.usecases.adjust_user_bonus_days import AdjustUserBonusDaysUseCase
 from app.modules.referrals.usecases.adjust_user_points import AdjustUserPointsUseCase
+from app.modules.referrals.usecases.apply_bonus_days import ApplyBonusDaysUseCase
 from app.modules.referrals.usecases.assign_referral_rewards import AssignReferralRewardsUseCase
 from app.modules.referrals.usecases.attach_invited_user import AttachInvitedUserUseCase
 from app.modules.referrals.usecases.attach_referral_on_registration import (
@@ -41,6 +42,7 @@ from app.modules.referrals.usecases.update_referral_settings import UpdateReferr
 __all__ = [
     "AdjustUserBonusDaysUseCase",
     "AdjustUserPointsUseCase",
+    "ApplyBonusDaysUseCase",
     "AssignReferralRewardsUseCase",
     "AttachInvitedUserUseCase",
     "AttachReferralOnRegistrationUseCase",

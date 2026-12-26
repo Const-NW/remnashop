@@ -2,6 +2,7 @@ from typing import cast
 
 from dishka import Provider, Scope, alias, provide, provide_all
 
+from app.modules.referrals.bonus_application_repository import BonusDayApplicationRepository
 from app.modules.referrals.bonus_targets import BonusDaysTargets
 from app.modules.referrals.dispatch import AssignReferralRewardsDispatch, BonusRenewalDispatch
 from app.modules.referrals.invitations import ReferralInvitations
@@ -11,6 +12,7 @@ from app.modules.referrals.tasks import assign_referral_rewards_task, resume_bon
 from app.modules.referrals.usecases import (
     AdjustUserBonusDaysUseCase,
     AdjustUserPointsUseCase,
+    ApplyBonusDaysUseCase,
     AssignReferralRewardsUseCase,
     AttachInvitedUserUseCase,
     AttachReferralOnRegistrationUseCase,
@@ -50,6 +52,7 @@ class ReferralsProvider(Provider):
     referral_invite_repository = provide(ReferralInviteRepository)
     referral_invitations = provide(ReferralInvitations)
     referral_code_redeemer = alias(source=ReferralInvitations, provides=ReferralCodeRedeemer)
+    bonus_day_application_repository = provide(BonusDayApplicationRepository)
     bonus_days_targets = provide(BonusDaysTargets)
     use_cases = provide_all(
         AdjustUserPointsUseCase,
@@ -71,6 +74,7 @@ class ReferralsProvider(Provider):
         ReverseReferralRewardsUseCase,
         GetUserReferralRevenueUseCase,
         RedeemBonusDaysUseCase,
+        ApplyBonusDaysUseCase,
         ListBonusDaysTargetsUseCase,
         ResumeBonusRenewalUseCase,
         AttachInvitedUserUseCase,
