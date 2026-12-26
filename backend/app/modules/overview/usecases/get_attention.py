@@ -471,7 +471,7 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
                     severity="critical",
                     count=1,
                     subject=b.title or f"#{b.id}",
-                    since=b.updated_at,
+                    since=b.completed_at,
                 )
                 for b in failed
             ),

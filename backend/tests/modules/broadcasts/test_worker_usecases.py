@@ -184,6 +184,7 @@ def make_deliver(
     promocode_repository: PromocodeRepository,
     media_config: AppConfig,
     deliver_dispatch: RecordingDispatch,
+    email_dispatch: RecordingDispatch,
     recall_dispatch: RecordingDispatch,
     uow: UnitOfWork,
     publisher: RecordingPublisher,
@@ -200,6 +201,7 @@ def make_deliver(
             telegram,
             media_config,
             deliver_dispatch,
+            email_dispatch,
             recall_dispatch,
             uow,
             publisher,
@@ -488,6 +490,52 @@ async def test_deliver_marks_outcomes_and_completes(
     for unreachable in ids[1:3]:
         blocked = await user_repository.find_by_id(unreachable)
         assert blocked is not None and blocked.is_bot_blocked is True
+
+
+@pytest.mark.parametrize("email_fallback", [True, False])
+async def test_a_customer_telegram_refuses_gets_the_fallback_email(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    make_deliver: Callable[[MockTelegram], DeliverBroadcastBatchUseCase],
+    email_dispatch: RecordingDispatch,
+    with_token: None,
+    email_fallback: bool,
+) -> None:
+    ids = [
+        await make_customer(user_repository, session, telegram_id=9660 + i, email=email)
+        for i, email in enumerate(["ok@x.example", "refused@x.example", None])
+    ]
+    broadcast = await _sending(broadcast_repository, ids, email_fallback=email_fallback)
+    refused = _error(403, "Forbidden: bot was blocked by the user")
+    ok = httpx.Response(200, json={"ok": True, "result": message_result(7)})
+    deliver = make_deliver(MockTelegram(_by_chat({9660: ok, 9661: refused, 9662: refused})))
+
+    await deliver.system(broadcast.id)
+    await deliver.system(broadcast.id)
+
+    emails = [r for r in await _recipients(session, broadcast.id) if r.channel == "EMAIL"]
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    if not email_fallback:
+        assert emails == []
+        assert after.status is BroadcastStatus.COMPLETED
+        assert email_dispatch.messages == []
+        return
+    assert [(r.user_id, r.status) for r in emails] == [(ids[1], BroadcastRecipientStatus.PENDING)]
+    assert after.status is BroadcastStatus.SENDING
+    assert after.total_count == 4
+    assert email_dispatch.messages == [{"broadcast_id": broadcast.id}]
+
+    # the email goes out: nobody is queued twice, the broadcast completes
+    await BroadcastRecipientRepository(session).mark_recipient(
+        emails[0].id, BroadcastRecipientStatus.SENT
+    )
+    await deliver.system(broadcast.id)
+
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    assert after.status is BroadcastStatus.COMPLETED
+    assert (after.total_count, after.sent_count, after.blocked_count) == (4, 2, 2)
+    assert len(email_dispatch.messages) == 1
 
 
 async def test_deliver_records_a_group_in_one_transaction(

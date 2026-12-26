@@ -21,7 +21,11 @@ from app.core.telegram_api import BotApi
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.broadcasts.completion import complete_broadcast, fail_broadcast
-from app.modules.broadcasts.dispatch import DeliverBroadcastDispatch, RecallBroadcastDispatch
+from app.modules.broadcasts.dispatch import (
+    DeliverBroadcastDispatch,
+    DeliverBroadcastEmailDispatch,
+    RecallBroadcastDispatch,
+)
 from app.modules.broadcasts.dto import (
     BroadcastRecipientError,
     PendingRecipientDto,
@@ -75,6 +79,7 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
         client_factory: TelegramClientFactory,
         config: AppConfig,
         deliver_dispatch: DeliverBroadcastDispatch,
+        email_dispatch: DeliverBroadcastEmailDispatch,
         recall_dispatch: RecallBroadcastDispatch,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
@@ -89,6 +94,7 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
         self._client_factory = client_factory
         self._config = config
         self._deliver_dispatch = deliver_dispatch
+        self._email_dispatch = email_dispatch
         self._recall_dispatch = recall_dispatch
         self._uow = uow
         self._event_publisher = event_publisher
@@ -128,10 +134,14 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
                 marketing=broadcast.category is BroadcastCategory.MARKETING,
             )
             if not pending:
-                # rows still leased by a crashed chain: the stall watchdog re-kicks later
-                if not await self._recipient_repository.has_pending(data):
-                    await complete_broadcast(
-                        self._broadcast_repository, self._event_publisher, data
+                if await complete_broadcast(
+                    self._broadcast_repository,
+                    self._recipient_repository,
+                    self._event_publisher,
+                    broadcast,
+                ):
+                    await self._uow.after_commit(
+                        partial(self._email_dispatch.kiq, broadcast_id=data)
                     )
                 return False
             bot = await self._settings_repository.get_bot_settings()

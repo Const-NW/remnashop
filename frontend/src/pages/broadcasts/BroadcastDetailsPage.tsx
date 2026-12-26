@@ -325,7 +325,11 @@ function BroadcastDetails({ id }: { id: number }) {
       {pending && (
         <ConfirmDialog
           title={t(`broadcasts.details.actions.${pending}.title` as ParseKeys)}
-          message={t(`broadcasts.details.actions.${pending}.message` as ParseKeys)}
+          message={
+            pending === "retry" && b.delivery === "TELEGRAM" && b.email_fallback
+              ? t("broadcasts.details.actions.retry.messageFallback")
+              : t(`broadcasts.details.actions.${pending}.message` as ParseKeys)
+          }
           confirmLabel={t(`broadcasts.details.actions.${pending}.confirm` as ParseKeys)}
           cancelLabel={t("common.cancel")}
           icon={RotateCcw}

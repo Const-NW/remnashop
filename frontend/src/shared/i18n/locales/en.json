@@ -5971,6 +5971,7 @@
           "unavailable": "Can’t retry after a recall",
           "title": "Retry failed deliveries?",
           "message": "Customers with errors will get the message again. Those who blocked the bot are skipped.",
+          "messageFallback": "Customers with errors will get the message again. Those who can’t be reached by the bot get an email instead.",
           "confirm": "Retry",
           "done": "Retry started."
         },

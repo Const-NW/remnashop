@@ -157,5 +157,6 @@ export function canRecall(b: Broadcast, now: number): boolean {
   if (b.delivery === "EMAIL") return false;
   const left = b.recallable_count ?? b.sent_count;
   if (left === 0 && !b.has_channel_post) return false;
-  return b.status === "SENDING" || b.status === "COMPLETED" || b.status === "CANCELED";
+  // FAILED: messages went out before the failure, or only the emails failed
+  return b.status === "SENDING" || b.status === "COMPLETED" || b.status === "CANCELED" || b.status === "FAILED";
 }
