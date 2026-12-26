@@ -5220,6 +5220,8 @@ export interface components {
         ReferralSettingsResponse: {
             accrual_strategy: components["schemas"]["ReferralAccrualStrategy"];
             anchor_currency: components["schemas"]["Currency"] | null;
+            /** Auto Apply Bonus Days */
+            auto_apply_bonus_days: boolean;
             /** Days Require Paid Subscription */
             days_require_paid_subscription: boolean;
             /** Enabled */
@@ -7144,6 +7146,8 @@ export interface components {
         /** UpdateReferralSettingsRequest */
         UpdateReferralSettingsRequest: {
             accrual_strategy?: components["schemas"]["ReferralAccrualStrategy"] | null;
+            /** Auto Apply Bonus Days */
+            auto_apply_bonus_days?: boolean | null;
             /** Days Require Paid Subscription */
             days_require_paid_subscription?: boolean | null;
             /** Enabled */

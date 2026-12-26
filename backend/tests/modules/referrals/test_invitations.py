@@ -15,6 +15,7 @@ from app.modules.access.dto import AccessDenial, CheckRegistrationAccessDto
 from app.modules.access.usecases import CheckRegistrationAccessUseCase
 from app.modules.advertising import AdLinkRepository
 from app.modules.blacklist import BlacklistRepository
+from app.modules.referrals.bonus_application_repository import BonusDayApplicationRepository
 from app.modules.referrals.dto import UpdateReferralSettingsDto
 from app.modules.referrals.invitations import INVITE_TOKEN_LENGTH, ReferralInvitations
 from app.modules.referrals.invite_repository import ReferralInviteRepository
@@ -412,7 +413,9 @@ async def test_pruning_drops_only_unused_links_expired_a_week_ago(
         update(ReferralInvite).where(ReferralInvite.id == spent.id).values(used_at=now)
     )
 
-    await PruneReferralInvitesUseCase(invite_repository, uow).system()
+    await PruneReferralInvitesUseCase(
+        invite_repository, BonusDayApplicationRepository(session), uow
+    ).system()
 
     left = set(await session.scalars(select(ReferralInvite.id)))
     assert long_expired.id not in left

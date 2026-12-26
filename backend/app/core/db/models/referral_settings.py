@@ -40,6 +40,9 @@ class ReferralSettings(BaseSql, TimestampMixin):
     days_require_paid_subscription: Mapped[bool] = mapped_column(
         Boolean(), default=True, server_default="true"
     )
+    auto_apply_bonus_days: Mapped[bool] = mapped_column(
+        Boolean(), default=False, server_default="false"
+    )
     unlimited_reward_days: Mapped[int] = mapped_column(
         default=DEFAULT_UNLIMITED_REWARD_DAYS, server_default=str(DEFAULT_UNLIMITED_REWARD_DAYS)
     )

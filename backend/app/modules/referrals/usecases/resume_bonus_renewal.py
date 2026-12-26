@@ -1,9 +1,7 @@
 from loguru import logger
 
 from app.core.actor import Actor
-from app.core.constants import ZERO_AMOUNT
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Currency, PurchaseType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import (
     NotFoundError,
@@ -11,11 +9,11 @@ from app.core.exceptions import (
 )
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.modules.referrals.bonus_renewal import bonus_renewal
 from app.modules.referrals.dto import ResumeBonusRenewalDto
 from app.modules.referrals.events import BonusDaysRenewalStuckEvent
 from app.modules.referrals.failures import is_infrastructure_error
 from app.modules.subscriptions import (
-    PurchaseSubscriptionDto,
     PurchaseSubscriptionUseCase,
     SubscriptionRepository,
 )
@@ -54,17 +52,12 @@ class ResumeBonusRenewalUseCase(UseCase[ResumeBonusRenewalDto, None]):
                 target = await self._subscription_repository.get_by_id(data.subscription_id)
             subscription = await self._purchase_subscription_use_case(
                 user,
-                PurchaseSubscriptionDto(
-                    user_id=user.id,
-                    plan_snapshot=target.plan_snapshot,
-                    duration_days=data.days,
-                    price_paid=ZERO_AMOUNT,
-                    currency=Currency.USD,
-                    purchase_type=PurchaseType.RENEW,
-                    target_subscription_id=target.id,
-                    idempotency_key=data.idempotency_key,
+                bonus_renewal(
+                    user.id,
+                    target,
+                    data.days,
+                    data.idempotency_key,
                     refuse_disabled_target=False,
-                    exact_days=True,
                 ),
             )
         except Exception as error:
