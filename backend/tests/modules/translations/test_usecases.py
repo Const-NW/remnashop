@@ -26,6 +26,7 @@ from app.modules.translations.usecases import (
     UpdateTranslationUseCase,
 )
 from app.modules.users.dto import UserDto
+from app.modules.users.repository import UserRepository
 from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.telegram_bot import FakeBotSession, use_fake_bot
 from tests.modules.settings.factories import make_bot_commands_sync
@@ -287,9 +288,12 @@ async def test_update_translation_repushes_to_telegram_when_bot_configured(
     await translation_repository.seed_missing(Locale.EN, "command", "start", "Open the main menu")
     await translation_repository.seed_missing(Locale.EN, "command", "paysupport", "Refunds")
     await translation_repository.seed_missing(Locale.EN, "command", "terms", "Terms")
-    await UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())(
-        OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
-    )
+    await UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )(OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret"))
 
     session = use_fake_bot(
         monkeypatch, FakeBotSession({"setMyCommands": True, "deleteMyCommands": True})

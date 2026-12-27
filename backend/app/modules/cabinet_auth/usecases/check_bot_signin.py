@@ -54,7 +54,7 @@ class CheckBotSignInUseCase:
         answer = await self._store.peek_answer(token)
         if answer is None:
             ticket = await self._store.peek(token)
-            if ticket is None or ticket.link_user_id is not None or not ticket.confirm_in_bot:
+            if ticket is None or ticket.link_user_id is not None:
                 raise _expired()
             if not binding_matches(binding, ticket.binding_hash):
                 raise _other_browser()

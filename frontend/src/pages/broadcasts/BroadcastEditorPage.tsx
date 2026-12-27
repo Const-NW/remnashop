@@ -365,11 +365,13 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
                   onLocaleChange={setActiveLocale}
                   botLocales={botLocales}
                   hasMedia={Boolean(broadcast?.media_type)}
+                  savedFormat={baseline.text_format}
                   disabled={!canEdit}
                 >
                   <MediaField
                     broadcast={broadcast}
                     fileName={mediaName}
+                    captionLimited={form.text_format === "HTML"}
                     canSet={can("BROADCASTS_MEDIA_SET")}
                     canDelete={can("BROADCASTS_MEDIA_DELETE")}
                     onChanged={(updated, name) => {

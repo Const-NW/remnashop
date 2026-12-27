@@ -58,6 +58,7 @@ import { usePermissions } from "@entities/user/use-current-user";
 import { CreateGuideDialog } from "@features/connect-guide-create/CreateGuideDialog";
 import { LinkPanelConfigDialog } from "@features/connect-guide-link/LinkPanelConfigDialog";
 import { getErrorMessage } from "@shared/api/http";
+import { downloadJson } from "@shared/lib/download";
 import { randomId } from "@shared/lib/random-string";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
@@ -636,14 +637,7 @@ export function ConnectGuideSettingsPage() {
   };
 
   const handleExport = () => {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(toCatalog(draft), null, 2)], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `connect-guide-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadJson(toCatalog(draft), "connect-guide");
   };
 
   const handleFileChosen = async (file: File) => {

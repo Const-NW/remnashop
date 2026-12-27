@@ -2,15 +2,25 @@ from typing import cast
 
 from dishka import Provider, Scope, alias, provide, provide_all
 
+from app.modules.referrals.bonus_application_repository import BonusDayApplicationRepository
 from app.modules.referrals.bonus_targets import BonusDaysTargets
-from app.modules.referrals.dispatch import AssignReferralRewardsDispatch, BonusRenewalDispatch
+from app.modules.referrals.dispatch import (
+    ApplyBonusDaysDispatch,
+    AssignReferralRewardsDispatch,
+    BonusRenewalDispatch,
+)
 from app.modules.referrals.invitations import ReferralInvitations
 from app.modules.referrals.invite_repository import ReferralInviteRepository
 from app.modules.referrals.repository import ReferralRepository
-from app.modules.referrals.tasks import assign_referral_rewards_task, resume_bonus_renewal_task
+from app.modules.referrals.tasks import (
+    apply_bonus_days_task,
+    assign_referral_rewards_task,
+    resume_bonus_renewal_task,
+)
 from app.modules.referrals.usecases import (
     AdjustUserBonusDaysUseCase,
     AdjustUserPointsUseCase,
+    ApplyBonusDaysUseCase,
     AssignReferralRewardsUseCase,
     AttachInvitedUserUseCase,
     AttachReferralOnRegistrationUseCase,
@@ -37,6 +47,7 @@ from app.modules.referrals.usecases import (
     ResetReferralSettingsUseCase,
     ResumeBonusRenewalUseCase,
     ReverseReferralRewardsUseCase,
+    SweepBonusDayApplicationsUseCase,
     UpdateReferralSettingsUseCase,
 )
 from app.modules.subscriptions import ReferrerLookup
@@ -50,6 +61,7 @@ class ReferralsProvider(Provider):
     referral_invite_repository = provide(ReferralInviteRepository)
     referral_invitations = provide(ReferralInvitations)
     referral_code_redeemer = alias(source=ReferralInvitations, provides=ReferralCodeRedeemer)
+    bonus_day_application_repository = provide(BonusDayApplicationRepository)
     bonus_days_targets = provide(BonusDaysTargets)
     use_cases = provide_all(
         AdjustUserPointsUseCase,
@@ -71,6 +83,8 @@ class ReferralsProvider(Provider):
         ReverseReferralRewardsUseCase,
         GetUserReferralRevenueUseCase,
         RedeemBonusDaysUseCase,
+        ApplyBonusDaysUseCase,
+        SweepBonusDayApplicationsUseCase,
         ListBonusDaysTargetsUseCase,
         ResumeBonusRenewalUseCase,
         AttachInvitedUserUseCase,
@@ -87,6 +101,10 @@ class ReferralsProvider(Provider):
     @provide(scope=Scope.APP)
     def bonus_renewal_dispatch(self) -> BonusRenewalDispatch:
         return cast(BonusRenewalDispatch, resume_bonus_renewal_task)
+
+    @provide(scope=Scope.APP)
+    def apply_bonus_days_dispatch(self) -> ApplyBonusDaysDispatch:
+        return cast(ApplyBonusDaysDispatch, apply_bonus_days_task)
 
     @provide(scope=Scope.APP)
     def assign_referral_rewards_dispatch(self) -> AssignReferralRewardsDispatch:

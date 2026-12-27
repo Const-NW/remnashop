@@ -5,6 +5,7 @@ from app.modules.identity_links.linker import IdentityLinker
 from app.modules.identity_links.merge_tokens import MergeTokenStore
 from app.modules.identity_links.usecases import (
     AnswerTelegramLinkUseCase,
+    CanLinkEmailUseCase,
     CheckTelegramLinkUseCase,
     ConfirmMergeUseCase,
     DescribeTelegramLinkUseCase,
@@ -25,6 +26,7 @@ class IdentityLinksProvider(Provider):
 
     use_cases = provide_all(
         AnswerTelegramLinkUseCase,
+        CanLinkEmailUseCase,
         CheckTelegramLinkUseCase,
         ConfirmMergeUseCase,
         DescribeTelegramLinkUseCase,

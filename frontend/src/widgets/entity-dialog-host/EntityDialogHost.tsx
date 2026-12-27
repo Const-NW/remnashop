@@ -103,7 +103,7 @@ function EntityDialog({ request, onClose }: { request: OpenDialog; onClose: () =
         />
       );
     case "order":
-      return <TransactionDetailsDialog order={entity as TransactionItem} onClose={onClose} />;
+      return <TransactionDetailsDialog order={entity as TransactionItem} onChanged={onChanged} onClose={onClose} />;
     case "subscription":
       return (
         <SubscriptionEditDialog

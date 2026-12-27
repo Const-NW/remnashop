@@ -592,6 +592,7 @@ class UpdateCabinetAuthSettingsDto:
 
 class BotRequirementsDto(BaseDto, TimestampMixin):
     channel_required: bool = False
+    email_required: bool = False
     channel_id: Optional[int] = None
     channel_url: Optional[str] = None
     trial_channel_guard: bool = False
@@ -609,6 +610,7 @@ class UpdateBotRequirementsDto:
     channel_url: Optional[str] = None
     trial_channel_guard: bool
     # None keeps the stored value: older dashboards don't send these
+    email_required: Optional[bool] = None
     trial_captcha_enabled: Optional[bool] = None
     trial_captcha_mode: Optional[CaptchaMode] = None
     revoke_trial_on_channel_leave: bool = False

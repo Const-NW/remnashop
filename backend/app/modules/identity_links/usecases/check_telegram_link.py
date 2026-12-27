@@ -47,7 +47,7 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
         answer = await self._store.peek_answer(data.token)
         if answer is None:
             ticket = await self._store.peek(data.token)
-            if ticket is None or ticket.link_user_id != user.id or not ticket.confirm_in_bot:
+            if ticket is None or ticket.link_user_id != user.id:
                 raise _expired()
             return TelegramLinkCheckDto()
         # another account's request is left for that account

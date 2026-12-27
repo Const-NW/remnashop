@@ -64,6 +64,11 @@ def dispatch() -> _RecordingDispatch:
 
 
 @pytest.fixture
+def apply_dispatch() -> _RecordingDispatch:
+    return _RecordingDispatch()
+
+
+@pytest.fixture
 def attach(
     referral_repository: ReferralRepository,
     user_repository: UserRepository,
@@ -71,6 +76,7 @@ def attach(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     dispatch: _RecordingDispatch,
+    apply_dispatch: _RecordingDispatch,
 ) -> AttachInvitedUserUseCase:
     return AttachInvitedUserUseCase(
         referral_repository,
@@ -79,6 +85,7 @@ def attach(
         uow,
         event_publisher,
         dispatch,
+        apply_dispatch,
     )
 
 
@@ -122,6 +129,34 @@ async def test_attach_creates_the_link_and_rewards_the_invitee_on_request(
     edge = await referral_repository.find_by_referred_id(invitee)
     assert edge is not None and edge.referrer_id == referrer
     assert (await user_repository.find_by_id(invitee)).bonus_days == 5
+
+
+async def test_attach_schedules_auto_apply_of_the_invitee_reward(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    attach: AttachInvitedUserUseCase,
+    apply_dispatch: _RecordingDispatch,
+    owner: UserDto,
+) -> None:
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(enabled=True, invitee_reward_amount=5, auto_apply_bonus_days=True)
+    )
+    referrer = await _user(user_repository, 7003)
+    invitee = await _user(user_repository, 7004)
+
+    await attach(
+        owner,
+        AttachInvitedUserDto(
+            referrer_id=referrer,
+            referred_id=invitee,
+            reassign=False,
+            reward_invitee=True,
+            reward_past_payments=False,
+        ),
+    )
+
+    [call] = apply_dispatch.calls
+    assert (call["user_id"], call["days"]) == (invitee, 5)
 
 
 async def test_attach_moves_a_link_only_with_reassign(

@@ -6,7 +6,7 @@ from typing import Final
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.actor import SyntheticActor
@@ -21,6 +21,7 @@ from app.core.enums import (
     BroadcastMediaType,
     BroadcastRecipientStatus,
     BroadcastStatus,
+    BroadcastTextFormat,
     Locale,
     PromocodeRewardType,
     Role,
@@ -258,6 +259,20 @@ async def test_media_rejects_text_over_caption_limit(
     with pytest.raises(ValidationError) as error:
         await media_use_case(admin, _photo(long_text.id))
     assert error.value.code is ErrorCode.BROADCAST_TEXT_TOO_LONG
+
+
+async def test_media_goes_with_a_long_markdown_text(
+    media_use_case: SetBroadcastMediaUseCase,
+    broadcast_repository: BroadcastRepository,
+    admin: UserDto,
+) -> None:
+    long_text = await _make(
+        broadcast_repository,
+        text_format=BroadcastTextFormat.MARKDOWN,
+        contents={Locale.EN: BroadcastContentDto(text="a" * 5000)},
+    )
+    updated = await media_use_case(admin, _photo(long_text.id))
+    assert updated.media_type is BroadcastMediaType.PHOTO
 
 
 async def test_media_rejects_oversized_photo(
@@ -933,6 +948,56 @@ async def test_recall_cancels_sending_and_kicks(
         BroadcastRecipientStatus.SENT,
         BroadcastRecipientStatus.CANCELED,
     ]
+
+
+async def test_a_failed_broadcast_can_be_recalled(
+    session: AsyncSession,
+    recall_use_case: RecallBroadcastUseCase,
+    recall_dispatch: RecordingDispatch,
+    broadcast_repository: BroadcastRepository,
+    user_repository: UserRepository,
+    admin: UserDto,
+) -> None:
+    failed = await _make(broadcast_repository, BroadcastStatus.FAILED)
+    await set_broadcast(broadcast_repository.session, failed.id, started_at=datetime_now())
+    await _recipients(
+        session,
+        broadcast_repository,
+        user_repository,
+        failed,
+        [BroadcastRecipientStatus.SENT, BroadcastRecipientStatus.FAILED],
+        9445,
+    )
+    await session.execute(
+        update(BroadcastRecipient)
+        .where(BroadcastRecipient.status == BroadcastRecipientStatus.SENT)
+        .values(telegram_message_id=7)
+    )
+    result = await recall_use_case(admin, failed.id)
+    assert result.status is BroadcastStatus.FAILED
+    assert recall_dispatch.messages == [{"broadcast_id": failed.id}]
+
+
+async def test_a_failed_broadcast_with_nothing_sent_keeps_its_retry(
+    session: AsyncSession,
+    recall_use_case: RecallBroadcastUseCase,
+    broadcast_repository: BroadcastRepository,
+    user_repository: UserRepository,
+    admin: UserDto,
+) -> None:
+    failed = await _make(broadcast_repository, BroadcastStatus.FAILED)
+    await set_broadcast(broadcast_repository.session, failed.id, started_at=datetime_now())
+    await _recipients(
+        session,
+        broadcast_repository,
+        user_repository,
+        failed,
+        [BroadcastRecipientStatus.FAILED],
+        9447,
+    )
+    with pytest.raises(ConflictError) as caught:
+        await recall_use_case(admin, failed.id)
+    assert caught.value.code == ErrorCode.BROADCAST_INVALID_STATUS
 
 
 async def test_recall_without_start_refused(

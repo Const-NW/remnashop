@@ -89,6 +89,7 @@ def _save_dto(body: BroadcastRequest) -> SaveBroadcastDto:
         category=body.category,
         audience=body.audience,
         default_locale=body.default_locale,
+        text_format=body.text_format,
         contents=body.contents,
         buttons=body.buttons,
         promocode_id=body.promocode_id,

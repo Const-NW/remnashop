@@ -25,7 +25,6 @@ from app.modules.cabinet_auth.usecases import (
     CabinetOAuthAuthorizeUseCase,
     CabinetOAuthCallbackUseCase,
     DescribeBotSignInUseCase,
-    IssueBotSignInLinkUseCase,
     RequestDeeplinkUseCase,
 )
 
@@ -42,7 +41,6 @@ __all__ = [
     "DescribeBotSignInUseCase",
     "EmailCodeStore",
     "InviteCodesDto",
-    "IssueBotSignInLinkUseCase",
     "RequestDeeplinkUseCase",
     "TelegramProfileDto",
     "assert_code_reached_owner",

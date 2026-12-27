@@ -435,6 +435,7 @@ class UpdateCabinetAuthSettingsRequest(BaseModel):
 
 class BotRequirementsResponse(ResponseModel):
     channel_required: bool
+    email_required: bool
     channel_id: Optional[int]
     channel_url: Optional[str]
     trial_channel_guard: bool
@@ -478,6 +479,7 @@ class UpdateTelegramChannelRequest(BaseModel):
 class UpdateBotRequirementsRequest(UpdateTelegramChannelRequest):
     # an omitted channel_id or channel_url keeps the saved one
     channel_required: bool = False
+    email_required: Optional[bool] = None
     trial_channel_guard: bool = False
     trial_captcha_enabled: Optional[bool] = None
     trial_captcha_mode: Optional[CaptchaMode] = None

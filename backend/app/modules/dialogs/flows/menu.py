@@ -24,6 +24,7 @@ def register_menu_metadata() -> None:
         "legal_documents",
         "show_connect_problem",
         "saved_methods",
+        "link_email",
     ):
         catalog.register_action_key(key)
 
@@ -91,6 +92,7 @@ def register_menu_metadata() -> None:
     catalog.register_condition(
         "has_saved_methods", lambda data: bool(data.get("has_saved_methods"))
     )
+    catalog.register_condition("can_link_email", lambda data: bool(data.get("can_link_email")))
     catalog.register_condition(
         "cabinet_available", lambda data: bool(data.get("cabinet_available"))
     )
@@ -282,6 +284,16 @@ def register_menu_metadata() -> None:
                     link_type=ButtonLinkType.WEB_APP,
                     url_value="${cabinet_url}",
                     visibility_condition="cabinet_available",
+                ),
+                catalog.CatalogButton(
+                    key="link_email",
+                    text_key="btn-menu.link-email",
+                    row=8,
+                    column=0,
+                    link_type=ButtonLinkType.ACTION,
+                    action_key="link_email",
+                    visibility_condition="can_link_email",
+                    hidden=True,
                 ),
             ),
         )

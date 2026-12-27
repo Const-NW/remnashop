@@ -32,6 +32,12 @@ class Purchase(StatesGroup):
     NEW_CHOICE = State()
 
 
+class LinkEmail(StatesGroup):
+    INPUT = State()
+    CODE = State()
+    TAKEN = State()
+
+
 class SavedMethods(StatesGroup):
     LIST = State()
     CONFIRM_REMOVE = State()

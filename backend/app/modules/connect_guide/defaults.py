@@ -98,6 +98,34 @@ def _happ(store: str) -> ConnectApp:
     return _app("happ", "Happ", store, f"happ://add/{_LINK}", featured=True)
 
 
+def _happ_tv(store: str) -> ConnectApp:
+    app = _happ(store)
+    return app.model_copy(
+        update={
+            "steps": [
+                app.steps[0],
+                # no deep link: it would open Happ on the phone the guide is read on
+                ConnectStep(
+                    title=_text("Добавьте подписку", "Add the subscription"),
+                    body=_text(
+                        "Скопируйте ссылку и вставьте её в Happ на телевизоре или отсканируйте "
+                        "QR-код с телевизора в Happ на телефоне.",
+                        "Copy the link and paste it into Happ on the TV, or scan the QR code "
+                        "on the TV with Happ on your phone.",
+                    ),
+                    icon="plus",
+                    buttons=[
+                        CopyLinkButton(
+                            kind="copy_link", label=_text("Скопировать ссылку", "Copy link")
+                        )
+                    ],
+                ),
+                app.steps[2],
+            ]
+        }
+    )
+
+
 def _rabbithole(*, apple_tv: bool = False) -> ConnectApp:
     app = _app("rabbithole", "RabbitHole", _RABBITHOLE_APPLE, f"rabbithole://add/{_LINK}")
     if not apple_tv:
@@ -171,7 +199,7 @@ DEFAULT_CATALOG: Final[ConnectCatalog] = ConnectCatalog(
                 f"flclashx://install-config?url={_LINK}",
             ),
         ),
-        _platform("androidtv", _happ(_HAPP_GOOGLE)),
-        _platform("appletv", _happ(_HAPP_APPLE_TV), _rabbithole(apple_tv=True)),
+        _platform("androidtv", _happ_tv(_HAPP_GOOGLE)),
+        _platform("appletv", _happ_tv(_HAPP_APPLE_TV), _rabbithole(apple_tv=True)),
     ]
 )

@@ -760,6 +760,11 @@ class UserRepository:
         )
         return result.scalar_one_or_none() is not None
 
+    async def clear_bot_blocked(self) -> None:
+        await self.session.execute(
+            update(User).where(User.is_bot_blocked.is_(True)).values(is_bot_blocked=False)
+        )
+
     async def count_email_undeliverable_since(self, since: datetime) -> int:
         count = await self.session.scalar(
             select(func.count()).select_from(User).where(User.email_undeliverable_at >= since)

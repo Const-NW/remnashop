@@ -51,6 +51,7 @@ _DUPLICATED_COLUMNS: Final[tuple[str, ...]] = (
     "category",
     "audience",
     "default_locale",
+    "text_format",
     "contents",
     "buttons",
     "promocode_id",
@@ -112,6 +113,7 @@ class BroadcastRepository:
             "promocode_id": data.promocode_id,
             "post_to_channel": data.post_to_channel,
             "delivery": data.delivery,
+            "text_format": data.text_format,
             "email_fallback": data.email_fallback,
             "email_contents": {
                 locale.value: content.model_dump(mode="json")
@@ -295,6 +297,9 @@ class BroadcastRepository:
     ) -> None:
         await self._write(broadcast_id, {"status": status, "completed_at": completed_at})
 
+    async def add_to_total(self, broadcast_id: int, count: int) -> None:
+        await self._write(broadcast_id, {"total_count": Broadcast.total_count + count})
+
     async def cancel_scheduled(self, broadcast_id: int, completed_at: datetime) -> None:
         await self._write(
             broadcast_id,
@@ -386,8 +391,9 @@ class BroadcastRepository:
     async def list_failed_since(self, since: datetime) -> builtins.list[BroadcastDto]:
         rows = await self.session.scalars(
             select(Broadcast)
-            .where(Broadcast.status == BroadcastStatus.FAILED, Broadcast.updated_at >= since)
-            .order_by(Broadcast.updated_at.desc())
+            # a recall touches updated_at, not the time of the failure
+            .where(Broadcast.status == BroadcastStatus.FAILED, Broadcast.completed_at >= since)
+            .order_by(Broadcast.completed_at.desc())
         )
         return [self._to_dto(row) for row in rows]
 

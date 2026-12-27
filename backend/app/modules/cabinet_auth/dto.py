@@ -46,8 +46,6 @@ class StartTicketDto:
     link_user_id: Optional[int] = None
     # hash of the cookie given to the browser that asked for a sign-in link
     binding_hash: Optional[str] = None
-    # the bot asks to confirm and the cabinet tab that asked finishes it
-    confirm_in_bot: bool = False
     # who asked to sign in, shown in the bot's confirm
     requester_ip: Optional[str] = None
     requester_device: Optional[str] = None
@@ -70,18 +68,6 @@ class BotSignInRequestDto:
     ip: str
     # None: an unknown browser
     device: Optional[str]
-
-
-@dataclass(frozen=True, kw_only=True)
-class BotSignInGrantDto:
-    profile: TelegramProfileDto
-    codes: InviteCodesDto
-    binding_hash: Optional[str] = None
-
-
-@dataclass(frozen=True, kw_only=True)
-class BotSignInLinkDto:
-    url: str
 
 
 @dataclass(frozen=True, kw_only=True)

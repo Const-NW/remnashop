@@ -182,7 +182,7 @@ async def verify_email_code(
     uow: UnitOfWork,
     email: str,
     code: str,
-    client_ip: str,
+    client_ip: Optional[str],
     *,
     budget: Optional[str] = None,
     known_device: bool = False,

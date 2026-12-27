@@ -16,7 +16,7 @@ from app.core.utils.time import datetime_now
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.eligibility import subscription_owner
 from app.modules.subscriptions.events import SubscriptionExpiredEvent
-from app.modules.subscriptions.panel import restore, revert_panel_to_owner
+from app.modules.subscriptions.panel import push_out_of_grace, restore, revert_panel_to_owner
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserRepository
 
@@ -88,17 +88,10 @@ class EndGraceUseCase(UseCase[int, None]):
             return
         if stale:
             # the grace end is recorded either way; the next sync or push sets it right
-            try:
-                await self._remnawave_sdk.users.update_user(
-                    restore(current, grace=settings, left_grace=settings)
-                )
-            except Exception:
-                logger.exception(f"Failed to put subscription '{data}' back after its grace end")
-                async with self._uow:
-                    # the minute cron pushes it again
-                    await self._subscription_repository.mark_panel_restore_due(data, datetime_now())
-                return
-            logger.info(f"Subscription '{data}' left grace while its end was being pushed")
+            if await push_out_of_grace(
+                self._remnawave_sdk, self._subscription_repository, self._uow, current, settings
+            ):
+                logger.info(f"Subscription '{data}' left grace while its end was being pushed")
             return
         logger.info(f"Grace of subscription '{data}' ended")
 

@@ -1,9 +1,13 @@
 from datetime import timedelta
+from typing import Any, Optional
+from uuid import UUID, uuid4
 
+import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.event_outbox import EventOutboxEntry
+from app.core.db.uow import UnitOfWork
 from app.core.dto import RecentCountsDto
 from app.core.enums import TransactionStatus
 from app.core.events import EventCategory
@@ -11,6 +15,7 @@ from app.core.utils.time import datetime_now
 from app.modules.email import record_smtp_failure
 from app.modules.event_log import EventOutboxRepository
 from app.modules.overview.dto import AttentionKind
+from app.modules.overview.events import SystemHealthRestoredEvent
 from app.modules.overview.system_health import (
     ALERT_AFTER_CHECKS,
     GATEWAY_FAILED_SPIKE,
@@ -24,12 +29,16 @@ from app.modules.overview.system_health import (
     read_surge_problems,
     surge_problem,
 )
+from app.modules.overview.usecases import CheckSystemHealthUseCase, check_system_health
+from app.modules.plans import PlanRepository
+from app.modules.plans.dto import PlanSquadsDto, UpdatePlanDto
 from app.modules.subscriptions import SubscriptionStatsRepository
 from app.modules.transactions import TransactionStatsRepository
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users import UserStatsRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.panel_squads import FixedPanelSquads
 from tests.modules.overview.test_usecases import _paid_order_dto
 
 _WORKER = HealthProblem(kind=AttentionKind.PROCESS_DOWN, subject="worker")
@@ -155,3 +164,78 @@ async def test_surge_counts_customer_sign_ups_of_the_last_hour(
     )
 
     assert problems == [HealthProblem(kind=AttentionKind.SIGNUP_SURGE, value=floor)]
+
+
+class _Outbox:
+    def __init__(self) -> None:
+        self.events: list[Any] = []
+
+    async def publish(self, event: Any) -> None:
+        self.events.append(event)
+
+
+class _Deliver:
+    def __init__(self) -> None:
+        self.sent: list[Any] = []
+
+    async def system(self, data: Any) -> None:
+        self.sent.append(data)
+
+
+async def test_a_plan_off_sale_for_its_squads_is_reported_once_and_survives_a_panel_outage(
+    session: AsyncSession,
+    redis: Redis,
+    _clean_redis: None,
+    uow: UnitOfWork,
+    plan_repository: PlanRepository,
+    plan_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def _healthy(redis: Redis) -> list[HealthProblem]:
+        return []
+
+    monkeypatch.setattr(check_system_health, "read_health_problems", _healthy)
+    squad = uuid4()
+    async with uow:
+        await plan_repository.update_squads(
+            plan_id, PlanSquadsDto(internal_squads=[squad], external_squad=None)
+        )
+        await plan_repository.update(UpdatePlanDto(plan_id=plan_id, is_active=True))
+    outbox, deliver = _Outbox(), _Deliver()
+
+    async def _check(known: Optional[frozenset[UUID]], times: int) -> None:
+        use_case = CheckSystemHealthUseCase(
+            redis,
+            uow,
+            outbox,
+            deliver,  # type: ignore[arg-type]
+            EventOutboxRepository(session),
+            TransactionStatsRepository(session),
+            UserStatsRepository(session),
+            SubscriptionStatsRepository(session),
+            plan_repository,
+            FixedPanelSquads(known),
+        )
+        for _ in range(times):
+            await use_case.system()
+
+    # an unreadable panel says nothing about the squads
+    await _check(None, 5)
+    assert deliver.sent == []
+
+    await _check(frozenset(), ALERT_AFTER_CHECKS[AttentionKind.PLAN_SQUADS_MISSING] + 2)
+    assert [d.payload for d in deliver.sent] == [
+        {"kind": "plan_squads_missing", "subject": "Overview Test Plan", "value": 1}
+    ]
+
+    await _check(None, RESTORE_AFTER_CHECKS + 1)
+    assert len(deliver.sent) == 1
+
+    await _check(frozenset({squad}), RESTORE_AFTER_CHECKS)
+    assert len(deliver.sent) == 2
+    restored = outbox.events[-1]
+    assert isinstance(restored, SystemHealthRestoredEvent)
+    assert (restored.kind, restored.subject) == (
+        AttentionKind.PLAN_SQUADS_MISSING,
+        "Overview Test Plan",
+    )

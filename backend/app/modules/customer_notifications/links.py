@@ -1,9 +1,16 @@
 from typing import Any, Final, Mapping, Optional
 
 from app.modules.account_merge import AccountsMergedEvent
+from app.modules.antifraud import AntifraudPenaltyAppliedEvent
 from app.modules.cabinet_auth import CabinetNewDeviceSignInEvent
 from app.modules.customer_notifications.waitlist import PAYMENTS_RESTORED
 from app.modules.promocodes import PromocodeDiscountExpiringEvent
+from app.modules.recurring_payments import (
+    RecurringPaymentExhaustedEvent,
+    RecurringPaymentFailedEvent,
+    RecurringPaymentPausedEvent,
+    RecurringPaymentUpcomingEvent,
+)
 from app.modules.referrals import (
     InviteeRewardIssuedEvent,
     ReferralAttachedEvent,
@@ -35,6 +42,7 @@ from app.modules.transactions import (
 # where a push or a feed item takes the customer, relative to the cabinet
 _FIXED: Final[dict[str, str]] = {
     CabinetNewDeviceSignInEvent.__name__: "/profile?signout=others",
+    AntifraudPenaltyAppliedEvent.__name__: "/profile?support=1",
     AccountsMergedEvent.__name__: "/profile?support=1",
     ReferralRewardIssuedEvent.__name__: "/invite/friends",
     ReferralAttachedEvent.__name__: "/invite/friends",
@@ -52,6 +60,9 @@ _SUBSCRIPTION: Final[frozenset[str]] = frozenset(
         SubscriptionGrantedEvent,
         TorrentBlockerReportEvent,
         SubscriptionSwitchOffEvent,
+        RecurringPaymentUpcomingEvent,
+        # may be paid already, or the charge's outcome unknown: no shortcut to paying again
+        RecurringPaymentPausedEvent,
     )
 )
 _RENEW: Final[frozenset[str]] = frozenset(
@@ -64,6 +75,8 @@ _RENEW: Final[frozenset[str]] = frozenset(
         SubscriptionExpiredAgoEvent,
         SubscriptionTrafficLimitedEvent,
         SubscriptionTrafficThresholdEvent,
+        RecurringPaymentFailedEvent,
+        RecurringPaymentExhaustedEvent,
     )
 )
 _REFUNDS: Final[frozenset[str]] = frozenset(

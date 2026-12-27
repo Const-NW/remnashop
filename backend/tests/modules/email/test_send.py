@@ -171,6 +171,21 @@ async def test_sender_uses_tls_flags(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls["hostname"] == "smtp.example.com" and calls["to"] == "a@b.c"
 
 
+async def test_sender_without_a_password_does_not_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict[str, Any] = {}
+
+    async def fake_send(message: Any, **kwargs: Any) -> None:
+        calls.update(kwargs)
+
+    monkeypatch.setattr("app.modules.email.sender.aiosmtplib.send", fake_send)
+    await SmtpSender().send(
+        _CONFIGURED.model_copy(update={"password": None}).profile(bulk=False),
+        EmailMessageDto(to="a@b.c", subject="s", text="t", html="<p>t</p>"),
+    )
+
+    assert calls["username"] is None and calls["password"] is None
+
+
 # without an inline disposition Gmail lists the logo as a "noname" attachment
 async def test_inline_images_are_inline(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[Any] = []

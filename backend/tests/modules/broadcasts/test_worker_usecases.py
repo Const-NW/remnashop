@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import httpx
 import pytest
@@ -25,6 +25,7 @@ from app.core.enums import (
     BroadcastMediaType,
     BroadcastRecipientStatus,
     BroadcastStatus,
+    BroadcastTextFormat,
     Locale,
     PromocodeRewardType,
 )
@@ -183,6 +184,7 @@ def make_deliver(
     promocode_repository: PromocodeRepository,
     media_config: AppConfig,
     deliver_dispatch: RecordingDispatch,
+    email_dispatch: RecordingDispatch,
     recall_dispatch: RecordingDispatch,
     uow: UnitOfWork,
     publisher: RecordingPublisher,
@@ -199,6 +201,7 @@ def make_deliver(
             telegram,
             media_config,
             deliver_dispatch,
+            email_dispatch,
             recall_dispatch,
             uow,
             publisher,
@@ -449,7 +452,7 @@ async def test_deliver_marks_outcomes_and_completes(
     publisher: RecordingPublisher,
     with_token: None,
 ) -> None:
-    ids = await _customers(session, user_repository, 9650, 3)
+    ids = await _customers(session, user_repository, 9650, 4)
     broadcast = await _sending(broadcast_repository, ids)
     telegram = MockTelegram(
         _by_chat(
@@ -457,6 +460,7 @@ async def test_deliver_marks_outcomes_and_completes(
                 9650: httpx.Response(200, json={"ok": True, "result": message_result(7)}),
                 9651: _error(403, "Forbidden: bot was blocked by the user"),
                 9652: _error(400, "Bad Request: chat not found"),
+                9653: _error(400, "Bad Request: message is too long"),
             }
         )
     )
@@ -469,20 +473,69 @@ async def test_deliver_marks_outcomes_and_completes(
     assert await _statuses(session, broadcast.id) == [
         BroadcastRecipientStatus.SENT,
         BroadcastRecipientStatus.BLOCKED,
+        BroadcastRecipientStatus.BLOCKED,
         BroadcastRecipientStatus.FAILED,
     ]
     assert (await _recipients(session, broadcast.id))[0].telegram_message_id == 7
     after = await broadcast_repository.get_by_id(broadcast.id)
     assert after.status is BroadcastStatus.COMPLETED
     assert after.completed_at is not None
-    assert (after.sent_count, after.blocked_count, after.failed_count) == (1, 1, 1)
+    assert (after.sent_count, after.blocked_count, after.failed_count) == (1, 2, 1)
     assert _published(publisher) == [
         _strip(BotBlockedByUserEvent(user_id=ids[1])),
-        _strip(BroadcastCompletedEvent(broadcast_id=broadcast.id, sent=1, failed=1, blocked=1)),
+        _strip(BotBlockedByUserEvent(user_id=ids[2])),
+        _strip(BroadcastCompletedEvent(broadcast_id=broadcast.id, sent=1, failed=1, blocked=2)),
     ]
-    assert len(telegram.requests) == 3
-    blocked = await user_repository.find_by_id(ids[1])
-    assert blocked is not None and blocked.is_bot_blocked is True
+    assert len(telegram.requests) == 4
+    for unreachable in ids[1:3]:
+        blocked = await user_repository.find_by_id(unreachable)
+        assert blocked is not None and blocked.is_bot_blocked is True
+
+
+@pytest.mark.parametrize("email_fallback", [True, False])
+async def test_a_customer_telegram_refuses_gets_the_fallback_email(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    make_deliver: Callable[[MockTelegram], DeliverBroadcastBatchUseCase],
+    email_dispatch: RecordingDispatch,
+    with_token: None,
+    email_fallback: bool,
+) -> None:
+    ids = [
+        await make_customer(user_repository, session, telegram_id=9660 + i, email=email)
+        for i, email in enumerate(["ok@x.example", "refused@x.example", None])
+    ]
+    broadcast = await _sending(broadcast_repository, ids, email_fallback=email_fallback)
+    refused = _error(403, "Forbidden: bot was blocked by the user")
+    ok = httpx.Response(200, json={"ok": True, "result": message_result(7)})
+    deliver = make_deliver(MockTelegram(_by_chat({9660: ok, 9661: refused, 9662: refused})))
+
+    await deliver.system(broadcast.id)
+    await deliver.system(broadcast.id)
+
+    emails = [r for r in await _recipients(session, broadcast.id) if r.channel == "EMAIL"]
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    if not email_fallback:
+        assert emails == []
+        assert after.status is BroadcastStatus.COMPLETED
+        assert email_dispatch.messages == []
+        return
+    assert [(r.user_id, r.status) for r in emails] == [(ids[1], BroadcastRecipientStatus.PENDING)]
+    assert after.status is BroadcastStatus.SENDING
+    assert after.total_count == 4
+    assert email_dispatch.messages == [{"broadcast_id": broadcast.id}]
+
+    # the email goes out: nobody is queued twice, the broadcast completes
+    await BroadcastRecipientRepository(session).mark_recipient(
+        emails[0].id, BroadcastRecipientStatus.SENT
+    )
+    await deliver.system(broadcast.id)
+
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    assert after.status is BroadcastStatus.COMPLETED
+    assert (after.total_count, after.sent_count, after.blocked_count) == (4, 2, 2)
+    assert len(email_dispatch.messages) == 1
 
 
 async def test_deliver_records_a_group_in_one_transaction(
@@ -647,6 +700,87 @@ async def test_deliver_uploads_media_once(
     assert await _statuses(session, broadcast.id) == [BroadcastRecipientStatus.SENT] * 3
     after = await broadcast_repository.get_by_id(broadcast.id)
     assert after.media_file_id == "F"
+
+
+async def test_deliver_uploads_rich_media_once(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    media_config: AppConfig,
+    make_deliver: Callable[[MockTelegram], DeliverBroadcastBatchUseCase],
+    with_token: None,
+) -> None:
+    ids = await _customers(session, user_repository, 9695, 2)
+    broadcast = await _sending(broadcast_repository, ids)
+    await set_broadcast(session, broadcast.id, text_format=BroadcastTextFormat.MARKDOWN)
+    await _photo(broadcast_repository, broadcast.id)
+    _store_jpeg(media_config.media_dir, broadcast.id)
+    block = {"type": "photo", "photo": [{"file_id": "F"}]}
+    result = message_result(1, rich_message={"blocks": [block]})
+    telegram = MockTelegram(lambda _: httpx.Response(200, json={"ok": True, "result": result}))
+
+    await make_deliver(telegram).system(broadcast.id)
+
+    assert [r.method for r in telegram.requests] == ["sendRichMessage"] * 2
+    sources = [r.params["rich_message"]["media"][0]["media"]["media"] for r in telegram.requests]
+    assert sources == ["attach://media_file", "F"]
+    assert await _statuses(session, broadcast.id) == [BroadcastRecipientStatus.SENT] * 2
+
+
+_REFUSED_TEXT: Final[str] = "Bad Request: RICH_MESSAGE_PHOTO_NO_MEDIA_FOUND"
+
+
+@pytest.mark.parametrize("with_media", [False, True])
+async def test_deliver_stops_when_telegram_refuses_the_text(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    media_config: AppConfig,
+    make_deliver: Callable[[MockTelegram], DeliverBroadcastBatchUseCase],
+    deliver_dispatch: RecordingDispatch,
+    publisher: RecordingPublisher,
+    with_token: None,
+    with_media: bool,
+) -> None:
+    ids = await _customers(session, user_repository, 9500, 60)
+    broadcast = await _sending(broadcast_repository, ids)
+    await set_broadcast(session, broadcast.id, text_format=BroadcastTextFormat.MARKDOWN)
+    if with_media:
+        await _photo(broadcast_repository, broadcast.id)
+        _store_jpeg(media_config.media_dir, broadcast.id)
+    telegram = MockTelegram(lambda _: _error(400, _REFUSED_TEXT))
+
+    await make_deliver(telegram).system(broadcast.id)
+
+    assert len(telegram.requests) < 60
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    assert after.status is BroadcastStatus.FAILED
+    assert after.failed_count == 60
+    error = f"Telegram refuses the text: {_REFUSED_TEXT}"
+    assert _published(publisher) == [
+        _strip(BroadcastFailedEvent(broadcast_id=broadcast.id, error=error))
+    ]
+    assert deliver_dispatch.messages == []
+
+
+async def test_deliver_goes_on_when_only_some_texts_are_refused(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    make_deliver: Callable[[MockTelegram], DeliverBroadcastBatchUseCase],
+    with_token: None,
+) -> None:
+    ids = await _customers(session, user_repository, 9500, 60)
+    broadcast = await _sending(broadcast_repository, ids)
+    telegram = MockTelegram(
+        lambda r: _error(400, _REFUSED_TEXT) if r.params["chat_id"] % 2 else ok_response(r)
+    )
+
+    await make_deliver(telegram).system(broadcast.id)
+
+    assert len(telegram.requests) == 60
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    assert after.status is BroadcastStatus.SENDING
 
 
 async def test_deliver_without_token_fails_broadcast(

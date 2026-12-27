@@ -146,6 +146,8 @@ btn-menu =
     .legal-icon = 📄
     .saved-methods = Saved payment methods
     .saved-methods-icon = 💳
+    .link-email = Link email
+    .link-email-icon = 📧
 
 btn-legal =
     .OFFER = Public offer
@@ -688,6 +690,46 @@ ntf-referrals =
     .link-limit = ❌ You can’t have more active links. You can create a new one once one of the current links is used or expires.
     .link-invalid = ⚠️ This invitation link is no longer valid: it was already used or has expired.
 
+msg-link-email-input =
+    <b>📧 Link your email</b>
+
+    Send your email address as a message, and we’ll send a code to it.
+
+    <i>With an email you can sign in to the web cabinet even if you lose access to Telegram.</i>
+msg-link-email-required =
+    <b>📧 Link your email</b>
+
+    To keep using the bot, send your email address as a message and we’ll send a code to it.
+
+    <i>With an email you can sign in to the web cabinet even if you lose access to Telegram.</i>
+msg-link-email-code =
+    <b>📧 Enter the code</b>
+
+    Send the code from the email sent to <b>{ $email }</b> as a message. It is valid for 10 minutes.
+
+    <i>No email? Check the spam folder and the address. You can request a new code in a minute.</i>
+msg-link-email-taken =
+    <b>📧 This email is already in use</b>
+
+    <b>{ $email }</b> is linked to another account of yours. To merge the accounts, open your profile in the web cabinet and link this email there.
+
+btn-link-email =
+    .change = Use another address
+    .change-icon = ✏️
+    .cabinet = Open the web cabinet
+    .cabinet-icon = 🌐
+
+ntf-link-email =
+    .linked = ✅ Email linked. You can now sign in to the web cabinet with it.
+    .already-linked = ✅ Your account already has an email linked.
+    .invalid-email = ❌ That doesn't look like an email address. Check it and send it again.
+    .domain-not-allowed = ❌ Emails on this domain can’t be linked. Use another address.
+    .code-invalid = ❌ Wrong code. Check it and send it again.
+    .code-expired = ⏳ The code is no longer valid. Request a new one.
+    .too-many-attempts = ⏳ Too many attempts. Try again in 10 minutes.
+    .unavailable = ❌ Linking an email isn’t available right now.
+    .failed = ❌ Couldn’t link this email. Use another address or contact support.
+
 ntf-promocode =
     .not-found = ❌ Promocode not found.
     .expired = ❌ This promocode has expired.
@@ -781,7 +823,6 @@ btn-requirements =
     .check-icon = ✅
 
 ntf-cabinet-login =
-    .link = Tap the button to sign in to the web cabinet. The link works once and expires in 5 minutes.
     .expired = ⚠️ This sign-in link has expired. Request a new one in the cabinet.
     .unavailable = ⚠️ Signing in to the cabinet with Telegram is unavailable right now. Try again later or use another sign-in method.
     .confirm-title = 🔐 Sign-in request
@@ -794,8 +835,6 @@ ntf-cabinet-login =
     .declined = ❌ Sign-in canceled
 
 btn-cabinet-login =
-    .open = Sign in to the cabinet
-    .open-icon = 🌐
     .confirm = Sign in
     .confirm-icon = ✅
     .decline = Cancel

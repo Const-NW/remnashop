@@ -70,7 +70,8 @@ from app.modules.settings.usecases import (
     update_bot_commands,
 )
 from app.modules.translations.repository import TranslationRepository
-from app.modules.users.dto import UserDto
+from app.modules.users.dto import CreateUserDto, UserDto
+from app.modules.users.repository import UserRepository
 from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.telegram_bot import FakeBotSession, use_fake_bot
 from tests.modules.settings.factories import SHOP_SETTINGS_FIELDS, make_bot_commands_sync
@@ -108,7 +109,12 @@ async def test_owner_can_view_and_update_bot_settings(
     settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
     get_use_case = GetBotSettingsUseCase(settings_repository, uow)
-    update_use_case = UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())
+    update_use_case = UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
 
     settings = await get_use_case(OWNER)
     assert not settings.is_configured
@@ -122,7 +128,12 @@ async def test_owner_can_view_and_update_bot_settings(
 async def test_a_new_token_drops_the_reported_username(
     settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
-    update_use_case = UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())
+    update_use_case = UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
     await update_use_case(OWNER, UpdateBotSettingsDto(token="123:abcdef"))
     async with uow:
         await settings_repository.set_bot_username("shop_bot")
@@ -146,9 +157,12 @@ async def test_bot_status_is_unconfigured_without_a_token(
 async def test_bot_status_is_running_when_telegram_reports_a_webhook(
     settings_repository: SettingsRepository, uow: UnitOfWork, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())(
-        OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
-    )
+    await UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )(OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret"))
 
     async def _fake_fetch(token: str, proxy: Optional[str]) -> BotStatusDto:
         assert token == "123:abcdef"
@@ -221,9 +235,12 @@ async def test_remove_bot_proxy_clears_it(
 async def test_bot_status_goes_through_the_stored_proxy(
     settings_repository: SettingsRepository, uow: UnitOfWork, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())(
-        OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
-    )
+    await UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )(OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret"))
     await SetBotProxyUseCase(settings_repository, uow, RecordingEventPublisher())(
         OWNER, SetBotProxyDto(proxy_url="http://proxy.example:3128")
     )
@@ -247,9 +264,12 @@ async def test_bot_status_is_not_running_while_telegram_reports_an_error(
 ) -> None:
     # A configured token whose webhook Telegram cannot reach is exactly the
     # case the badge has to tell apart from "configured".
-    await UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())(
-        OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
-    )
+    await UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )(OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret"))
 
     async def _failing_fetch(token: str, proxy: Optional[str]) -> BotStatusDto:
         return BotStatusDto(
@@ -282,10 +302,40 @@ async def test_regular_user_cannot_view_bot_settings(
 async def test_regular_user_cannot_update_bot_settings(
     settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
-    update_use_case = UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())
+    update_use_case = UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
 
     with pytest.raises(PermissionDeniedError):
         await update_use_case(REGULAR_USER, UpdateBotSettingsDto(token="123:abcdef"))
+
+
+@pytest.mark.parametrize(
+    ("token", "still_blocked"),
+    [("456:other", False), ("123:reissued", True), (None, True)],
+    ids=["another bot", "reissued token", "token untouched"],
+)
+async def test_bot_blocked_marks_go_with_the_bot(
+    settings_repository: SettingsRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    token: Optional[str],
+    still_blocked: bool,
+) -> None:
+    update_use_case = UpdateBotSettingsUseCase(
+        settings_repository, user_repository, uow, RecordingEventPublisher()
+    )
+    await update_use_case(OWNER, UpdateBotSettingsDto(token="123:abcdef"))
+    user = await user_repository.create(CreateUserDto(name="c", telegram_id=7790))
+    await user_repository.set_bot_blocked(user.id, True)
+
+    await update_use_case(OWNER, UpdateBotSettingsDto(token=token, drop_pending_updates=True))
+
+    loaded = await user_repository.find_by_id(user.id)
+    assert loaded is not None and loaded.is_bot_blocked is still_blocked
 
 
 async def test_owner_can_view_and_update_shop_settings(
@@ -757,7 +807,10 @@ async def test_update_bot_commands_pushes_once_per_locale_plus_default(
     await translation_repository.seed_missing(Locale.RU, "command", "terms", "Документы")
 
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -802,7 +855,10 @@ async def test_update_bot_commands_resolves_distinct_text_per_locale(
     await translation_repository.seed_missing(Locale.RU, "command", "terms", "Документы")
 
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -839,7 +895,10 @@ async def test_update_bot_commands_reports_sync_failure_when_locale_file_missing
     # an active `ru` locale with no row for the key
 
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -880,7 +939,10 @@ async def test_update_bot_commands_excludes_disabled_from_telegram_push(
         monkeypatch.setattr(module, "BOT_COMMANDS", commands)
 
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -918,7 +980,10 @@ async def test_update_bot_commands_reports_telegram_sync_failure_on_missing_tran
     )
 
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -943,7 +1008,10 @@ async def test_update_bot_commands_reports_telegram_sync_success(
     uow: UnitOfWork,
 ) -> None:
     settings_use_case = UpdateBotSettingsUseCase(
-        settings_repository, uow, RecordingEventPublisher()
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
     )
     await settings_use_case(
         OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
@@ -970,7 +1038,12 @@ async def test_update_bot_commands_reports_telegram_sync_success(
 async def test_admin_with_only_bot_commands_permission_cannot_update_bot_settings(
     settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
-    update_use_case = UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())
+    update_use_case = UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
     limited_admin = UserDto(
         id=99,
         login="limited",
@@ -1621,9 +1694,9 @@ async def test_bot_token_change_is_audited_without_its_value(
 ) -> None:
     publisher = RecordingEventPublisher()
 
-    await UpdateBotSettingsUseCase(settings_repository, uow, publisher)(
-        OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret")
-    )
+    await UpdateBotSettingsUseCase(
+        settings_repository, UserRepository(settings_repository.session), uow, publisher
+    )(OWNER, UpdateBotSettingsDto(token="123:abcdef", secret_token="webhook-secret"))
 
     [event] = publisher.events
     assert isinstance(event, BotSettingsChangedEvent)
@@ -1634,7 +1707,12 @@ async def test_bot_token_change_is_audited_without_its_value(
 async def test_saving_a_token_generates_the_webhook_secret_once(
     settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
-    use_case = UpdateBotSettingsUseCase(settings_repository, uow, RecordingEventPublisher())
+    use_case = UpdateBotSettingsUseCase(
+        settings_repository,
+        UserRepository(settings_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
 
     first = await use_case(OWNER, UpdateBotSettingsDto(token="123:abcdef"))
     second = await use_case(OWNER, UpdateBotSettingsDto(token="456:ghijkl"))

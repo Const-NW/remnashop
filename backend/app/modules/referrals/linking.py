@@ -1,11 +1,15 @@
 from decimal import Decimal
+from functools import partial
 from typing import Optional
+from uuid import uuid4
 
 from app.core.actor import Actor
+from app.core.db.uow import UnitOfWork
 from app.core.enums import PurchaseType, ReferralRewardType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.ports import EventPublisher
+from app.modules.referrals.dispatch import ApplyBonusDaysDispatch
 from app.modules.referrals.dto import (
     AssignReferralRewardsDto,
     InvitedUserLinkDto,
@@ -40,9 +44,26 @@ async def edge_level(repository: ReferralRepository, referrer_id: int, max_level
     return min(parent_edge.level + 1, max_level)
 
 
+async def schedule_auto_apply(
+    uow: UnitOfWork,
+    dispatch: ApplyBonusDaysDispatch,
+    settings: ReferralSettingsDto,
+    user_id: int,
+    days: int,
+) -> None:
+    """Called in the credit's transaction; a lost message leaves the days on the balance."""
+    if not settings.auto_apply_bonus_days:
+        return
+    await uow.after_commit(
+        partial(dispatch.kiq, user_id=user_id, days=days, idempotency_key=str(uuid4()))
+    )
+
+
 async def reward_invitee(
     user_repository: UserRepository,
     event_publisher: EventPublisher,
+    uow: UnitOfWork,
+    dispatch: ApplyBonusDaysDispatch,
     user: UserDto,
     settings: ReferralSettingsDto,
 ) -> None:
@@ -52,6 +73,7 @@ async def reward_invitee(
     if settings.invitee_reward_type is ReferralRewardType.EXTRA_DAYS:
         await user_repository.credit_bonus_days(user.id, amount)
         await user_repository.record_invitee_reward(user.id, days=amount)
+        await schedule_auto_apply(uow, dispatch, settings, user.id, amount)
     else:
         await user_repository.credit_points(user.id, Decimal(amount))
         await user_repository.record_invitee_reward(user.id, points=amount)

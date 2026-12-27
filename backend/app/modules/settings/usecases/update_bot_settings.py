@@ -13,10 +13,16 @@ from app.core.usecase import UseCase
 from app.modules.settings.dto import BotSettingsDto, UpdateBotSettingsDto
 from app.modules.settings.events import BotSettingsChangedEvent
 from app.modules.settings.repository import SettingsRepository
+from app.modules.users import UserRepository
 
 
 def _token(settings: BotSettingsDto) -> Optional[str]:
     return settings.token.get_secret_value() if settings.token is not None else None
+
+
+def _bot_id(token: Optional[str]) -> Optional[str]:
+    # "<bot id>:<secret>": a reissued token keeps the id
+    return token.partition(":")[0] if token is not None else None
 
 
 class UpdateBotSettingsUseCase(UseCase[UpdateBotSettingsDto, BotSettingsDto]):
@@ -25,10 +31,12 @@ class UpdateBotSettingsUseCase(UseCase[UpdateBotSettingsDto, BotSettingsDto]):
     def __init__(
         self,
         settings_repository: SettingsRepository,
+        user_repository: UserRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
     ) -> None:
         self._settings_repository = settings_repository
+        self._user_repository = user_repository
         self._uow = uow
         self._event_publisher = event_publisher
 
@@ -41,6 +49,9 @@ class UpdateBotSettingsUseCase(UseCase[UpdateBotSettingsDto, BotSettingsDto]):
             if data.token is not None and data.token != _token(before):
                 # a new bot: the next start reports its username
                 await self._settings_repository.set_bot_username(None)
+                if _bot_id(data.token) != _bot_id(_token(before)):
+                    # the marks are about the previous bot
+                    await self._user_repository.clear_bot_blocked()
             settings = await self._settings_repository.update_bot_settings(data)
             await self._event_publisher.publish(
                 BotSettingsChangedEvent(

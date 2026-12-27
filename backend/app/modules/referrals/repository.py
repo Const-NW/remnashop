@@ -96,6 +96,7 @@ class ReferralRepository:
                 **{int(k): Decimal(str(v)) for k, v in row.reward_amounts.items()},
             },
             days_require_paid_subscription=row.days_require_paid_subscription,
+            auto_apply_bonus_days=row.auto_apply_bonus_days,
             unlimited_reward_days=row.unlimited_reward_days,
             invitee_reward_type=row.invitee_reward_type,
             invitee_reward_amount=row.invitee_reward_amount,

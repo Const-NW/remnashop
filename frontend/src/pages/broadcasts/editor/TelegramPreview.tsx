@@ -9,6 +9,7 @@ import { Button } from "@shared/ui/Button";
 import { GLASS_PLATE_CLASS } from "@shared/ui/classes";
 import { EmptyState } from "@shared/ui/glass/EmptyState";
 
+import { RichPreview } from "@pages/broadcasts/editor/RichPreview";
 import type { EditorForm } from "@pages/broadcasts/editor/form";
 
 const SAMPLE_DAYS_LEFT = 4;
@@ -45,6 +46,7 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
     referral_link: SAMPLE_REFERRAL_LINK,
   };
   const text = content?.text ?? "";
+  const isRich = form.text_format === "MARKDOWN";
   const labels = content?.button_labels ?? [];
   // no unsubscribe button: the backend sends none in Telegram for now
   const buttons = form.buttons.map((_, index) => labels[index] || t("broadcasts.editor.buttons.label"));
@@ -65,9 +67,9 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
               {[t(`broadcasts.media.${mediaType}`), mediaName].filter(Boolean).join(" · ")}
             </div>
           )}
-          <div className="whitespace-pre-wrap break-words px-2.5 py-2 text-sm leading-relaxed text-foreground">
+          <div className={`${isRich ? "" : "whitespace-pre-wrap "}break-words px-2.5 py-2 text-sm leading-relaxed text-foreground`}>
             {text.trim() ? (
-              <TelegramHtml value={text} values={values} />
+              isRich ? <RichPreview value={text} values={values} /> : <TelegramHtml value={text} values={values} />
             ) : (
               <span className="text-muted-foreground">{t("broadcasts.editor.preview.empty")}</span>
             )}
@@ -95,6 +97,7 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
         )}
       </div>
       )}
+      {isRich && isSaved && <p className="text-xs text-muted-foreground">{t("broadcasts.editor.format.previewHint")}</p>}
       {onTest && (
         // the test send under a line across the card, apart from the preview
         <div className="-mx-4 mt-1 border-t border-tint/[0.08] px-4 pt-4">

@@ -10,20 +10,20 @@ from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.broadcasts.dto import SendTestBroadcastEmailDto
-from app.modules.broadcasts.email_assets import load_email_logo, read_email_images
-from app.modules.broadcasts.email_html import email_image_ids
-from app.modules.broadcasts.email_render import BroadcastEmailRenderer, unsubscribe_links
+from app.modules.broadcasts.email_assets import (
+    OutgoingEmailComposer,
+    cabinet_unsubscribe_links,
+    load_email_images,
+    load_email_logo,
+    load_email_parts,
+)
 from app.modules.broadcasts.recipient_repository import BroadcastRecipientRepository
 from app.modules.broadcasts.referral import cabinet_links_allowed, referral_link_bases
-from app.modules.broadcasts.render import load_unsubscribe_labels
 from app.modules.broadcasts.repository import BroadcastRepository
-from app.modules.broadcasts.validation import promocode_is_usable
 from app.modules.email import (
     EmailOutcome,
     EmailSendError,
-    OutgoingEmailDto,
     SmtpBatchSender,
-    load_email_brand,
 )
 from app.modules.promocodes import PromocodeRepository
 from app.modules.referrals import ReferralRepository
@@ -71,68 +71,32 @@ class SendTestBroadcastEmailUseCase(UseCase[SendTestBroadcastEmailDto, None, Use
             if not profile.is_configured:
                 raise ValidationError("SMTP is not configured", code=ErrorCode.EMAIL_NOT_CONFIGURED)
             context = (await self._recipient_repository.recipient_contexts([actor.id]))[actor.id]
-            code = (
-                await promocode_is_usable(self._promocode_repository, broadcast.promocode_id)
-                if broadcast.promocode_id is not None
-                else None
+            parts = await load_email_parts(
+                broadcast,
+                [data.locale, broadcast.default_locale],
+                broadcast_repository=self._broadcast_repository,
+                settings_repository=self._settings_repository,
+                promocode_repository=self._promocode_repository,
+                translation_repository=self._translation_repository,
             )
             cabinet_allowed = await cabinet_links_allowed(
                 broadcast, self._referral_repository, self._settings_repository
             )
             bot = await self._settings_repository.get_bot_settings()
-            zone = (await self._settings_repository.get_shop_settings()).zone
-            labels = await load_unsubscribe_labels(
-                self._translation_repository, [data.locale, broadcast.default_locale]
-            )
-            referenced = set().union(
-                *(email_image_ids(c.html) for c in broadcast.email_contents.values())
-            )
-            image_rows = [
-                i
-                for i in await self._broadcast_repository.list_email_images(data.broadcast_id)
-                if i.id in referenced
-            ]
-            brand = await load_email_brand(self._settings_repository)
 
-        if referenced - {i.id for i in image_rows}:
-            raise ValidationError(
-                "Email references an unknown image", code=ErrorCode.BROADCAST_EMAIL_IMAGE_INVALID
-            )
-        images = await read_email_images(self._config.media_dir, data.broadcast_id, image_rows)
-        if images is None:
-            raise ValidationError(
-                "Email image is missing", code=ErrorCode.BROADCAST_EMAIL_IMAGE_INVALID
-            )
-        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, brand)
-        cabinet_url = self._config.cabinet.url
-        renderer = BroadcastEmailRenderer(
-            broadcast,
-            promocode_code=code,
-            zone=zone,
+        images = await load_email_images(self._config.media_dir, parts)
+        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, parts.brand)
+        composer = OutgoingEmailComposer(
+            parts,
+            images=images,
             brand=brand,
-            unsubscribe=(
-                unsubscribe_links(cabinet_url, self._config.crypt_key.get_secret_value())
-                if cabinet_url
-                else None
-            ),
-            unsubscribe_labels=labels,
-            image_src=lambda i: f"cid:img-{i}",
+            logo=logo,
+            unsubscribe=cabinet_unsubscribe_links(self._config),
             referral_bases=await referral_link_bases(
                 cabinet_allowed, bot, self._config.cabinet.url
             ),
         )
-        rendered = renderer.render(replace(context, language=data.locale), datetime_now())
-        attached = [images[i] for i in sorted(rendered.image_ids)]
-        if logo is not None and "cid:logo" in rendered.html:
-            attached.append(logo)
-        email = OutgoingEmailDto(
-            to=data.to,
-            subject=rendered.subject,
-            text=rendered.text,
-            html=rendered.html,
-            images=attached,
-            headers=rendered.headers,
-        )
+        email = composer.compose(data.to, replace(context, language=data.locale), datetime_now())
         try:
             async with self._batch_sender.open(profile) as batch:
                 result = await batch.send(email)

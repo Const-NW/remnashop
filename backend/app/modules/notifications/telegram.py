@@ -1,6 +1,5 @@
 import asyncio
 from enum import auto
-from http import HTTPStatus
 from typing import Any, Final, Optional
 
 from loguru import logger
@@ -12,13 +11,12 @@ from app.core.telegram_api import (
     BotApiRefusedError,
     bot_api_error_text,
     bot_client,
+    is_chat_unreachable,
 )
 
 # an alert waits out a short flood-wait once; a long one fails the delivery
 _MAX_RETRY_AFTER_S: Final[float] = 30.0
 TELEGRAM_TIMEOUT_SECONDS: Final[float] = 10.0
-# a 400, not a 403: a deleted account or an id Telegram never gave this bot
-_CHAT_NOT_FOUND: Final[str] = "chat not found"
 
 
 class TelegramSendResult(UpperStrEnum):
@@ -61,10 +59,7 @@ async def send_telegram_text(
         async with bot_client(token, proxy, timeout=TELEGRAM_TIMEOUT_SECONDS) as bot:
             await _send_with_retry(bot, chat_id, text, reply_markup, html)
     except BotApiRefusedError as error:
-        if error.error_code == HTTPStatus.FORBIDDEN or (
-            error.error_code == HTTPStatus.BAD_REQUEST
-            and _CHAT_NOT_FOUND in error.description.lower()
-        ):
+        if is_chat_unreachable(error):
             logger.info(f"Telegram notification to {chat_id} refused: {error.description}")
             return TelegramSendResult.FORBIDDEN
         logger.warning(f"Telegram notification to {chat_id} failed: {error.description}")

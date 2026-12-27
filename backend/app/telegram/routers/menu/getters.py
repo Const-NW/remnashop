@@ -10,6 +10,7 @@ from app.core.config import AppConfig
 from app.core.constants import USER_KEY
 from app.core.enums import PurchaseChannel, SubscriptionStatus
 from app.modules.banners import GetBannerForDisplayUseCase
+from app.modules.identity_links import CanLinkEmailUseCase
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.referrals import GetReferralSettingsUseCase
 from app.modules.saved_methods import HasOwnSavedMethodsUseCase
@@ -143,6 +144,7 @@ async def menu_getter(
     get_referral_settings: FromDishka[GetReferralSettingsUseCase],
     list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
     has_own_saved_methods: FromDishka[HasOwnSavedMethodsUseCase],
+    can_link_email: FromDishka[CanLinkEmailUseCase],
     i18n: FromDishka[TranslatorHub],
     dialog_config_cache: FromDishka[DialogConfigCache],
     **kwargs: Any,
@@ -182,10 +184,13 @@ async def menu_getter(
         await list_visible_legal_documents.execute(PurchaseChannel.BOT, user.language)
     )
     data["has_saved_methods"] = await has_own_saved_methods(user)
+    data["can_link_email"] = await can_link_email(user)
     # off features hide their buttons whatever condition an admin gave them
     unavailable: set[str] = set()
     if not data["has_saved_methods"]:
         unavailable.add("saved_methods")
+    if not data["can_link_email"]:
+        unavailable.add("link_email")
     if not data["legal_available"]:
         unavailable.add("legal_documents")
     if not referral_enabled:

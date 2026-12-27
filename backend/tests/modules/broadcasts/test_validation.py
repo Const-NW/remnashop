@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.core.enums import BroadcastCategory, BroadcastDelivery, Locale
+from app.core.enums import BroadcastCategory, BroadcastDelivery, BroadcastTextFormat, Locale
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.utils.telegram_text import TELEGRAM_TEXT_LIMIT
@@ -62,6 +62,43 @@ def test_caption_limit_with_media() -> None:
     validate_broadcast(data, has_media=False, images={})
     expected = ErrorCode.BROADCAST_TEXT_TOO_LONG
     assert _code(lambda: validate_broadcast(data, has_media=True, images={})) is expected
+
+
+def _markdown(text: str) -> SaveBroadcastDto:
+    return _data(
+        text_format=BroadcastTextFormat.MARKDOWN,
+        contents={Locale.EN: BroadcastContentDto(text=text)},
+    )
+
+
+@pytest.mark.parametrize("has_media", [False, True])
+def test_markdown_limit_is_the_same_with_media(has_media: bool) -> None:
+    validate_broadcast(_markdown("x" * 32768), has_media=has_media, images={})
+    long = _markdown("x" * 32769)
+    expected = ErrorCode.BROADCAST_TEXT_TOO_LONG
+    assert _code(lambda: validate_broadcast(long, has_media=has_media, images={})) is expected
+
+
+def test_markdown_is_not_checked_as_html() -> None:
+    text = "a < b\n\n<details><summary>More</summary>x</details>"
+    validate_broadcast(_markdown(text), has_media=False, images={})
+    data = _data(contents={Locale.EN: BroadcastContentDto(text=text)})
+    expected = ErrorCode.BROADCAST_HTML_INVALID
+    assert _code(lambda: validate_broadcast(data, has_media=False, images={})) is expected
+
+
+def test_a_long_markdown_text_is_refused_as_html() -> None:
+    markdown = _markdown("x" * 5000)
+    validate_broadcast(markdown, has_media=False, images={})
+    html = replace(markdown, text_format=BroadcastTextFormat.HTML)
+    expected = ErrorCode.BROADCAST_TEXT_TOO_LONG
+    assert _code(lambda: validate_broadcast(html, has_media=False, images={})) is expected
+
+
+def test_markdown_variables_are_checked() -> None:
+    data = _markdown("{ $balance }")
+    expected = ErrorCode.BROADCAST_VARIABLE_UNKNOWN
+    assert _code(lambda: validate_broadcast(data, has_media=False, images={})) is expected
 
 
 def test_promocode_variable_requires_promocode() -> None:
@@ -272,6 +309,10 @@ def test_text_length_counts_each_variable_at_its_longest() -> None:
     text = "x" * (TELEGRAM_TEXT_LIMIT - 20) + "{ $name }"
 
     with pytest.raises(ValidationError) as error:
-        validate_text_lengths({Locale.EN: BroadcastContentDto(text=text)}, has_media=False)
+        validate_text_lengths(
+            {Locale.EN: BroadcastContentDto(text=text)},
+            has_media=False,
+            text_format=BroadcastTextFormat.HTML,
+        )
 
     assert error.value.code is ErrorCode.BROADCAST_TEXT_TOO_LONG

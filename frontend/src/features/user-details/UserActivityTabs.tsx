@@ -8,7 +8,7 @@ import { PURCHASE_TYPES, getTransactionSummary, hasDiscount, listTransactions, l
 import { transactionStatusLabel, transactionStatusTone } from "@entities/transactions/display";
 import { listUserPromocodeActivations, type UserPromocodeActivation } from "@entities/promocodes/api";
 import { getUserReferralStats } from "@entities/referrals/api";
-import { SUBSCRIPTION_STATUS_BADGE_TONE, listSubscriptions } from "@entities/subscriptions/api";
+import { SUBSCRIPTION_STATUS_BADGE_TONE, isPaused, listSubscriptions } from "@entities/subscriptions/api";
 import { useAccountPermissions, usePermissions } from "@entities/user/use-current-user";
 import { PaidTimeline } from "@features/user-details/PaidTimeline";
 import { PURCHASE_TYPE_BAR_CLASS } from "@features/user-details/purchase-type";
@@ -18,7 +18,7 @@ import { ReferralKpis } from "@features/user-referrals/ReferralOverview";
 import { formatDuration, isUnlimitedExpiry } from "@shared/lib/duration";
 import { currencySymbol, formatMoney } from "@shared/lib/format";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
-import { useOpenEntity } from "@shared/lib/entity-dialogs";
+import { notifyEntityChanged, useOpenEntity } from "@shared/lib/entity-dialogs";
 import { useAsyncResource, type AsyncState } from "@shared/lib/use-async-resource";
 import { Badge } from "@shared/ui/Badge";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
@@ -194,7 +194,7 @@ export function AnalyticsTab({ userId }: { userId: number }) {
 export function TransactionsTab({ userId }: { userId: number }) {
   const { t, i18n } = useTranslation();
   const canViewDetails = usePermissions().includes("TRANSACTIONS_DETAIL_VIEW");
-  const { state, isLoadingMore, hasMore, loadMore } = usePaginatedList(
+  const { state, isLoadingMore, hasMore, loadMore, reload } = usePaginatedList(
     (id: number, _page, signal, loaded?: TransactionItem[]) =>
       listTransactionsAfter({ userId: id, pageSize: TRANSACTIONS_PAGE_SIZE }, loaded, signal),
     userId,
@@ -248,7 +248,17 @@ export function TransactionsTab({ userId }: { userId: number }) {
           />
         </div>
       )}
-      {openedOrder && <TransactionDetailsDialog order={openedOrder} onClose={() => setOpenedOrder(null)} />}
+      {openedOrder && (
+        <TransactionDetailsDialog
+          order={openedOrder}
+          onChanged={() => {
+            reload();
+            // the transactions page may be under this dialog
+            notifyEntityChanged("order");
+          }}
+          onClose={() => setOpenedOrder(null)}
+        />
+      )}
     </DialogCard>
   );
 }
@@ -281,7 +291,7 @@ export function SubscriptionsTab({ userId }: { userId: number }) {
               key={subscription.id}
               size="sm"
               icon={Captions}
-              tone={SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}
+              tone={isPaused(subscription) ? "violet" : SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}
               label={
                 <>
                   <span className="truncate">{subscription.plan_snapshot.name}</span>
@@ -311,8 +321,8 @@ export function SubscriptionsTab({ userId }: { userId: number }) {
               {subscription.status !== "DELETED" && (
                 <span className="text-sm tabular-nums text-muted-foreground max-md:hidden">{expiry(subscription.expire_at)}</span>
               )}
-              <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}>
-                {t(`subscriptions.status.${subscription.status}`)}
+              <Badge tone={isPaused(subscription) ? "violet" : SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}>
+                {t(isPaused(subscription) ? "subscriptions.status.PAUSED" : `subscriptions.status.${subscription.status}`)}
               </Badge>
             </Row>
           ))}

@@ -141,8 +141,7 @@ class StartBroadcastUseCase(UseCase[int, None]):
                 result = await send_broadcast_message(
                     client,
                     channel_id,
-                    message.text,
-                    message.reply_markup,
+                    message,
                     outgoing_media(self._config.media_dir, broadcast),
                 )
         except FileNotFoundError:

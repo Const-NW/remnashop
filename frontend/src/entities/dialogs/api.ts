@@ -135,6 +135,7 @@ const MAX_BUTTONS_PER_ROW = 8;
 const MAX_BUTTONS = 100;
 export const MAX_TEXT_LENGTH = 4096;
 export const MAX_CAPTION_LENGTH = 1024;
+export const MAX_RICH_TEXT_LENGTH = 32768;
 
 /** `[glyph](emoji:id)`: premium emoji markup inside dialog text. */
 export const PREMIUM_EMOJI_RE = /\[([^[\]]{1,16})\]\(emoji:(\d{1,24})\)/g;

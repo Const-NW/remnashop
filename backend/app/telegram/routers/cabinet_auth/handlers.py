@@ -22,7 +22,6 @@ from app.core.utils.telegram_text import plain_to_html
 from app.modules.cabinet_auth import (
     AnswerBotSignInUseCase,
     DescribeBotSignInUseCase,
-    IssueBotSignInLinkUseCase,
     TelegramProfileDto,
 )
 from app.modules.identity_links import AnswerTelegramLinkUseCase, DescribeTelegramLinkUseCase
@@ -85,7 +84,6 @@ async def _ask(
 @router.message(CommandStart(deep_link=True, magic=F.args.regexp(_WEBAUTH_PAYLOAD)))
 async def on_start_webauth(
     message: Message,
-    issue_link: FromDishka[IssueBotSignInLinkUseCase],
     i18n: FromDishka[TranslatorHub],
     user: Optional[UserDto] = None,
     *,
@@ -132,52 +130,37 @@ async def on_start_webauth(
         )
         return
     if not config.cabinet.url:
-        logger.warning("Bot sign-in link requested, but CABINET_DOMAIN is not set")
+        logger.warning("Bot sign-in requested, but CABINET_DOMAIN is not set")
         await answer_notice(message, runner.get("ntf-cabinet-login.unavailable"), important=True)
         return
     signin = await describe_signin.execute(start)
-    if signin is not None:
-        # same as a link: the tab that asked gets the session, so no URL to open anywhere
-        await _ask(
-            message,
-            runner,
-            telegram_card(
-                runner.get("ntf-cabinet-login.confirm-title"),
-                runner.get("ntf-cabinet-login.confirm"),
-                emoji="",
-                blocks=[
-                    (
-                        "",
-                        "",
-                        [
-                            (runner.get("ntf-cabinet-login.device"), signin.device or "", False),
-                            (runner.get("ntf-cabinet-login.ip"), signin.ip, True),
-                        ],
-                    )
-                ],
-                footer=runner.get("ntf-cabinet-login.confirm-footer"),
-            ),
-            "cabinet-login",
-            (TELEGRAM_SIGNIN_CONFIRM_PREFIX, TELEGRAM_SIGNIN_DECLINE_PREFIX),
-            start,
-        )
-        return
-    # the link lands only in this chat, so whoever handed out the start link gains nothing
-    link = await issue_link.execute(start, _profile(message.from_user))
-    if link is None:
+    if signin is None:
         await answer_notice(message, runner.get("ntf-cabinet-login.expired"))
         return
-    sent = await message.answer(
-        plain_to_html(runner.get("ntf-cabinet-login.link")),
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup(
-            inline_keyboard=[
-                [label_with_icon(runner, "btn-cabinet-login.open").inline_button(url=link.url)]
-            ]
+    # same as a link: the tab that asked gets the session, so no URL to open anywhere
+    await _ask(
+        message,
+        runner,
+        telegram_card(
+            runner.get("ntf-cabinet-login.confirm-title"),
+            runner.get("ntf-cabinet-login.confirm"),
+            emoji="",
+            blocks=[
+                (
+                    "",
+                    "",
+                    [
+                        (runner.get("ntf-cabinet-login.device"), signin.device or "", False),
+                        (runner.get("ntf-cabinet-login.ip"), signin.ip, True),
+                    ],
+                )
+            ],
+            footer=runner.get("ntf-cabinet-login.confirm-footer"),
         ),
+        "cabinet-login",
+        (TELEGRAM_SIGNIN_CONFIRM_PREFIX, TELEGRAM_SIGNIN_DECLINE_PREFIX),
+        start,
     )
-    # gone with the link's own lifetime: a spent or expired button only misleads
-    delete_later(sent, TTL_5M)
 
 
 def _answer_text(runner: TranslatorRunner, kind: str, answered: bool, confirm: bool) -> str:

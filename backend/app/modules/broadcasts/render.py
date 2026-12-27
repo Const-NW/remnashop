@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any, Final, Optional
@@ -19,8 +18,8 @@ from app.core.constants import (
     T_ME,
     TIMEZONE,
 )
-from app.core.enums import Locale
-from app.modules.broadcasts.content import render_text
+from app.core.enums import BroadcastTextFormat, Locale
+from app.modules.broadcasts.content import render_markdown, render_text
 from app.modules.broadcasts.dto import (
     BroadcastButtonDto,
     BroadcastButtonKind,
@@ -35,7 +34,7 @@ from app.modules.broadcasts.referral import (
     share_url,
 )
 from app.modules.broadcasts.storage import media_path
-from app.modules.broadcasts.telegram_api import OutgoingMedia
+from app.modules.broadcasts.telegram_api import OutgoingMedia, RenderedMessage
 from app.modules.subscriptions import is_unlimited_expiry
 from app.modules.translations import TranslationRepository
 
@@ -59,12 +58,6 @@ _START_BUTTONS: Final[dict[BroadcastButtonKind, tuple[str, str]]] = {
         )
     },
 }
-
-
-@dataclass(frozen=True, kw_only=True)
-class RenderedMessage:
-    text: str
-    reply_markup: Optional[dict[str, Any]]
 
 
 def recipient_values(
@@ -167,6 +160,15 @@ class BroadcastRenderer:
             rows.append([{"text": label, **action}])
         return {"inline_keyboard": rows} if rows else None
 
+    def _message(
+        self, text: str, values: dict[str, str], reply_markup: Optional[dict[str, Any]]
+    ) -> RenderedMessage:
+        text_format = self._broadcast.text_format
+        render = render_markdown if text_format is BroadcastTextFormat.MARKDOWN else render_text
+        return RenderedMessage(
+            text=render(text, values), text_format=text_format, reply_markup=reply_markup
+        )
+
     def render(self, context: RecipientContextDto, now: datetime) -> RenderedMessage:
         # no unsubscribe button in Telegram for now: a marketing email carries its unsubscribe link,
         # the bot keeps answering bc:unsub for messages sent before
@@ -174,20 +176,20 @@ class BroadcastRenderer:
         values = recipient_values(
             context, now, self._promocode_code, self._referral_bases.bot, self._zone
         )
-        return RenderedMessage(
-            text=render_text(content.text, values),
-            reply_markup=self._keyboard(
+        return self._message(
+            content.text,
+            values,
+            self._keyboard(
                 content.button_labels, referral_link=values[REFERRAL_LINK_VARIABLE] or None
             ),
         )
 
     def render_channel(self, bot_username: Optional[str]) -> RenderedMessage:
         content = self._broadcast.contents[self._broadcast.default_locale]
-        return RenderedMessage(
-            text=render_text(content.text, {"promocode": self._promocode_code or ""}),
-            reply_markup=self._keyboard(
-                content.button_labels, channel=True, bot_username=bot_username
-            ),
+        return self._message(
+            content.text,
+            {"promocode": self._promocode_code or ""},
+            self._keyboard(content.button_labels, channel=True, bot_username=bot_username),
         )
 
 

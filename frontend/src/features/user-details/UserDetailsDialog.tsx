@@ -259,7 +259,7 @@ function UserDetailsDialogBody({
         </motion.div>
       </div>
 
-      {(available.length > 0 || canGrant || canAttachInvited || (tab === "permissions" && canEditPermissions)) && (
+      {(available.length > 0 || canGrant || canAttachInvited || canPanelSync || (tab === "permissions" && canEditPermissions)) && (
         // phone, permissions tab: reset and save share a row, the actions menu takes the next one
         <div
           className={`${GLASS_DIALOG_FOOTER_CLASS} items-center justify-end max-md:flex-wrap ${

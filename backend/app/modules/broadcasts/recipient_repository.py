@@ -40,6 +40,7 @@ from app.core.utils.time import datetime_now
 from app.modules.broadcasts.audience import (
     audience_predicate,
     channel_condition,
+    deliverable_email,
     send_time_drops,
 )
 from app.modules.broadcasts.dto import (
@@ -125,6 +126,31 @@ class BroadcastRecipientRepository:
             select(func.count()).where(BroadcastRecipient.broadcast_id == broadcast_id)
         )
         return int(total or 0)
+
+    async def add_fallback_emails(self, broadcast_id: int) -> int:
+        """An email recipient for everyone Telegram refused who has a working address."""
+        source = (
+            select(
+                literal(broadcast_id),
+                User.id,
+                literal(BroadcastRecipientStatus.PENDING, type_=BroadcastRecipient.status.type),
+                literal(BroadcastChannel.EMAIL, type_=BroadcastRecipient.channel.type),
+            )
+            .join(BroadcastRecipient, BroadcastRecipient.user_id == User.id)
+            .where(
+                BroadcastRecipient.broadcast_id == broadcast_id,
+                BroadcastRecipient.channel == BroadcastChannel.TELEGRAM,
+                BroadcastRecipient.status == BroadcastRecipientStatus.BLOCKED,
+                deliverable_email(),
+            )
+            .order_by(User.id)
+        )
+        result = await self.session.execute(
+            pg_insert(BroadcastRecipient)
+            .from_select(["broadcast_id", "user_id", "status", "channel"], source)
+            .on_conflict_do_nothing(constraint="uq_broadcast_recipients_user_channel")
+        )
+        return typing_cast(CursorResult[Any], result).rowcount
 
     async def _drop_unreachable(
         self, recipient_ids: builtins.list[int], channel: BroadcastChannel, marketing: bool

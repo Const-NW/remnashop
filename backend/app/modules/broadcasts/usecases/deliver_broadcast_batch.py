@@ -21,7 +21,11 @@ from app.core.telegram_api import BotApi
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.broadcasts.completion import complete_broadcast, fail_broadcast
-from app.modules.broadcasts.dispatch import DeliverBroadcastDispatch, RecallBroadcastDispatch
+from app.modules.broadcasts.dispatch import (
+    DeliverBroadcastDispatch,
+    DeliverBroadcastEmailDispatch,
+    RecallBroadcastDispatch,
+)
 from app.modules.broadcasts.dto import (
     BroadcastRecipientError,
     PendingRecipientDto,
@@ -55,6 +59,8 @@ from app.modules.users import UserRepository, mark_bot_blocked
 
 _TOKEN_REJECTED: Final[str] = "Bot token was rejected"
 _MEDIA_MISSING: Final[str] = "Media file is missing"
+# refusals of the text in a row, nobody reached in between: the rest would get the same
+_MAX_TEXT_REFUSALS: Final[int] = 5
 # how stale the dashboard's progress counters may get mid-broadcast
 _RECOUNT_EVERY_S: Final[int] = 15
 
@@ -73,6 +79,7 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
         client_factory: TelegramClientFactory,
         config: AppConfig,
         deliver_dispatch: DeliverBroadcastDispatch,
+        email_dispatch: DeliverBroadcastEmailDispatch,
         recall_dispatch: RecallBroadcastDispatch,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
@@ -87,12 +94,14 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
         self._client_factory = client_factory
         self._config = config
         self._deliver_dispatch = deliver_dispatch
+        self._email_dispatch = email_dispatch
         self._recall_dispatch = recall_dispatch
         self._uow = uow
         self._event_publisher = event_publisher
         self._redis = redis
         self._lock: Lock
         self._session_lock = asyncio.Lock()
+        self._text_refusals = 0
 
     async def _execute(self, actor: Actor, data: int) -> None:
         # one delivery chain per broadcast; a stall re-kick while it lives is a no-op
@@ -125,10 +134,14 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
                 marketing=broadcast.category is BroadcastCategory.MARKETING,
             )
             if not pending:
-                # rows still leased by a crashed chain: the stall watchdog re-kicks later
-                if not await self._recipient_repository.has_pending(data):
-                    await complete_broadcast(
-                        self._broadcast_repository, self._event_publisher, data
+                if await complete_broadcast(
+                    self._broadcast_repository,
+                    self._recipient_repository,
+                    self._event_publisher,
+                    broadcast,
+                ):
+                    await self._uow.after_commit(
+                        partial(self._email_dispatch.kiq, broadcast_id=data)
                     )
                 return False
             bot = await self._settings_repository.get_bot_settings()
@@ -203,7 +216,7 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
                 *(send(r, media) for r in group), return_exceptions=True
             )
             # the whole group commits before an error leaves the chain
-            recorded = await self._record(
+            error = await self._record(
                 broadcast_id,
                 [
                     (recipient, outcome)
@@ -214,8 +227,8 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
             for outcome in outcomes:
                 if isinstance(outcome, BaseException):
                     raise outcome
-            if not recorded:
-                await self._fail(broadcast_id, _TOKEN_REJECTED)
+            if error is not None:
+                await self._fail(broadcast_id, error)
                 return False
             if not await self._still_sending(broadcast_id):
                 return False
@@ -240,8 +253,9 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
             except FileNotFoundError:
                 await self._fail(broadcast_id, _MEDIA_MISSING)
                 return False, media
-            if not await self._record(broadcast_id, [(recipient, result)]):
-                await self._fail(broadcast_id, _TOKEN_REJECTED)
+            error = await self._record(broadcast_id, [(recipient, result)])
+            if error is not None:
+                await self._fail(broadcast_id, error)
                 return False, media
             if result.file_id:
                 media = replace(media, file_id=result.file_id, path=None)
@@ -267,9 +281,7 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
         message = renderer.render(context, now)
         waited = 0.0
         while True:
-            result = await send_broadcast_message(
-                client, recipient.telegram_id, message.text, message.reply_markup, media
-            )
+            result = await send_broadcast_message(client, recipient.telegram_id, message, media)
             # a flood wait is not the recipient's fault: no attempt spent until the cap
             if result.outcome is not SendOutcome.RETRY or result.retry_after is None:
                 return result
@@ -296,9 +308,9 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
 
     async def _record(
         self, broadcast_id: int, results: list[tuple[PendingRecipientDto, SendResult]]
-    ) -> bool:
-        # False: token rejected, those recipients left pending for the caller to
-        # fail the broadcast. One transaction for the group.
+    ) -> Optional[str]:
+        # why the caller has to fail the broadcast; a rejected token leaves its
+        # recipients pending. One transaction for the group.
         recorded = [
             (r, result) for r, result in results if result.outcome is not SendOutcome.UNAUTHORIZED
         ]
@@ -310,7 +322,16 @@ class DeliverBroadcastBatchUseCase(UseCase[int, None]):
                 for recipient, result in recorded:
                     await self._record_one(recipient, result)
             await self._lock.reacquire()
-        return len(recorded) == len(results)
+        if len(recorded) < len(results):
+            return _TOKEN_REJECTED
+        for _, result in results:
+            if result.is_text_refused:
+                self._text_refusals += 1
+            elif result.outcome is SendOutcome.SENT:
+                self._text_refusals = 0
+            if self._text_refusals >= _MAX_TEXT_REFUSALS:
+                return f"Telegram refuses the text: {result.error}"
+        return None
 
     async def _record_one(self, recipient: PendingRecipientDto, result: SendResult) -> None:
         if result.outcome is SendOutcome.SENT:

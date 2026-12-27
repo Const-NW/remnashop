@@ -15,6 +15,7 @@ from app.core.enums import (
     BroadcastMediaType,
     BroadcastRecipientStatus,
     BroadcastStatus,
+    BroadcastTextFormat,
     Locale,
     UpperStrEnum,
 )
@@ -115,6 +116,7 @@ class BroadcastDto(BaseDto, TimestampMixin):
     category: BroadcastCategory
     audience: BroadcastAudienceDto
     default_locale: Locale
+    text_format: BroadcastTextFormat = BroadcastTextFormat.HTML
     contents: dict[Locale, BroadcastContentDto]
     buttons: list[BroadcastButtonDto]
     promocode_id: Optional[int] = None
@@ -242,6 +244,7 @@ class SaveBroadcastDto:
     promocode_id: Optional[int]
     post_to_channel: bool
     title: Optional[str] = None
+    text_format: BroadcastTextFormat = BroadcastTextFormat.HTML
     delivery: BroadcastDelivery = BroadcastDelivery.TELEGRAM
     email_fallback: bool = False
     email_contents: dict[Locale, BroadcastEmailContentDto] = field(default_factory=dict)

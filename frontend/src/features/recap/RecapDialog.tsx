@@ -6,6 +6,7 @@ import { getRecap } from "@entities/overview/api";
 import { RecapCard } from "@features/recap/RecapCard";
 import type { RecapBlock, RecapField } from "@features/recap/RecapCard";
 import { getSystemMetadata } from "@shared/api/system";
+import { downloadBlob } from "@shared/lib/download";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
@@ -79,12 +80,7 @@ function RecapBody() {
         await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
         toast.success(t("recap.copied"));
       } else {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName();
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, fileName());
       }
     } catch {
       toast.error(t(action === "copy" ? "recap.copyError" : "recap.downloadError"));

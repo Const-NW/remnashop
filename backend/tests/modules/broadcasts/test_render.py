@@ -4,7 +4,13 @@ from typing import Final
 from zoneinfo import ZoneInfo
 
 from app.core.constants import BOT_SECTION_START_PAYLOADS
-from app.core.enums import BroadcastCategory, BroadcastMediaType, BroadcastStatus, Locale
+from app.core.enums import (
+    BroadcastCategory,
+    BroadcastMediaType,
+    BroadcastStatus,
+    BroadcastTextFormat,
+    Locale,
+)
 from app.modules.broadcasts.dto import (
     BroadcastAudienceDto,
     BroadcastButtonDto,
@@ -267,3 +273,23 @@ def test_section_buttons_open_the_section_link_in_a_chat_and_a_channel() -> None
 
 def test_section_buttons_cover_every_section_the_bot_answers() -> None:
     assert set(_SECTION_PAYLOADS.values()) == BOT_SECTION_START_PAYLOADS
+
+
+def test_markdown_broadcast_escapes_values_for_markdown() -> None:
+    broadcast = _broadcast(
+        text_format=BroadcastTextFormat.MARKDOWN,
+        contents={
+            Locale.EN: BroadcastContentDto(
+                text="# { $name } { $promocode }", button_labels=["Site", "Get", "Menu"]
+            )
+        },
+    )
+    renderer = BroadcastRenderer(broadcast, promocode_code="A_B")
+
+    message = renderer.render(_ctx(name="<b>*"), NOW)
+    post = renderer.render_channel("bot")
+
+    assert message.text == "# &#60;b&#62;&#42; A&#95;B"
+    assert message.text_format is BroadcastTextFormat.MARKDOWN
+    assert post.text == "# — A&#95;B"
+    assert post.text_format is BroadcastTextFormat.MARKDOWN

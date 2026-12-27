@@ -6,13 +6,11 @@ from app.modules.cabinet_auth.email_codes import EmailCodeStore
 from app.modules.cabinet_auth.sign_in import CabinetSignIn
 from app.modules.cabinet_auth.usecases import (
     AnswerBotSignInUseCase,
-    BotSignInUseCase,
     CabinetOAuthAuthorizeUseCase,
     CabinetOAuthCallbackUseCase,
     CheckBotSignInUseCase,
     DescribeBotSignInUseCase,
     GetCabinetMethodsUseCase,
-    IssueBotSignInLinkUseCase,
     RequestDeeplinkUseCase,
     RequestEmailCodeUseCase,
     ReviewSignInUseCase,
@@ -26,10 +24,8 @@ class CabinetAuthProvider(Provider):
 
     use_cases = provide_all(
         AnswerBotSignInUseCase,
-        BotSignInUseCase,
         CheckBotSignInUseCase,
         DescribeBotSignInUseCase,
-        IssueBotSignInLinkUseCase,
         CabinetOAuthAuthorizeUseCase,
         CabinetOAuthCallbackUseCase,
         RequestDeeplinkUseCase,

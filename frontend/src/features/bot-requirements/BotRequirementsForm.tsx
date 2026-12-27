@@ -1,8 +1,14 @@
-import { Ban, ClipboardCheck, Gift, Megaphone, ShieldCheck } from "lucide-react";
+import { Ban, ClipboardCheck, Gift, Mail, Megaphone, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getBotRequirements, updateBotRequirements, type CaptchaMode } from "@entities/settings/api";
+import {
+  getBotRequirements,
+  getCabinetAuthSettings,
+  getEmailSettings,
+  updateBotRequirements,
+  type CaptchaMode,
+} from "@entities/settings/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
@@ -40,9 +46,17 @@ interface BotRequirementsFormProps {
 
 export function BotRequirementsForm({ channelReady }: BotRequirementsFormProps) {
   const { t } = useTranslation();
-  const canManage = usePermissions().includes("BOT_REQUIREMENTS_MANAGE");
+  const permissions = usePermissions();
+  const canManage = permissions.includes("BOT_REQUIREMENTS_MANAGE");
+  const canViewCabinetAuth = permissions.includes("CABINET_AUTH_SETTINGS_VIEW");
+  const canViewEmail = permissions.includes("EMAIL_SETTINGS_VIEW");
   const [state, , setData] = useAsyncResource(getBotRequirements);
+  const [cabinetAuthState] = useAsyncResource((signal) =>
+    canViewCabinetAuth ? getCabinetAuthSettings(signal) : Promise.resolve(null),
+  );
+  const [emailState] = useAsyncResource((signal) => (canViewEmail ? getEmailSettings(signal) : Promise.resolve(null)));
   const [channelRequired, setChannelRequired] = useState(false);
+  const [emailRequired, setEmailRequired] = useState(false);
   const [trialOnLeave, setTrialOnLeave] = useState<TrialOnLeave>("keep");
   const [revokeOnBlock, setRevokeOnBlock] = useState(false);
   const [trialCaptchaEnabled, setTrialCaptchaEnabled] = useState(false);
@@ -52,6 +66,7 @@ export function BotRequirementsForm({ channelReady }: BotRequirementsFormProps) 
   useEffect(() => {
     if (state.kind !== "ready") return;
     setChannelRequired(state.data.channel_required);
+    setEmailRequired(state.data.email_required);
     setTrialOnLeave(trialOnLeaveOf(state.data.trial_channel_guard, state.data.revoke_trial_on_channel_leave));
     setRevokeOnBlock(state.data.revoke_trial_on_bot_block);
     setTrialCaptchaEnabled(state.data.trial_captcha_enabled);
@@ -64,6 +79,7 @@ export function BotRequirementsForm({ channelReady }: BotRequirementsFormProps) 
     try {
       const requirements = await updateBotRequirements({
         channel_required: channelRequired,
+        email_required: emailRequired,
         trial_channel_guard: trialOnLeave !== "keep",
         revoke_trial_on_channel_leave: trialOnLeave === "revoke",
         revoke_trial_on_bot_block: revokeOnBlock,
@@ -81,9 +97,14 @@ export function BotRequirementsForm({ channelReady }: BotRequirementsFormProps) 
 
   const saved = state.kind === "ready" ? state.data : null;
   const hasChannel = channelReady ?? (saved !== null && saved.channel_id !== null && saved.channel_url !== null);
+  // unknown without the permission to see these settings: then the switch stays usable
+  const isEmailSignInOff =
+    (cabinetAuthState.kind === "ready" && cabinetAuthState.data?.email_enabled === false) ||
+    (emailState.kind === "ready" && emailState.data?.is_configured === false);
   const dirty =
     saved !== null &&
     (channelRequired !== saved.channel_required ||
+      emailRequired !== saved.email_required ||
       trialOnLeave !== trialOnLeaveOf(saved.trial_channel_guard, saved.revoke_trial_on_channel_leave) ||
       revokeOnBlock !== saved.revoke_trial_on_bot_block ||
       trialCaptchaEnabled !== saved.trial_captcha_enabled ||
@@ -133,6 +154,17 @@ export function BotRequirementsForm({ channelReady }: BotRequirementsFormProps) 
               </Row>
             </SectionRows>
             <SectionRows divided>
+              <Row
+                icon={Mail}
+                label={t("settings.botRequirements.emailLabel")}
+                description={t(isEmailSignInOff ? "settings.botRequirements.emailMissingHint" : "settings.botRequirements.emailHint")}
+              >
+                <Switch
+                  checked={emailRequired}
+                  onChange={setEmailRequired}
+                  disabled={!canManage || (isEmailSignInOff && !emailRequired)}
+                />
+              </Row>
               <Row
                 icon={Megaphone}
                 label={t("settings.botRequirements.channelLabel")}

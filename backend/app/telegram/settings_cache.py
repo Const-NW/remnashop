@@ -16,6 +16,7 @@ from app.modules.settings import (
     BotCommandDto,
     BotRequirementsDto,
     CabinetAuthSettingsDto,
+    EmailSettingsDto,
     SettingsRepository,
     ShopSettingsDto,
 )
@@ -64,6 +65,9 @@ class CachedSettingsRepository(SettingsRepository):
 
     async def get_cabinet_auth_settings(self) -> CabinetAuthSettingsDto:
         return await self._cache.get("cabinet_auth", super().get_cabinet_auth_settings)
+
+    async def get_email_settings(self) -> EmailSettingsDto:
+        return await self._cache.get("email", super().get_email_settings)
 
 
 class CachedReferralRepository(ReferralRepository):

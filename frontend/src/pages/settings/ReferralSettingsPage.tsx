@@ -146,6 +146,7 @@ export function ReferralSettingsPage() {
   const [rewardStrategy, setRewardStrategy] = useState<ReferralRewardStrategy>("AMOUNT");
   const [rewardAmounts, setRewardAmounts] = useState<ReferralRewardAmounts>({ 1: "", 2: "", 3: "" });
   const [daysRequirePaid, setDaysRequirePaid] = useState(true);
+  const [autoApplyDays, setAutoApplyDays] = useState(false);
   const [unlimitedRewardDays, setUnlimitedRewardDays] = useState("365");
   const [inviteeRewardType, setInviteeRewardType] = useState<ReferralRewardType>("EXTRA_DAYS");
   const [inviteeRewardTrigger, setInviteeRewardTrigger] = useState<InviteeRewardTrigger>("REGISTRATION");
@@ -173,6 +174,7 @@ export function ReferralSettingsPage() {
     setRewardStrategy(settings.reward_strategy);
     setRewardAmounts(settings.reward_amounts);
     setDaysRequirePaid(settings.days_require_paid_subscription);
+    setAutoApplyDays(settings.auto_apply_bonus_days);
     setUnlimitedRewardDays(String(settings.unlimited_reward_days));
     setInviteeRewardType(settings.invitee_reward_type);
     setInviteeRewardTrigger(settings.invitee_reward_trigger);
@@ -198,16 +200,15 @@ export function ReferralSettingsPage() {
         reward_strategy: rewardStrategy,
         reward_amounts: amountsToSave(),
         days_require_paid_subscription: daysRequirePaid,
-        unlimited_reward_days: Number(unlimitedRewardDays),
+        auto_apply_bonus_days: autoApplyDays,
+        // a field locked or hidden by now can't be fixed either: left out, it stays as stored
+        ...(!isUnlimitedDaysInvalid && { unlimited_reward_days: Number(unlimitedRewardDays) }),
         invitee_reward_type: inviteeRewardType,
         invitee_reward_trigger: inviteeRewardTrigger,
-        invitee_reward_amount: inviteeEnabled ? Number(inviteeRewardAmount) || 0 : 0,
+        ...(!isInviteeInvalid && { invitee_reward_amount: inviteeEnabled ? Number(inviteeRewardAmount) : 0 }),
         link_mode: linkMode,
-        // a field hidden with the PERMANENT mode can't be fixed, so it stays as stored
-        ...(linkMode === "ONE_TIME" && {
-          invite_ttl_hours: Number(inviteTtlHours),
-          invite_max_active: Number(inviteMaxActive),
-        }),
+        ...(isOneTime && !isTtlInvalid && { invite_ttl_hours: Number(inviteTtlHours) }),
+        ...(isOneTime && !isMaxActiveInvalid && { invite_max_active: Number(inviteMaxActive) }),
       });
       applySettings(updated);
       toast.success(t("referrals.settings.saved"));
@@ -267,6 +268,7 @@ export function ReferralSettingsPage() {
     }
     return amounts;
   };
+  const isUnlimitedDaysShown = rewardType === "EXTRA_DAYS" && isPercent;
   // mirrors the backend: a whole number of 1..MAX_INVITEE_REWARD, 0 when switched off
   const isUnlimitedDaysInvalid =
     !/^\d+$/.test(unlimitedRewardDays) || Number(unlimitedRewardDays) < 1 || Number(unlimitedRewardDays) > MAX_INVITEE_REWARD;
@@ -288,6 +290,7 @@ export function ReferralSettingsPage() {
       rewardStrategy !== saved.reward_strategy ||
       activeLevels.some((level) => rewardAmounts[level] !== saved.reward_amounts[level]) ||
       daysRequirePaid !== saved.days_require_paid_subscription ||
+      autoApplyDays !== saved.auto_apply_bonus_days ||
       unlimitedRewardDays !== String(saved.unlimited_reward_days) ||
       linkMode !== saved.link_mode ||
       (isOneTime &&
@@ -332,7 +335,14 @@ export function ReferralSettingsPage() {
             <SaveFooter
               dirty={dirty}
               saving={isSaving}
-              disabled={hasInvalidLevel || isInviteeInvalid || isUnlimitedDaysInvalid || isTtlInvalid || isMaxActiveInvalid}
+              disabled={
+                enabled &&
+                (hasInvalidLevel ||
+                  isInviteeInvalid ||
+                  (isUnlimitedDaysShown && isUnlimitedDaysInvalid) ||
+                  isTtlInvalid ||
+                  isMaxActiveInvalid)
+              }
               beside={resetButton}
             />
           ) : (
@@ -372,6 +382,15 @@ export function ReferralSettingsPage() {
                   <Switch checked={daysRequirePaid} onChange={setDaysRequirePaid} disabled={areSettingsLocked} />
                 </div>
               )}
+              {(rewardType === "EXTRA_DAYS" || inviteeRewardType === "EXTRA_DAYS") && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className={SWITCH_LABEL_CLASS}>
+                    {t("referrals.settings.autoApplyDaysLabel")}
+                    <FieldHint text={t("referrals.settings.autoApplyDaysHint")} />
+                  </span>
+                  <Switch checked={autoApplyDays} onChange={setAutoApplyDays} disabled={areSettingsLocked} />
+                </div>
+              )}
             </div>
             <div className={INNER_CARD_CLASS}>
               <OptionGroup
@@ -387,7 +406,7 @@ export function ReferralSettingsPage() {
                     : t("referrals.settings.rewardStrategyDescription.AMOUNT")
                 }
               />
-              {rewardType === "EXTRA_DAYS" && rewardStrategy === "PERCENT" && (
+              {isUnlimitedDaysShown && (
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="referrals-unlimited-days" className={SWITCH_LABEL_CLASS}>
                     {t("referrals.settings.unlimitedRewardDaysLabel")}

@@ -400,7 +400,7 @@ export function GatewaySettingsCard({
       )}
       {testsPerChannel ? (
         <>
-          // phone: test buttons fill the rest of the footer's line
+          {/* phone: test buttons fill the rest of the footer's line */}
           <Button variant="glass" disabled={isTesting} onClick={() => void handleTestPayment("BOT")} className="max-md:flex-auto">
             {t("settings.gateways.testPaymentTelegram")}
           </Button>

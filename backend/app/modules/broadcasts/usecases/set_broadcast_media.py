@@ -51,7 +51,7 @@ class SetBroadcastMediaUseCase(UseCase[SetBroadcastMediaDto, BroadcastDto]):
                 raise ValidationError(
                     "Media needs Telegram delivery", code=ErrorCode.BROADCAST_DELIVERY_INVALID
                 )
-            validate_text_lengths(current.contents, has_media=True)
+            validate_text_lengths(current.contents, has_media=True, text_format=current.text_format)
             version = current.media_version + 1
             # an edited broadcast goes out only once it is scheduled again
             await self._broadcast_repository.return_to_draft(current.id)

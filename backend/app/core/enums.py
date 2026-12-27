@@ -185,6 +185,14 @@ class ReferralRewardType(UpperStrEnum):
     POINTS = auto()
 
 
+class BonusDayApplicationStatus(UpperStrEnum):
+    PENDING = auto()
+    DONE = auto()
+    REFUNDED = auto()
+    # debited, the panel may already be extended: an admin finishes it
+    STUCK = auto()
+
+
 class ReferralAccrualStrategy(UpperStrEnum):
     FIRST_PAYMENT = auto()
     EVERY_PAYMENT = auto()
@@ -298,6 +306,12 @@ class BroadcastDelivery(UpperStrEnum):
     TELEGRAM = auto()
     EMAIL = auto()
     ALL = auto()
+
+
+class BroadcastTextFormat(UpperStrEnum):
+    HTML = auto()
+    # sent as a rich message
+    MARKDOWN = auto()
 
 
 class BroadcastChannel(UpperStrEnum):

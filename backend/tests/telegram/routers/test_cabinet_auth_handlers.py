@@ -11,7 +11,6 @@ from app.core.constants import (
     TELEGRAM_LINK_DECLINE_PREFIX,
     TELEGRAM_SIGNIN_CONFIRM_PREFIX,
     TELEGRAM_SIGNIN_DECLINE_PREFIX,
-    TTL_5M,
 )
 from app.core.enums import Locale
 from app.modules.cabinet_auth import (
@@ -19,7 +18,6 @@ from app.modules.cabinet_auth import (
     DeeplinkStore,
     DescribeBotSignInUseCase,
     InviteCodesDto,
-    IssueBotSignInLinkUseCase,
 )
 from app.modules.identity_links.dto import TelegramLinkRequestDto
 from app.modules.identity_links.usecases import AnswerTelegramLinkUseCase
@@ -107,70 +105,6 @@ def deletions(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, int]]:
     return scheduled
 
 
-async def test_start_sends_a_one_time_sign_in_button(
-    redis: Redis, config: AppConfig, monkeypatch: Any, deletions: list[tuple[Any, int]]
-) -> None:
-    monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
-    store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto())
-    message = _Message(f"/start webauth_{start}")
-
-    await on_start_webauth(
-        message,
-        IssueBotSignInLinkUseCase(store, config),
-        _Hub(),
-        _USER,
-        config=config,
-        describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
-        answer_link=_NO_ANSWER,
-    )  # type: ignore[arg-type]
-
-    assert message.sent[0]["text"] == "ntf-cabinet-login.link"
-    button = message.sent[0]["markup"].inline_keyboard[0][0]
-    assert button.text == "btn-cabinet-login.open-icon btn-cabinet-login.open"
-    assert button.url.startswith("https://cabinet.example.com/login/bot#token=")
-    signin = button.url.split("token=", 1)[1]
-    grant = await store.take_signin(signin)
-    assert grant is not None and grant.profile.telegram_id == 9
-    # the button goes with the link's own lifetime
-    assert deletions == [(message.sent[0], TTL_5M)]
-
-
-async def test_second_start_with_the_same_link_says_expired(
-    redis: Redis, config: AppConfig, monkeypatch: Any
-) -> None:
-    monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
-    store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto())
-    issue = IssueBotSignInLinkUseCase(store, config)
-
-    await on_start_webauth(
-        _Message(f"/start webauth_{start}"),
-        issue,
-        _Hub(),
-        _USER,
-        config=config,
-        describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
-        answer_link=_NO_ANSWER,
-    )  # type: ignore[arg-type]
-    again = _Message(f"/start webauth_{start}")
-    await on_start_webauth(
-        again,
-        issue,
-        _Hub(),
-        _USER,
-        config=config,
-        describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
-        answer_link=_NO_ANSWER,
-    )  # type: ignore[arg-type]
-
-    assert again.sent[0]["text"] == "ntf-cabinet-login.expired"
-    assert again.sent[0]["markup"] is None
-
-
 async def test_start_with_unknown_token_says_expired(
     redis: Redis, config: AppConfig, monkeypatch: Any
 ) -> None:
@@ -179,7 +113,6 @@ async def test_start_with_unknown_token_says_expired(
 
     await on_start_webauth(
         message,
-        IssueBotSignInLinkUseCase(DeeplinkStore(redis), config),
         _Hub(),
         _USER,  # type: ignore[arg-type]
         config=config,
@@ -201,7 +134,6 @@ async def test_start_without_a_cabinet_url_sends_no_button(
 
     await on_start_webauth(
         message,
-        IssueBotSignInLinkUseCase(store, config),
         _Hub(),
         _USER,
         config=config,
@@ -222,7 +154,6 @@ async def test_start_without_an_account_answers_in_the_telegram_language(
 ) -> None:
     monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
     store = DeeplinkStore(redis)
-    issue = IssueBotSignInLinkUseCase(store, config)
 
     hub = _Hub()
     message = _Message(
@@ -231,55 +162,29 @@ async def test_start_without_an_account_answers_in_the_telegram_language(
     )
     await on_start_webauth(
         message,
-        issue,
         hub,
         None,
         config=config,
         describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
+        describe_signin=DescribeBotSignInUseCase(store),
         answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
     assert hub.locales == ["ru"]
-    button = message.sent[0]["markup"].inline_keyboard[0][0]
-    assert button.url.startswith("https://cabinet.example.com/login/bot#token=")
+    assert message.sent[0]["markup"] is not None
 
     # a locale the bot doesn't serve falls back to the root one
     fallback = _Hub()
     other = _Message(f"/start webauth_{await store.create(InviteCodesDto())}", language_code="de")
     await on_start_webauth(
         other,
-        issue,
         fallback,
         None,
         config=config,
         describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
+        describe_signin=DescribeBotSignInUseCase(store),
         answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
     assert fallback.locales == ["en"]
-
-
-async def test_unconfirmed_link_start_gets_no_url(
-    redis: Redis, config: AppConfig, monkeypatch: Any
-) -> None:
-    monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
-    store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto(), link_user_id=42)
-    message = _Message(f"/start webauth_{start}")
-
-    await on_start_webauth(
-        message,
-        IssueBotSignInLinkUseCase(store, config),
-        _Hub(),
-        _USER,
-        config=config,
-        describe_link=_NO_REQUEST,
-        describe_signin=_NO_SIGNIN,
-        answer_link=_NO_ANSWER,
-    )  # type: ignore[arg-type]
-
-    assert message.sent[0]["text"] == "ntf-cabinet-login.expired"
-    assert message.sent[0]["markup"] is None
 
 
 @pytest.mark.parametrize(("user", "key"), [(None, "confirm"), (_USER, "confirm-merge")])
@@ -288,7 +193,7 @@ async def test_confirm_link_start_asks_in_the_bot(
 ) -> None:
     monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
     store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
+    start = await store.create(InviteCodesDto(), link_user_id=42)
     message = _Message(f"/start webauth_{start}")
     describe = _Describe(
         TelegramLinkRequestDto(user_id=42, account="m***@gmail.com", is_staff=False)
@@ -296,7 +201,6 @@ async def test_confirm_link_start_asks_in_the_bot(
 
     await on_start_webauth(
         message,
-        IssueBotSignInLinkUseCase(store, config),
         _Hub(),
         user,
         config=config,
@@ -324,12 +228,11 @@ async def test_staff_link_start_needs_no_cabinet_and_promises_no_merge(
     answer = _Answer()
     monkeypatch.setattr(config.cabinet, "domain", None)
     store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
+    start = await store.create(InviteCodesDto(), link_user_id=42)
     message = _Message(f"/start webauth_{start}")
 
     await on_start_webauth(
         message,
-        IssueBotSignInLinkUseCase(store, config),
         _Hub(),
         user,
         config=config,
@@ -371,7 +274,7 @@ async def test_link_answer_records_and_strips_the_buttons(
     redis: Redis, monkeypatch: Any, prefix: str, key: str
 ) -> None:
     store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
+    start = await store.create(InviteCodesDto(), link_user_id=42)
     callback = _Callback(f"{prefix}{start}")
     edits: list[str] = []
 
@@ -405,7 +308,6 @@ async def test_confirm_signin_start_asks_in_the_bot(
     store = DeeplinkStore(redis)
     start = await store.create(
         InviteCodesDto(),
-        confirm_in_bot=True,
         requester_ip="203.0.113.5",
         requester_device="Safari, iOS",
     )
@@ -413,7 +315,6 @@ async def test_confirm_signin_start_asks_in_the_bot(
 
     await on_start_webauth(
         message,
-        IssueBotSignInLinkUseCase(store, config),
         _Hub(),
         _USER,
         config=config,
@@ -442,7 +343,7 @@ async def test_signin_answer_records_and_strips_the_buttons(
     redis: Redis, monkeypatch: Any, prefix: str, key: str
 ) -> None:
     store = DeeplinkStore(redis)
-    start = await store.create(InviteCodesDto(referral_code="abc"), confirm_in_bot=True)
+    start = await store.create(InviteCodesDto(referral_code="abc"))
     callback = _Callback(f"{prefix}{start}")
     edits: list[str] = []
 

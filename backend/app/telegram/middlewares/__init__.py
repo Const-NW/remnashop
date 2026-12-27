@@ -4,6 +4,7 @@ from app.telegram.middlewares.access import AccessMiddleware
 from app.telegram.middlewares.base import EventTypedMiddleware
 from app.telegram.middlewares.blacklist import BlacklistMiddleware
 from app.telegram.middlewares.command_gate import CommandGateMiddleware
+from app.telegram.middlewares.email_requirement import EmailRequirementMiddleware
 from app.telegram.middlewares.error import ErrorMiddleware
 from app.telegram.middlewares.garbage import GarbageMiddleware
 from app.telegram.middlewares.requirements import RequirementsMiddleware
@@ -32,3 +33,4 @@ def setup_middlewares(router: Router) -> None:
 
     # inner: only a message some handler took is deleted
     GarbageMiddleware().setup_inner(router=router)
+    EmailRequirementMiddleware().setup_inner(router=router)

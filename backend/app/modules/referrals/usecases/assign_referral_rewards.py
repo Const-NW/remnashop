@@ -16,13 +16,14 @@ from app.core.enums import (
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.modules.referrals.dispatch import ApplyBonusDaysDispatch
 from app.modules.referrals.dto import (
     MAX_REFERRAL_LEVEL,
     AssignReferralRewardsDto,
     ReferralSettingsDto,
 )
 from app.modules.referrals.events import ReferralRewardIssuedEvent
-from app.modules.referrals.linking import reward_invitee
+from app.modules.referrals.linking import reward_invitee, schedule_auto_apply
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.subscriptions import SubscriptionRepository
 from app.modules.transactions import TransactionDto, TransactionRepository
@@ -67,6 +68,7 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
         subscription_repository: SubscriptionRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        apply_bonus_days_dispatch: ApplyBonusDaysDispatch,
     ) -> None:
         self._referral_repository = referral_repository
         self._transaction_repository = transaction_repository
@@ -74,6 +76,7 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
         self._subscription_repository = subscription_repository
         self._uow = uow
         self._event_publisher = event_publisher
+        self._apply_bonus_days_dispatch = apply_bonus_days_dispatch
 
     async def _execute(self, actor: Actor, data: AssignReferralRewardsDto) -> None:
         async with self._uow:
@@ -168,7 +171,14 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
             # cleared in the credit's transaction: a redelivered task finds nothing to claim
             if not await self._referral_repository.claim_invitee_reward(user_id):
                 return
-            await reward_invitee(self._user_repository, self._event_publisher, user, settings)
+            await reward_invitee(
+                self._user_repository,
+                self._event_publisher,
+                self._uow,
+                self._apply_bonus_days_dispatch,
+                user,
+                settings,
+            )
         logger.info(f"{user.log} Invitee reward issued on the first purchase")
 
     async def _purchase_earns_a_reward(
@@ -234,16 +244,17 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
                 )
                 return
 
-        await self._record_reward(hop, data, referrer, reward_type, amount)
+        await self._record_reward(hop, data, referrer, settings, amount)
 
     async def _record_reward(
         self,
         hop: _Hop,
         data: AssignReferralRewardsDto,
         referrer: UserDto,
-        reward_type: ReferralRewardType,
+        settings: ReferralSettingsDto,
         amount: Decimal,
     ) -> None:
+        reward_type = settings.reward_type
         # ledger row, credit and event commit together: the row is the idempotency
         # guard, and a crash between them would record a reward never given
         try:
@@ -277,6 +288,13 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
                 )
                 if reward_type is ReferralRewardType.EXTRA_DAYS:
                     await self._user_repository.credit_bonus_days(hop.referrer_id, int(amount))
+                    await schedule_auto_apply(
+                        self._uow,
+                        self._apply_bonus_days_dispatch,
+                        settings,
+                        hop.referrer_id,
+                        int(amount),
+                    )
                 else:
                     await self._user_repository.credit_points(hop.referrer_id, amount)
                 await self._event_publisher.publish(

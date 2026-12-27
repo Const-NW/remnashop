@@ -2,6 +2,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Final, Optional
 
@@ -38,6 +39,14 @@ class BotApiRefusedError(BotApiError):
 
 # what a Bot API call can raise: BotApiError (a refusal included), a dead proxy
 BOT_API_ERRORS: Final[tuple[type[Exception], ...]] = (BotApiError, ProxyError, OSError)
+
+
+def is_chat_unreachable(error: BotApiRefusedError) -> bool:
+    """The customer blocked the bot, never started it or is gone: a retry won't help."""
+    return error.error_code == HTTPStatus.FORBIDDEN or (
+        # a 400, not a 403: a deleted account or an id Telegram never gave this bot
+        error.error_code == HTTPStatus.BAD_REQUEST and "chat not found" in error.description.lower()
+    )
 
 
 def bot_api_error_text(error: Exception) -> str:

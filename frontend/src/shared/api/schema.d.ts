@@ -1151,6 +1151,8 @@ export interface components {
             channel_required: boolean;
             /** Channel Url */
             channel_url: string | null;
+            /** Email Required */
+            email_required: boolean;
             /** Revoke Trial On Bot Block */
             revoke_trial_on_bot_block: boolean;
             /** Revoke Trial On Channel Leave */
@@ -1181,12 +1183,6 @@ export interface components {
         /** BotSignInCheckResponse */
         BotSignInCheckResponse: {
             session: components["schemas"]["CabinetAuthResponse"] | null;
-        };
-        /** BotSignInRequest */
-        BotSignInRequest: {
-            legal_locale?: components["schemas"]["Locale"] | null;
-            /** Token */
-            token: string;
         };
         /** BotStatusResponse */
         BotStatusResponse: {
@@ -1460,6 +1456,8 @@ export interface components {
             post_to_channel?: boolean;
             /** Promocode Id */
             promocode_id?: number | null;
+            /** @default HTML */
+            text_format?: components["schemas"]["BroadcastTextFormat"];
             /** Title */
             title?: string | null;
         };
@@ -1519,6 +1517,7 @@ export interface components {
             /** Started At */
             started_at: string | null;
             status: components["schemas"]["BroadcastStatus"];
+            text_format: components["schemas"]["BroadcastTextFormat"];
             /** Title */
             title: string | null;
             /** Total Count */
@@ -1555,6 +1554,11 @@ export interface components {
             /** Reachable Customers */
             reachable_customers: number;
         };
+        /**
+         * BroadcastTextFormat
+         * @enum {string}
+         */
+        BroadcastTextFormat: "HTML" | "MARKDOWN";
         /**
          * BulkJobStatus
          * @enum {string}
@@ -3160,6 +3164,14 @@ export interface components {
          * @enum {string}
          */
         ImportSkipReason: "EMPTY_TEXT" | "EMPTY_APP" | "NOT_HTTPS" | "UNSUPPORTED_TEMPLATE" | "FORBIDDEN_SCHEME" | "OVER_LIMIT";
+        /** InviteCodesRequest */
+        InviteCodesRequest: {
+            /** Ad */
+            ad?: string | null;
+            first_touch?: components["schemas"]["FirstTouchRequest"] | null;
+            /** Ref */
+            ref?: string | null;
+        };
         /** InvitedUserPageResponse */
         InvitedUserPageResponse: {
             /** Items */
@@ -3946,6 +3958,8 @@ export interface components {
         };
         /** OwnTransactionResponse */
         OwnTransactionResponse: {
+            /** Awaiting Fulfillment */
+            awaiting_fulfillment: boolean;
             /** Base Price */
             base_price: string;
             /** Change Credit */
@@ -3960,6 +3974,8 @@ export interface components {
             duration_days: number;
             /** Final Price */
             final_price: string;
+            /** Fulfilled Subscription Id */
+            fulfilled_subscription_id: number | null;
             gateway_type: components["schemas"]["PaymentGatewayType"] | null;
             /** Id */
             id: number;
@@ -5367,6 +5383,8 @@ export interface components {
         ReferralSettingsResponse: {
             accrual_strategy: components["schemas"]["ReferralAccrualStrategy"];
             anchor_currency: components["schemas"]["Currency"] | null;
+            /** Auto Apply Bonus Days */
+            auto_apply_bonus_days: boolean;
             /** Days Require Paid Subscription */
             days_require_paid_subscription: boolean;
             /** Enabled */
@@ -6531,19 +6549,6 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** TelegramDeeplinkRequest */
-        TelegramDeeplinkRequest: {
-            /** Ad */
-            ad?: string | null;
-            /**
-             * Confirm In Bot
-             * @default false
-             */
-            confirm_in_bot?: boolean;
-            first_touch?: components["schemas"]["FirstTouchRequest"] | null;
-            /** Ref */
-            ref?: string | null;
-        };
         /** TelegramWebAppLoginRequest */
         TelegramWebAppLoginRequest: {
             first_touch?: components["schemas"]["FirstTouchRequest"] | null;
@@ -6862,8 +6867,14 @@ export interface components {
         /** TrialResponse */
         TrialResponse: {
             currency: components["schemas"]["Currency"] | null;
+            /** Device Limit */
+            device_limit: number | null;
             /** Duration Days */
             duration_days: number | null;
+            /** Icon Emoji Fallback */
+            icon_emoji_fallback: string | null;
+            /** Icon Emoji Id */
+            icon_emoji_id: string | null;
             /** Is Available */
             is_available: boolean;
             /**
@@ -6879,6 +6890,8 @@ export interface components {
             price: string | null;
             /** Prices */
             prices: components["schemas"]["PublicPlanPriceResponse"][];
+            /** Traffic Limit */
+            traffic_limit: number | null;
         };
         /** TrialScanResponse */
         TrialScanResponse: {
@@ -7065,6 +7078,8 @@ export interface components {
             channel_required?: boolean;
             /** Channel Url */
             channel_url?: string | null;
+            /** Email Required */
+            email_required?: boolean | null;
             /**
              * Revoke Trial On Bot Block
              * @default false
@@ -7363,6 +7378,8 @@ export interface components {
         /** UpdateReferralSettingsRequest */
         UpdateReferralSettingsRequest: {
             accrual_strategy?: components["schemas"]["ReferralAccrualStrategy"] | null;
+            /** Auto Apply Bonus Days */
+            auto_apply_bonus_days?: boolean | null;
             /** Days Require Paid Subscription */
             days_require_paid_subscription?: boolean | null;
             /** Enabled */

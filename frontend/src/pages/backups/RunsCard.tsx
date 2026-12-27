@@ -7,6 +7,7 @@ import { usePermissions } from "@entities/user/use-current-user";
 import { BACKUP_KINDS, KIND_ICON } from "@pages/backups/kinds";
 import type { RunsFilter, useBackupRuns } from "@pages/backups/use-backup-runs";
 import { getErrorMessage } from "@shared/api/http";
+import { downloadBlob } from "@shared/lib/download";
 import { formatBytes } from "@shared/lib/format";
 import { formatDateTime } from "@shared/lib/relative-time";
 import { toast } from "@shared/lib/toast";
@@ -54,14 +55,7 @@ export function RunsCard({
     setDownloadingId(run.id);
     try {
       const { blob, filename } = await fetchBackupRunFile(run.id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, filename);
     } catch {
       toast.error(t("backups.runs.downloadError"));
     } finally {

@@ -23,7 +23,6 @@ class RequestDeeplinkUseCase:
         self,
         codes: InviteCodesDto,
         link_user_id: Optional[int] = None,
-        confirm_in_bot: bool = False,
         client_ip: Optional[str] = None,
         user_agent: Optional[str] = None,
         from_dashboard: bool = False,
@@ -51,13 +50,12 @@ class RequestDeeplinkUseCase:
         # sent to someone else can't sign them into the sender's account; a link
         # to an account is already tied to that account's session
         binding, binding_hash = (None, None) if link_user_id is not None else new_binding()
-        # a sign-in confirmed in the bot shows where it was asked from
-        shows_requester = confirm_in_bot and link_user_id is None
+        # the bot's confirm of a sign-in shows where it was asked from
+        shows_requester = link_user_id is None
         token = await self._store.create(
             codes,
             link_user_id,
             binding_hash,
-            confirm_in_bot,
             requester_ip=client_ip if shows_requester else None,
             requester_device=describe_device(user_agent) if shows_requester else None,
         )

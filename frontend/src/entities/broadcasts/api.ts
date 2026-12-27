@@ -8,6 +8,7 @@ export type BroadcastRecipientStatus = ApiSchema<"BroadcastRecipientStatus">;
 export type BroadcastButtonKind = ApiSchema<"BroadcastButtonKind">;
 export type BroadcastMediaType = ApiSchema<"BroadcastMediaType">;
 export type SubscriptionFilter = ApiSchema<"BroadcastSubscriptionFilter">;
+export type BroadcastTextFormat = ApiSchema<"BroadcastTextFormat">;
 export type BroadcastDelivery = ApiSchema<"BroadcastDelivery">;
 export type BroadcastChannel = ApiSchema<"BroadcastChannel">;
 
@@ -54,6 +55,7 @@ export interface BroadcastInput {
   default_locale: string;
   delivery: BroadcastDelivery;
   email_fallback: boolean;
+  text_format: BroadcastTextFormat;
   contents: Record<string, BroadcastContent>;
   email_contents: Record<string, BroadcastEmailContent>;
   buttons: BroadcastButton[];

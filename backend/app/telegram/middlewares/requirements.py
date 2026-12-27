@@ -58,7 +58,7 @@ _MEMBER: Final[str] = "1"
 _NOT_MEMBER: Final[str] = "0"
 _LEFT_STATUSES: Final[frozenset[str]] = frozenset({"left", "kicked"})
 # opting out of marketing must work even before the requirements are met
-_REQUIREMENT_CALLBACKS: Final[frozenset[str]] = frozenset(
+REQUIREMENT_CALLBACKS: Final[frozenset[str]] = frozenset(
     {
         CHANNEL_CHECK_CALLBACK,
         UNSUBSCRIBE_CALLBACK,
@@ -127,7 +127,7 @@ class RequirementsMiddleware(EventTypedMiddleware):
         if user is None or user.is_privileged or is_successful_payment(event):
             return await handler(event, data)
         if isinstance(event, CallbackQuery) and (
-            event.data in _REQUIREMENT_CALLBACKS
+            event.data in REQUIREMENT_CALLBACKS
             or (event.data or "").startswith(LEGAL_GATE_CALLBACK_PREFIXES)
         ):
             return await handler(event, data)
@@ -139,7 +139,7 @@ class RequirementsMiddleware(EventTypedMiddleware):
             user, GetPendingLegalDocumentsDto(channel=PurchaseChannel.BOT, locale=user.language)
         )
         if pending.documents:
-            await _remember_stopped(event, user, await container.get(Redis))
+            await remember_stopped(event, user, await container.get(Redis))
             await ask_requirement(
                 event,
                 render_window_text(runner, legal_gate_text_key(pending)),
@@ -160,7 +160,7 @@ class RequirementsMiddleware(EventTypedMiddleware):
             if not await is_channel_member(
                 data["bot"], redis, channel_id, user.telegram_id, report
             ):
-                await _remember_stopped(event, user, redis)
+                await remember_stopped(event, user, redis)
                 await ask_requirement(
                     event,
                     plain_to_html(runner.get("ntf-requirements.channel")),
@@ -171,7 +171,7 @@ class RequirementsMiddleware(EventTypedMiddleware):
         return await handler(event, data)
 
 
-async def _remember_stopped(event: TelegramObject, user: UserDto, redis: Redis) -> None:
+async def remember_stopped(event: TelegramObject, user: UserDto, redis: Redis) -> None:
     if isinstance(event, Message):
         await redis.set(gate_message_key(user.id), event.model_dump_json(), ex=GATE_MESSAGE_TTL_S)
 

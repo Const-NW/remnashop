@@ -32,6 +32,7 @@ import {
   listTranslations,
   type TranslationEntry,
 } from "@entities/translations/api";
+import { downloadJson } from "@shared/lib/download";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { usePermissions } from "@entities/user/use-current-user";
 import { ButtonInspector } from "@features/dialog-canvas-editor/ButtonInspector";
@@ -438,16 +439,7 @@ export function DialogCanvasEditor() {
   const handleExport = async () => {
     try {
       const payload = await exportDialogs();
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(payload, null, 2)], {
-          type: "application/json",
-        }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `dialogs-${new Date().toISOString().slice(0, 10)}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJson(payload, "dialogs");
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
     }

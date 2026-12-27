@@ -144,8 +144,9 @@ class DialogRepository:
         default_snapshot: dict,
         replace_buttons: bool,
         conditions: dict[int, Optional[str]],
+        added: list[dict],
     ) -> None:
-        """`conditions`: new visibility conditions by button id."""
+        """`conditions`: new visibility conditions by button id; `added`: buttons to add."""
         row = await self._get_row_or_raise(key)
         row.position = position
         row.default_snapshot = default_snapshot
@@ -155,6 +156,8 @@ class DialogRepository:
             await self.session.flush()
             for raw in default_snapshot.get("buttons", []):
                 self.session.add(self._button_from_snapshot(row.id, raw))
+        for raw in added:
+            self.session.add(self._button_from_snapshot(row.id, raw))
         for button in row.buttons:
             if button.id in conditions:
                 button.visibility_condition = conditions[button.id]

@@ -7,6 +7,7 @@ from dishka import FromDishka
 from fluentogram import TranslatorHub
 from redis.asyncio import Redis
 
+from app.core.constants import CONTAINER_KEY
 from app.core.utils.telegram_text import plain_to_html
 from app.modules.settings import (
     BotRequirementsDto,
@@ -21,6 +22,7 @@ from app.modules.subscriptions import (
 from app.modules.users import UserDto
 from app.telegram.i18n import get_translator
 from app.telegram.legal_gate import gate_message_key
+from app.telegram.middlewares.email_requirement import ask_email, must_link_email
 from app.telegram.middlewares.requirements import (
     CHANNEL_CHECK_CALLBACK,
     ask_requirement,
@@ -49,6 +51,9 @@ async def _resume(
     if stopped is not None and callback.bot is not None:
         # the next requirement, if any, stops it again
         replay_later(dispatcher, callback.bot, Message.model_validate_json(stopped))
+        return
+    if await must_link_email(dialog_manager.middleware_data[CONTAINER_KEY], user):
+        await ask_email(dialog_manager)
         return
     await dialog_manager.start(
         state=MainMenu.MAIN, mode=StartMode.RESET_STACK, show_mode=ShowMode.SEND

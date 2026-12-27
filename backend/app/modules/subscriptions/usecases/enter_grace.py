@@ -29,6 +29,7 @@ from app.modules.subscriptions.panel import (
     drop_connections,
     panel_refused,
     panel_user_gone,
+    push_out_of_grace,
     restore,
     revert_panel_to_owner,
 )
@@ -273,14 +274,8 @@ class EnterGraceUseCase(UseCase[int, bool]):
                 self._remnawave_sdk, self._subscription_repository, self._uow, current, settings
             )
         else:
-            try:
-                await self._remnawave_sdk.users.update_user(
-                    restore(current, grace=settings, left_grace=settings)
-                )
-            except Exception:
-                logger.exception(f"Failed to put subscription '{data}' back after grace entry")
-                async with self._uow:
-                    # the minute cron pushes it again
-                    await self._subscription_repository.mark_panel_restore_due(data, datetime_now())
+            await push_out_of_grace(
+                self._remnawave_sdk, self._subscription_repository, self._uow, current, settings
+            )
         logger.info(f"Subscription '{data}' left grace while it was being pushed")
         return False

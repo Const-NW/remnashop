@@ -53,6 +53,8 @@ class CatalogButton:
     style: Optional[ButtonStyleKind] = None
     # hiding it would strand the customer in the window or cut off a core flow
     required: bool = False
+    # shipped switched off: the admin shows it in the editor
+    hidden: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -262,7 +264,7 @@ def window_snapshot(key: str) -> dict:
                 "url_value": b.url_value,
                 "visibility_condition": b.visibility_condition,
                 "style": b.style.value if b.style else None,
-                "is_hidden": False,
+                "is_hidden": b.hidden,
                 "required": b.required,
             }
             for b in window.buttons

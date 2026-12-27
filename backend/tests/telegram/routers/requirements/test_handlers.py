@@ -14,11 +14,13 @@ from app.modules.settings import BotRequirementsDto
 from app.modules.users import UserDto
 from app.telegram.legal_gate import gate_message_key
 from app.telegram.middlewares.requirements import channel_member_key
+from app.telegram.routers.requirements import handlers as requirements_handlers
 from app.telegram.routers.requirements.handlers import _resume, on_channel_check
+from app.telegram.states import LinkEmail
 from tests.fakes.aiogram_bot import FakeAiogramSession
 
 _CHANNEL = BotRequirementsDto(channel_required=True, channel_id=-100, channel_url="https://t.me/x")
-_USER = UserDto(id=1, name="c", telegram_id=46)
+_USER = UserDto(id=1, name="c", telegram_id=46, email="c@gmail.com")
 
 
 class _Hub:
@@ -120,6 +122,17 @@ async def test_channel_check_opens_the_menu_for_a_member(redis: Redis) -> None:
 
     callback.answer.assert_awaited_once_with()
     start.assert_awaited_once()
+
+
+async def test_channel_check_asks_for_a_required_email_before_the_menu(
+    redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(requirements_handlers, "must_link_email", AsyncMock(return_value=True))
+
+    _, start = await _check(_Bot("member"), redis)
+
+    start.assert_awaited_once()
+    assert start.await_args.args == (LinkEmail.INPUT,)
 
 
 async def test_channel_check_replays_the_stopped_plan_link(redis: Redis) -> None:

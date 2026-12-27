@@ -132,7 +132,8 @@ class RequestLinkEmailCodeDto:
 class VerifyLinkEmailCodeDto:
     email: str
     code: str
-    client_ip: str
+    # None: from the bot, which sees no address
+    client_ip: Optional[str]
 
 
 @dataclass(frozen=True, kw_only=True)

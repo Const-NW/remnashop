@@ -1,4 +1,5 @@
 from app.modules.identity_links.usecases.answer_telegram_link import AnswerTelegramLinkUseCase
+from app.modules.identity_links.usecases.can_link_email import CanLinkEmailUseCase
 from app.modules.identity_links.usecases.check_telegram_link import CheckTelegramLinkUseCase
 from app.modules.identity_links.usecases.confirm_merge import ConfirmMergeUseCase
 from app.modules.identity_links.usecases.describe_telegram_link import DescribeTelegramLinkUseCase
@@ -14,6 +15,7 @@ from app.modules.identity_links.usecases.verify_link_email_code import VerifyLin
 
 __all__ = [
     "AnswerTelegramLinkUseCase",
+    "CanLinkEmailUseCase",
     "CheckTelegramLinkUseCase",
     "ConfirmMergeUseCase",
     "DescribeTelegramLinkUseCase",

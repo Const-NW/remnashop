@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { type AdLink, type AdLinkChannel, fetchAdLinkQr, getAdLinkShareUrls } from "@entities/advertising/api";
 import { copyToClipboard } from "@shared/lib/clipboard";
+import { downloadBlob } from "@shared/lib/download";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { toast } from "@shared/lib/toast";
 import { ActionMenu, type ActionMenuItem } from "@shared/ui/ActionMenu";
@@ -40,14 +41,7 @@ export function AdLinkShareMenu({ adLink }: { adLink: AdLink }) {
 
   const downloadQr = async (channel: AdLinkChannel) => {
     try {
-      const blobUrl = URL.createObjectURL(await fetchAdLinkQr(adLink.id, channel));
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = `${adLink.code}-${channel.toLowerCase()}-qr.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(blobUrl);
+      downloadBlob(await fetchAdLinkQr(adLink.id, channel), `${adLink.code}-${channel.toLowerCase()}-qr.png`);
     } catch {
       toast.error(t("advertising.share.qrError"));
     }
