@@ -540,7 +540,13 @@ async def test_failed_and_stalled_broadcasts(
         await session.execute(
             update(Broadcast)
             .where(Broadcast.id == created.id)
-            .values(title=title, status=status, updated_at=now - age)
+            .values(
+                title=title,
+                status=status,
+                completed_at=now - age,
+                # a recall wrote to the failed ones just now
+                updated_at=now if status is BroadcastStatus.FAILED else now - age,
+            )
         )
 
     items = await _kinds(session, settings_repository, uow, redis_alive)

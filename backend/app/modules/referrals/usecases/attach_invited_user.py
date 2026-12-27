@@ -9,7 +9,7 @@ from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.modules.referrals.dispatch import AssignReferralRewardsDispatch
+from app.modules.referrals.dispatch import ApplyBonusDaysDispatch, AssignReferralRewardsDispatch
 from app.modules.referrals.dto import AttachInvitedUserDto, InvitedUserLinkDto
 from app.modules.referrals.events import InvitedUserLinkChangedEvent
 from app.modules.referrals.linking import (
@@ -35,6 +35,7 @@ class AttachInvitedUserUseCase(UseCase[AttachInvitedUserDto, None]):
         uow: UnitOfWork,
         event_publisher: EventPublisher,
         assign_rewards_dispatch: AssignReferralRewardsDispatch,
+        apply_bonus_days_dispatch: ApplyBonusDaysDispatch,
     ) -> None:
         self._referral_repository = referral_repository
         self._user_repository = user_repository
@@ -42,6 +43,7 @@ class AttachInvitedUserUseCase(UseCase[AttachInvitedUserDto, None]):
         self._transaction_repository = transaction_repository
         self._event_publisher = event_publisher
         self._assign_rewards_dispatch = assign_rewards_dispatch
+        self._apply_bonus_days_dispatch = apply_bonus_days_dispatch
 
     async def _execute(self, actor: Actor, data: AttachInvitedUserDto) -> None:
         async with self._uow:
@@ -93,7 +95,14 @@ class AttachInvitedUserUseCase(UseCase[AttachInvitedUserDto, None]):
                 data.reward_invitee and settings.enabled and settings.invitee_reward_amount > 0
             )
             if rewarded:
-                await reward_invitee(self._user_repository, self._event_publisher, user, settings)
+                await reward_invitee(
+                    self._user_repository,
+                    self._event_publisher,
+                    self._uow,
+                    self._apply_bonus_days_dispatch,
+                    user,
+                    settings,
+                )
             await self._event_publisher.publish(
                 InvitedUserLinkChangedEvent(
                     actor=actor,

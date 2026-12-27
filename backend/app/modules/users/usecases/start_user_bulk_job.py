@@ -1,20 +1,10 @@
-from contextlib import suppress
 from functools import partial
-from typing import ClassVar, Optional, cast
+from typing import ClassVar, Optional
 
-from loguru import logger
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 
 from app.core.actor import Actor
-from app.core.bulk_jobs import (
-    BulkJobDto,
-    create_bulk_job,
-    dry_run_job,
-    fail_bulk_job,
-    queue_bulk_lanes,
-    read_bulk_job_for_client,
-)
+from app.core.bulk_jobs import BulkJobDto, dry_run_job, start_bulk_job
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
 from app.core.error_codes import ErrorCode
@@ -97,7 +87,7 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
         if data.dry_run:
             return dry_run_job(USER_BULK_SCOPE, self.action.value, len(ids))
 
-        job = await create_bulk_job(
+        return await start_bulk_job(
             self._redis,
             scope=USER_BULK_SCOPE,
             action=self.action.value,
@@ -105,49 +95,25 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
             actor=actor,
             permissions=[self.required_permission, self.item_permission],
             params={"client_ip": data.client_ip},
+            uow=self._uow,
+            event_publisher=self._event_publisher,
+            started_event=lambda job_id, job: UserBulkJobEvent(
+                actor=actor,
+                phase="started",
+                bulk_action=self.action,
+                job_id=job_id,
+                status=job.status,
+                total=job.total,
+                ip_address=data.client_ip,
+            ),
+            kick=self._user_bulk_lane_dispatch.kiq,
+            report=partial(
+                publish_bulk_finished,
+                redis=self._redis,
+                event_publisher=self._event_publisher,
+                uow=self._uow,
+            ),
         )
-        job_id = cast(str, job.job_id)
-        try:
-            async with self._uow:
-                await self._event_publisher.publish(
-                    UserBulkJobEvent(
-                        actor=actor,
-                        phase="started",
-                        bulk_action=self.action,
-                        job_id=job_id,
-                        status=job.status,
-                        total=job.total,
-                        ip_address=data.client_ip,
-                    )
-                )
-                await self._uow.after_commit(
-                    partial(
-                        queue_bulk_lanes,
-                        self._redis,
-                        scope=USER_BULK_SCOPE,
-                        job_id=job_id,
-                        kick=self._user_bulk_lane_dispatch.kiq,
-                        report=partial(
-                            publish_bulk_finished,
-                            redis=self._redis,
-                            event_publisher=self._event_publisher,
-                            uow=self._uow,
-                        ),
-                    )
-                )
-        except Exception:
-            # no lane handles a job that isn't recorded or failed to queue
-            with suppress(RedisError):
-                await fail_bulk_job(self._redis, USER_BULK_SCOPE, job_id)
-            raise
-        # lanes may have worked already and the job failed since: the answer names it anyway
-        with suppress(RedisError):
-            job = await read_bulk_job_for_client(self._redis, USER_BULK_SCOPE, job_id)
-
-        logger.info(
-            f"{actor.log} Started bulk {self.action.value} of {job.total} users as job '{job_id}'"
-        )
-        return job
 
 
 class StartUserBulkDeleteUseCase(_StartUserBulkJob):

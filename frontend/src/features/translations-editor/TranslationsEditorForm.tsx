@@ -25,6 +25,7 @@ import {
 } from "@entities/translations/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
+import { downloadJson } from "@shared/lib/download";
 import { toast } from "@shared/lib/toast";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { localeLabel } from "@shared/i18n/locale-label";
@@ -145,14 +146,7 @@ export function TranslationsEditorForm() {
   const handleExport = async () => {
     try {
       const payload = await exportTranslations();
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `translations-${new Date().toISOString().slice(0, 10)}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJson(payload, "translations");
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
     }

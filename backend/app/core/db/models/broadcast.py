@@ -14,6 +14,7 @@ from app.core.enums import (
     BroadcastMediaType,
     BroadcastRecipientStatus,
     BroadcastStatus,
+    BroadcastTextFormat,
     Locale,
 )
 
@@ -27,6 +28,9 @@ class Broadcast(BaseSql, TimestampMixin):
     category: Mapped[BroadcastCategory]
     audience: Mapped[dict[str, Any]] = mapped_column(JSONB)
     default_locale: Mapped[Locale]
+    text_format: Mapped[BroadcastTextFormat] = mapped_column(
+        default=BroadcastTextFormat.HTML, server_default="HTML"
+    )
     # {locale: {text, button_labels}}, saved as one bundle
     contents: Mapped[dict[str, Any]] = mapped_column(JSONB)
     buttons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

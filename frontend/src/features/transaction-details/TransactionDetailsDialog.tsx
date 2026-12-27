@@ -63,7 +63,7 @@ interface TransactionDetailsDialogProps {
   order: TransactionItem;
   onClose: () => void;
   /** after a fulfill or refund, so the list behind can show the new status */
-  onChanged?: (order: TransactionItem) => void;
+  onChanged: (order: TransactionItem) => void;
 }
 
 function DetailValue({ value }: { value: string }) {
@@ -109,7 +109,7 @@ function TransactionDetailsDialogBody({
     try {
       const fulfilled = await fulfillTransaction(order.id);
       setOrder(fulfilled);
-      onChanged?.(fulfilled);
+      onChanged(fulfilled);
       toast.success(t("transactions.fulfill.success"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("transactions.fulfill.error")));
@@ -123,7 +123,7 @@ function TransactionDetailsDialogBody({
     try {
       const result = await checkTransactionPayment(order.id);
       setOrder(result.transaction);
-      onChanged?.(result.transaction);
+      onChanged(result.transaction);
       if (result.paid) toast.success(t("transactions.checkPayment.paid"));
       else toast.info(t("transactions.checkPayment.notPaid"));
     } catch (err) {
@@ -150,7 +150,7 @@ function TransactionDetailsDialogBody({
     try {
       const result = await refundTransaction(order.id, rollbackSubscription);
       setOrder(result.transaction);
-      onChanged?.(result.transaction);
+      onChanged(result.transaction);
       if (result.refund_pending) toast.info(t("transactions.refund.pending"));
       else if (result.rollback_failed) toast.warning(t("transactions.refund.rollbackFailed"));
       else toast.success(t("transactions.refund.done"));

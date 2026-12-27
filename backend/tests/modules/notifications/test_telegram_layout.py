@@ -392,6 +392,19 @@ def test_a_health_alert_keeps_its_sentence() -> None:
     assert "<blockquote>Диск сервера заполнен на 93%.</blockquote>" in card
 
 
+@pytest.mark.parametrize("locale", [Locale.EN, Locale.RU])
+@pytest.mark.parametrize("event_type", ["SystemHealthDegradedEvent", "SystemHealthRestoredEvent"])
+def test_a_squad_alert_names_the_plan(locale: Locale, event_type: str) -> None:
+    payload = {"kind": "plan_squads_missing", "value": 1, "subject": "Pro"}
+
+    _, body = _renderer(locale).render(locale, event_type, notification_args(payload, None, locale))
+
+    # its own line, not the default variant's
+    assert "Pro" in body
+    assert "event loop" not in body and "p99" not in body
+    assert ("сквад" if locale is Locale.RU else "squad") in body
+
+
 def test_the_hint_closes_the_card_in_a_quote() -> None:
     card = _card(_renderer(Locale.RU), Locale.RU, "RequiredChannelCheckFailedEvent")
 

@@ -27,6 +27,7 @@ from app.modules.overview.system_health import (
     GATEWAY_FAILED_SPIKE,
     GATEWAY_FAILED_WINDOW,
     OUTBOX_STUCK_AFTER,
+    plan_squad_problems,
     read_health_problems,
     read_surge_problems,
 )
@@ -40,7 +41,6 @@ from app.modules.subscriptions import (
     PanelSquadCatalog,
     PanelSyncDirection,
     SubscriptionStatsRepository,
-    missing_squads,
     read_panel_sync_status,
     read_webhook_rejection,
 )
@@ -228,20 +228,19 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
         ]
 
     async def _plan_squads_missing(self, plans: list[PlanDto]) -> list[AttentionItemDto]:
-        # such a plan is off sale (PurchaseEligibility) until its squads are fixed
-        squadded = [plan for plan in plans if plan.internal_squads or plan.external_squad]
-        known = await self._squad_catalog.known() if squadded else None
+        if not any(plan.internal_squads or plan.external_squad for plan in plans):
+            return []
+        known = await self._squad_catalog.known()
         if known is None:
             return []
         return [
             AttentionItemDto(
-                kind=AttentionKind.PLAN_SQUADS_MISSING,
+                kind=problem.kind,
                 severity="critical",
-                count=len(missing),
-                subject=plan.name,
+                count=problem.value or 0,
+                subject=problem.subject,
             )
-            for plan in squadded
-            if (missing := missing_squads(plan.internal_squads, plan.external_squad, known))
+            for problem in plan_squad_problems(plans, known)
         ]
 
     async def _bot_webhook(self, bot_settings: Optional[BotSettingsDto]) -> list[AttentionItemDto]:
@@ -472,7 +471,7 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
                     severity="critical",
                     count=1,
                     subject=b.title or f"#{b.id}",
-                    since=b.updated_at,
+                    since=b.completed_at,
                 )
                 for b in failed
             ),

@@ -91,7 +91,7 @@ ntf-sources-merged = Уведомления из нескольких источ
 ntf-customer-open-cabinet = Открыть кабинет
 email-login-code = Код действует 10 минут.
     .title = Код для входа: { $code }
-email-link-code = Введите его в кабинете, чтобы добавить эту почту к аккаунту. Код действует 10 минут.
+email-link-code = Введите его там, где запросили, чтобы добавить эту почту к аккаунту. Код действует 10 минут.
     .title = Код для привязки почты: { $code }
 btn-customer-notification =
     .renew = Продлить подписку
@@ -342,6 +342,7 @@ ntf-system-health-degraded = { $kind ->
             [bulk] SMTP для рассылок
            *[main] основной SMTP
         } отвечает ошибкой.
+        [plan_squads_missing] План «{ $subject }» снят с продажи: в Remnawave отсутствуют его сквады.
        *[event_loop_lag] Процесс { $subject } работает с задержкой: p99 event loop — { $value } мс.
     }
     .title = Критическое состояние системы!
@@ -358,6 +359,7 @@ ntf-system-health-restored = { $kind ->
             [bulk] SMTP для рассылок
            *[main] основной SMTP
         } работает.
+        [plan_squads_missing] Проблема со сквадами плана «{ $subject }» устранена.
        *[event_loop_lag] Задержка процесса { $subject } вернулась к норме.
     }
     .title = Состояние системы восстановлено!

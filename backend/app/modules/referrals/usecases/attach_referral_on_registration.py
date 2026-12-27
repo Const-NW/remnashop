@@ -6,6 +6,7 @@ from app.core.enums import InviteeRewardTrigger
 from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.modules.referrals.dispatch import ApplyBonusDaysDispatch
 from app.modules.referrals.dto import AttachReferralOnRegistrationDto
 from app.modules.referrals.events import ReferralAttachedEvent
 from app.modules.referrals.linking import closes_cycle, edge_level, reward_invitee
@@ -22,11 +23,13 @@ class AttachReferralOnRegistrationUseCase(UseCase[AttachReferralOnRegistrationDt
         user_repository: UserRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        apply_bonus_days_dispatch: ApplyBonusDaysDispatch,
     ) -> None:
         self._referral_repository = referral_repository
         self._user_repository = user_repository
         self._uow = uow
         self._event_publisher = event_publisher
+        self._apply_bonus_days_dispatch = apply_bonus_days_dispatch
 
     async def _execute(self, actor: Actor, data: AttachReferralOnRegistrationDto) -> None:
         # a stale or foreign link just leaves the newcomer unattached; the
@@ -65,7 +68,12 @@ class AttachReferralOnRegistrationUseCase(UseCase[AttachReferralOnRegistrationDt
                 )
                 if not on_purchase:
                     await reward_invitee(
-                        self._user_repository, self._event_publisher, user, settings
+                        self._user_repository,
+                        self._event_publisher,
+                        self._uow,
+                        self._apply_bonus_days_dispatch,
+                        user,
+                        settings,
                     )
         except ConflictError:
             # a redelivered task: the edge, and its reward, already exist

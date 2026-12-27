@@ -93,6 +93,17 @@ def _body(text: str = "Hi { $name }") -> dict[str, Any]:
     }
 
 
+async def test_text_format_is_html_unless_named(
+    client: httpx.AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    default = await client.post("/api/v1/broadcasts", json=_body(), headers=admin_headers)
+    assert default.json()["text_format"] == "HTML"
+    body = {**_body("# Hi"), "text_format": "MARKDOWN"}
+    created = await client.post("/api/v1/broadcasts", json=body, headers=admin_headers)
+    fetched = await client.get(f"/api/v1/broadcasts/{created.json()['id']}", headers=admin_headers)
+    assert fetched.json()["text_format"] == "MARKDOWN"
+
+
 async def test_create_get_update_flow(
     client: httpx.AsyncClient, admin_headers: dict[str, str]
 ) -> None:

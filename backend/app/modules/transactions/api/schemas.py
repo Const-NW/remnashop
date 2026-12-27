@@ -237,6 +237,9 @@ class OwnTransactionResponse(ResponseModel):
     # a renewal or change was for
     plan_id: int
     target_subscription_id: Optional[int]
+    # paid, its subscription not issued, renewed or changed yet
+    awaiting_fulfillment: bool
+    fulfilled_subscription_id: Optional[int]
 
     @classmethod
     def from_dto(cls, order: TransactionDto, locale: Locale) -> "OwnTransactionResponse":
@@ -260,6 +263,8 @@ class OwnTransactionResponse(ResponseModel):
             created_at=order.created_at,
             plan_id=order.plan_snapshot.plan_id,
             target_subscription_id=order.target_subscription_id,
+            awaiting_fulfillment=order.awaiting_fulfillment,
+            fulfilled_subscription_id=order.fulfilled_subscription_id,
         )
 
 

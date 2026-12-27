@@ -7,6 +7,10 @@ class BonusRenewalDispatch(Protocol):
     ) -> object: ...
 
 
+class ApplyBonusDaysDispatch(Protocol):
+    async def kiq(self, *, user_id: int, days: int, idempotency_key: str) -> object: ...
+
+
 class AssignReferralRewardsDispatch(Protocol):
     async def kiq(
         self, *, user_id: int, subscription_id: int, is_new_purchase: bool, payment_key: str

@@ -48,12 +48,11 @@ class FulfillTransactionUseCase(UseCase[FulfillTransactionDto, TransactionWithUs
             order = await self._transaction_repository.get_by_id_for_update(data.transaction_id)
             user = await self._user_repository.find_by_id(order.user_id)
             unpaid = order.status in UNPAID_FINAL
-            unfulfilled = order.status is TransactionStatus.PAID and order.fulfilled_at is None
             if (
                 order.is_test
                 or user is None
                 or user.deleted_at is not None
-                or not (unpaid or unfulfilled)
+                or not (unpaid or order.awaiting_fulfillment)
             ):
                 raise ConflictError(
                     f"Transaction '{order.id}' can't be fulfilled",

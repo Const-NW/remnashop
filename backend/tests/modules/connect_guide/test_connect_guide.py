@@ -59,6 +59,16 @@ def test_default_catalog_covers_every_platform() -> None:
     assert ConnectCatalog.model_validate(DEFAULT_CATALOG.model_dump(mode="json")) == DEFAULT_CATALOG
 
 
+def test_the_default_happ_on_a_tv_has_no_app_link() -> None:
+    # tapped on a phone, it would add the subscription to that phone
+    tvs = [p for p in DEFAULT_CATALOG.platforms if p.id in ("androidtv", "appletv")]
+    happ = [app for p in tvs for app in p.apps if app.id == "happ"]
+    assert len(happ) == 2
+    for app in happ:
+        kinds = [button.kind for step in app.steps for button in step.buttons]
+        assert kinds == ["external", "copy_link"]
+
+
 @pytest.mark.parametrize(
     "button",
     [

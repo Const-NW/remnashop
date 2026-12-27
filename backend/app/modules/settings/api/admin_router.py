@@ -198,6 +198,7 @@ async def update_bot_requirements(
         actor,
         UpdateBotRequirementsDto(
             channel_required=payload.channel_required,
+            email_required=payload.email_required,
             channel_id=payload.channel_id,
             channel_url=str(payload.channel_url) if payload.channel_url else None,
             trial_channel_guard=payload.trial_channel_guard,

@@ -23,7 +23,7 @@ from app.core.utils.time import datetime_now
 from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import BlacklistKind
-from app.modules.cabinet_auth.api.schemas import BotSignInRequest
+from app.modules.cabinet_auth.api.schemas import BotSignInCheckRequest
 from app.modules.cabinet_auth.dto import InviteCodesDto, TelegramProfileDto
 from app.modules.cabinet_auth.sign_in import CabinetSignIn
 from app.modules.legal.dto import CreateLegalRevisionDto
@@ -473,5 +473,5 @@ async def test_sign_in_without_legal_locale_records_nothing_until_one_is_sent(
 
 
 def test_unknown_legal_locale_in_a_request_is_ignored() -> None:
-    assert BotSignInRequest(token="t", legal_locale="xx").legal_locale is None  # type: ignore[arg-type]
-    assert BotSignInRequest(token="t", legal_locale="ru").legal_locale is Locale.RU  # type: ignore[arg-type]
+    assert BotSignInCheckRequest(token="t", legal_locale="xx").legal_locale is None  # type: ignore[arg-type]
+    assert BotSignInCheckRequest(token="t", legal_locale="ru").legal_locale is Locale.RU  # type: ignore[arg-type]

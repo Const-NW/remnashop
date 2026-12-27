@@ -145,6 +145,7 @@ export function SubscriptionsPage() {
   });
 
   const handleSaved = (updated: SubscriptionListItem) => {
+    refreshStats();
     // a plan change answers with a new subscription id; the old row is gone
     if (state.kind === "ready" && !state.items.some((item) => item.id === updated.id)) {
       reload();
@@ -162,12 +163,14 @@ export function SubscriptionsPage() {
     );
   };
 
-  const handleDeleted = (subscription: SubscriptionListItem) =>
+  const handleDeleted = (subscription: SubscriptionListItem) => {
+    refreshStats();
     setState((prev) =>
       prev.kind === "ready"
         ? { kind: "ready", items: prev.items.filter((item) => item.id !== subscription.id), total: prev.total - 1 }
         : prev,
     );
+  };
 
   const groups = useMemo(
     () =>

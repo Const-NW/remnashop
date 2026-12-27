@@ -195,10 +195,40 @@ async def _email_broadcast(
     return await _sending(
         repository,
         user_ids,
-        delivery=BroadcastDelivery.EMAIL,
         email_contents={Locale.EN: BroadcastEmailContentDto(subject="News", html=html)},
-        **kw,
+        **{"delivery": BroadcastDelivery.EMAIL, **kw},
     )
+
+
+async def test_the_email_chain_finishing_last_queues_the_fallback_itself(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    make_deliver: Callable[..., DeliverBroadcastEmailBatchUseCase],
+    email_dispatch: RecordingDispatch,
+    smtp: None,
+) -> None:
+    user_id = await make_customer(
+        user_repository, session, telegram_id=9670, email="refused@example.com"
+    )
+    broadcast = await _email_broadcast(
+        broadcast_repository, [user_id], delivery=BroadcastDelivery.TELEGRAM, email_fallback=True
+    )
+    [telegram] = await _recipients(session, broadcast.id)
+    await BroadcastRecipientRepository(session).mark_recipient(
+        telegram.id, BroadcastRecipientStatus.BLOCKED
+    )
+    sender = FakeBatchSender()
+    deliver = make_deliver(sender)
+
+    await deliver.system(broadcast.id)
+    assert email_dispatch.messages == [{"broadcast_id": broadcast.id}]
+    await deliver.system(broadcast.id)
+    await deliver.system(broadcast.id)
+
+    assert [e.to for e in sender.sent] == ["refused@example.com"]
+    after = await broadcast_repository.get_by_id(broadcast.id)
+    assert after.status is BroadcastStatus.COMPLETED
 
 
 async def test_sends_and_completes(

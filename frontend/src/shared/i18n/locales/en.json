@@ -2264,7 +2264,10 @@
       "trialCaptchaHint": "Before granting a free trial, the bot asks to pass a robot check",
       "trialCaptchaMode": "When to ask",
       "channelHint": "The bot asks to subscribe to the channel and opens the menu only after subscribing",
-      "channelMissingHint": "Set the ID and link in the “Telegram channel” card first"
+      "channelMissingHint": "Set the ID and link in the “Telegram channel” card first",
+      "emailLabel": "Link an email",
+      "emailHint": "Customers with a subscription can’t use the bot until they link an email. If emails don’t arrive, they stay locked out of the bot",
+      "emailMissingHint": "No effect: turn on email sign-in in the web cabinet settings and set up the mail server first"
     },
     "email": {
       "title": "Mail server",
@@ -3938,6 +3941,8 @@
       },
       "daysRequirePaidLabel": "Award days only after the first payment",
       "daysRequirePaidHint": "Days aren’t credited to someone who has never paid for a subscription.",
+      "autoApplyDaysLabel": "Apply bonus days automatically",
+      "autoApplyDaysHint": "If the customer has one eligible active subscription, it’s extended by the reward right away. Otherwise the days stay on the balance. Days already applied aren’t taken back after a refund.",
       "unlimitedRewardDaysLabel": "Unlimited counts as",
       "unlimitedRewardDaysHint": "A percent of days needs a number of days: a purchase of an unlimited subscription counts as this many.",
       "links": {
@@ -5892,8 +5897,21 @@
       "addLocale": "Add language",
       "fallbackHint": "Other languages get the default one",
       "withMedia": "with media",
+      "format": {
+        "option": {
+          "HTML": "Regular",
+          "MARKDOWN": "Rich"
+        },
+        "hint": {
+          "HTML": "Up to 4096 characters, 1024 with media.",
+          "MARKDOWN": "Markdown: headings, lists, tables, up to 32,768 characters. Leave a blank line to start a new paragraph."
+        },
+        "switchHint": "Switching the format doesn’t convert the markup, check the text.",
+        "previewHint": "The preview is approximate, a test send shows the exact look."
+      },
       "media": {
-        "hint": "Photo, GIF, MP4 video, PDF or ZIP; a caption is up to 1024 characters",
+        "hint": "Photo, GIF, MP4 video, PDF or ZIP",
+        "hintWithCaption": "Photo, GIF, MP4 video, PDF or ZIP; a caption is up to 1024 characters",
         "saveFirst": "Media can be attached after the first save",
         "upload": "Upload",
         "replace": "Replace",
@@ -6139,6 +6157,7 @@
           "unavailable": "Can’t retry after a recall",
           "title": "Retry failed deliveries?",
           "message": "Customers with errors will get the message again. Those who blocked the bot are skipped.",
+          "messageFallback": "Customers with errors will get the message again. Those who can’t be reached by the bot get an email instead.",
           "confirm": "Retry",
           "done": "Retry started."
         },

@@ -158,6 +158,15 @@ async def test_is_bot_channel_admin(
     assert (call["chat_id"], call["user_id"]) == (-100, 123)
 
 
+async def test_a_required_email_is_opt_in_and_kept_when_not_sent(
+    use_case: UpdateBotRequirementsUseCase,
+) -> None:
+    assert (await use_case(_OWNER, _requirements())).email_required is False
+    assert (await use_case(_OWNER, _requirements(email_required=True))).email_required is True
+    assert (await use_case(_OWNER, _requirements())).email_required is True
+    assert (await use_case(_OWNER, _requirements(email_required=False))).email_required is False
+
+
 async def test_trial_captcha_setting_independent_and_preserved(
     use_case: UpdateBotRequirementsUseCase,
 ) -> None:

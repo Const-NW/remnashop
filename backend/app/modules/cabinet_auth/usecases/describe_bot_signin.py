@@ -12,6 +12,6 @@ class DescribeBotSignInUseCase:
 
     async def execute(self, start_token: str) -> Optional[BotSignInRequestDto]:
         ticket = await self._store.peek(start_token)
-        if ticket is None or ticket.link_user_id is not None or not ticket.confirm_in_bot:
+        if ticket is None or ticket.link_user_id is not None:
             return None
         return BotSignInRequestDto(ip=ticket.requester_ip or "", device=ticket.requester_device)

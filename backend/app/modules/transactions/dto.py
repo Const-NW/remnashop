@@ -152,6 +152,10 @@ class TransactionDto(BaseDto, TimestampMixin):
     purchase_discount_returned: bool = False
 
     @property
+    def awaiting_fulfillment(self) -> bool:
+        return self.status is TransactionStatus.PAID and self.fulfilled_at is None
+
+    @property
     def plan_paid(self) -> Decimal:
         # the plan's share of the total: a plan-change credit never hands back the method's fee
         # or the top-up to the gateway's minimum

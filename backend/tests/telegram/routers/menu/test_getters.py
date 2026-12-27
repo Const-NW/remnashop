@@ -65,6 +65,7 @@ async def _run_menu_getter(
     referral_enabled: bool = True,
     cabinet_auth: Optional[MagicMock] = None,
     has_saved_methods: bool = False,
+    can_link_email: bool = False,
 ) -> dict:
     dialog_manager = MagicMock()
     dialog_manager.middleware_data = {
@@ -114,6 +115,7 @@ async def _run_menu_getter(
         ),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
         has_own_saved_methods=AsyncMock(return_value=has_saved_methods),
+        can_link_email=AsyncMock(return_value=can_link_email),
         i18n=i18n,
         dialog_config_cache=fake_cache,
     )
@@ -134,7 +136,7 @@ async def test_menu_getter_includes_rendered_buttons(
     assert "subscription_text" not in data
     assert data["can_purchase"] is True
     assert data["referral_enabled"] is True
-    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "saved_methods"}
+    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "saved_methods", "link_email"}
 
 
 async def test_menu_getter_drops_buttons_of_features_that_are_off(
@@ -152,7 +154,12 @@ async def test_menu_getter_drops_buttons_of_features_that_are_off(
         cabinet_auth=MagicMock(telegram_enabled=False, has_browser_sign_in=False),
     )
 
-    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "referrals.main", "saved_methods"}
+    assert data[UNAVAILABLE_BUTTONS_KEY] == {
+        "legal_documents",
+        "referrals.main",
+        "saved_methods",
+        "link_email",
+    }
     assert data["cabinet_url"] == ""
 
 
@@ -228,8 +235,26 @@ async def test_menu_getter_passes_name_variable_to_menu_text(
         get_referral_settings=_referral_settings(),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
         has_own_saved_methods=AsyncMock(return_value=False),
+        can_link_email=AsyncMock(return_value=False),
         i18n=i18n,
         dialog_config_cache=fake_cache,
     )
 
     assert captured_kwargs.get("user_name") == "Test"
+
+
+@pytest.mark.parametrize("can_link", [True, False])
+async def test_menu_offers_an_email_only_when_it_can_be_linked(
+    config, banner_repository, subscription_repository, uow, monkeypatch, can_link: bool
+) -> None:
+    data = await _run_menu_getter(
+        config,
+        banner_repository,
+        subscription_repository,
+        uow,
+        monkeypatch,
+        can_link_email=can_link,
+    )
+
+    assert catalog.get_condition("can_link_email")(data) is can_link
+    assert ("link_email" in data[UNAVAILABLE_BUTTONS_KEY]) is not can_link

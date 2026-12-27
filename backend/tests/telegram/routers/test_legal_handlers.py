@@ -338,7 +338,7 @@ class _MemberBot:
         return SimpleNamespace(status=self.status)
 
 
-_GATE_USER = UserDto(id=1, name="c", telegram_id=46, language=Locale.EN)
+_GATE_USER = UserDto(id=1, name="c", telegram_id=46, email="c@gmail.com", language=Locale.EN)
 _CHANNEL = BotRequirementsDto(channel_required=True, channel_id=-100, channel_url="https://t.me/x")
 
 

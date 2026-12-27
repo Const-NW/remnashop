@@ -1,7 +1,6 @@
 from dataclasses import replace
 from typing import Optional
 
-from loguru import logger
 from remnapy import RemnawaveSDK
 
 from app.core.actor import Actor
@@ -23,7 +22,7 @@ from app.modules.subscriptions.events import (
 )
 from app.modules.subscriptions.grace import grace_end_echo
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
-from app.modules.subscriptions.panel import restore
+from app.modules.subscriptions.panel import push_out_of_grace
 from app.modules.subscriptions.panel_config import changed_config_fields, config_update
 from app.modules.subscriptions.repository import SubscriptionRepository
 
@@ -86,7 +85,14 @@ class SyncSubscriptionStatusUseCase(UseCase[SyncSubscriptionStatusDto, Optional[
                 subscription = await self._sync_config(subscription, data.config, data.source)
 
         if left_grace is not None:
-            await self._push_out_of_grace(subscription, left_grace)
+            # after the commit: a retried sync would take the grace config into the row
+            await push_out_of_grace(
+                self._remnawave_sdk,
+                self._subscription_repository,
+                self._uow,
+                subscription,
+                left_grace,
+            )
         return subscription
 
     async def _sync_awaiting_restore(
@@ -112,21 +118,6 @@ class SyncSubscriptionStatusUseCase(UseCase[SyncSubscriptionStatusDto, Optional[
             await self._subscription_repository.set_panel_created_at(
                 data.remnawave_user_id, data.panel_created_at
             )
-
-    async def _push_out_of_grace(
-        self, subscription: SubscriptionDto, grace: GraceSettingsDto
-    ) -> None:
-        # after the commit: a retried sync would take the grace config into the row,
-        # so a failed push is left to the restore cron
-        try:
-            await self._remnawave_sdk.users.update_user(restore(subscription, left_grace=grace))
-        except Exception:
-            logger.exception(f"Failed to take subscription '{subscription.id}' out of grace")
-            async with self._uow:
-                # the minute cron pushes it again
-                await self._subscription_repository.mark_panel_restore_due(
-                    subscription.id, datetime_now()
-                )
 
     async def _sync_grace_status(
         self, subscription: SubscriptionDto, data: SyncSubscriptionStatusDto

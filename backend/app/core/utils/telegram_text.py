@@ -9,6 +9,7 @@ from app.core.exceptions import ValidationError
 PREMIUM_EMOJI_RE: Final[re.Pattern[str]] = re.compile(r"\[([^\[\]]{1,16})\]\(emoji:(\d{1,24})\)")
 TELEGRAM_TEXT_LIMIT: Final[int] = 4096
 TELEGRAM_CAPTION_LIMIT: Final[int] = 1024
+TELEGRAM_RICH_MESSAGE_LIMIT: Final[int] = 32768
 _ALLOWED_TAGS: Final[frozenset[str]] = frozenset(
     {
         "b",

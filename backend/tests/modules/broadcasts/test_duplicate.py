@@ -4,7 +4,14 @@ import pytest
 
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
-from app.core.enums import BroadcastDelivery, BroadcastMediaType, BroadcastStatus, Locale, Role
+from app.core.enums import (
+    BroadcastDelivery,
+    BroadcastMediaType,
+    BroadcastStatus,
+    BroadcastTextFormat,
+    Locale,
+    Role,
+)
 from app.core.exceptions import NotFoundError, PermissionDeniedError
 from app.core.ports import EventPublisher
 from app.modules.broadcasts.dto import (
@@ -186,3 +193,15 @@ async def test_duplicate_requires_permission(
     user = UserDto(id=77, name="u", role=Role.USER, language=Locale.EN)
     with pytest.raises(PermissionDeniedError):
         await duplicate_use_case(user, source.id)
+
+
+async def test_duplicate_keeps_the_text_format(
+    duplicate_use_case: DuplicateBroadcastUseCase,
+    broadcast_repository: BroadcastRepository,
+    admin: UserDto,
+) -> None:
+    source = await _make(broadcast_repository, text_format=BroadcastTextFormat.MARKDOWN)
+
+    copy = await duplicate_use_case(admin, source.id)
+
+    assert copy.text_format is BroadcastTextFormat.MARKDOWN

@@ -27,6 +27,7 @@ import { formatDuration } from "@shared/lib/duration";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { ALL_TIME_TREND_DAYS, DAY_MS, PERIOD_DAYS, type PeriodDays } from "@shared/lib/period";
 import { LoadGate, LoadGateHold } from "@shared/lib/load-gate";
+import { useEntityChanged } from "@shared/lib/entity-dialogs";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { currencySymbol, formatMoney, formatPercent } from "@shared/lib/format";
 import { formatTime } from "@shared/lib/relative-time";
@@ -99,7 +100,7 @@ function TransactionsListPage() {
     [status, gatewayType, purchaseType, period],
   );
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
     (filters, _page, signal, loaded?: TransactionItem[]) =>
       listTransactionsAfter({ ...filters, pageSize: DEFAULT_PAGE_SIZE }, loaded, signal),
     baseFilters,
@@ -126,6 +127,11 @@ function TransactionsListPage() {
     },
     { deps: [baseFilters, period] },
   );
+  useEntityChanged("order", () => {
+    reload();
+    reloadSummary();
+    reloadCompare();
+  });
   const summary = summaryState.kind === "ready" ? summaryState.data : null;
   const compareSummary = compareState.kind === "ready" ? compareState.data : null;
 

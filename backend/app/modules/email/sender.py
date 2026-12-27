@@ -86,7 +86,8 @@ class SmtpSender:
                 recipients=[message.to],
                 hostname=profile.host,
                 port=profile.port,
-                username=profile.username,
+                # aiosmtplib signs in with an empty password when given a username alone
+                username=profile.username if profile.password else None,
                 password=profile.password.get_secret_value() if profile.password else None,
                 use_tls=profile.security is SmtpSecurity.TLS,
                 start_tls=profile.security is SmtpSecurity.STARTTLS,

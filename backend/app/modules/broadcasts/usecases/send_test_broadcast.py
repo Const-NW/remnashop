@@ -90,8 +90,7 @@ class SendTestBroadcastUseCase(UseCase[SendTestBroadcastDto, None, UserDto]):
                 result = await send_broadcast_message(
                     client,
                     actor.telegram_id,
-                    message.text,
-                    message.reply_markup,
+                    message,
                     media,
                 )
         except FileNotFoundError as error:

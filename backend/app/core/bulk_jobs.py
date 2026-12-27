@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import auto
 from functools import partial
-from typing import Final, Optional, TypeVar
+from typing import Final, Optional, TypeVar, cast
 
 from loguru import logger
 from pydantic import BaseModel
@@ -18,8 +18,10 @@ from redis.exceptions import LockError, RedisError
 
 from app.core.actor import Actor, SyntheticActor, restore_actor, snapshot_actor
 from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_7D
+from app.core.db.uow import UnitOfWork
 from app.core.enums import UpperStrEnum
 from app.core.error_codes import ErrorCode
+from app.core.events import BaseEvent
 from app.core.exceptions import (
     AppError,
     ConflictError,
@@ -29,6 +31,7 @@ from app.core.exceptions import (
     RetryableTaskError,
     ValidationError,
 )
+from app.core.ports import EventPublisher
 from app.core.resilient_transport import RECOVERY_TIMEOUT_S
 from app.core.security.permissions import Permission
 from app.core.utils.time import datetime_now
@@ -431,6 +434,52 @@ async def queue_bulk_lanes(
         if lane == 0:
             raise
         logger.exception(f"Bulk job '{job_id}' failed: lane {lane} can't be queued")
+
+
+async def start_bulk_job(
+    redis: Redis,
+    *,
+    scope: str,
+    action: str,
+    ids: list[int],
+    actor: Actor,
+    permissions: list[Permission],
+    params: dict[str, object],
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    started_event: Callable[[str, BulkJobDto], BaseEvent],
+    kick: Callable[..., Awaitable[object]],
+    report: Callable[[BulkJobDto], Awaitable[None]],
+) -> BulkJobDto:
+    """Records the job with its "started" event and queues its lanes once that commits."""
+    job = await create_bulk_job(
+        redis,
+        scope=scope,
+        action=action,
+        ids=ids,
+        actor=actor,
+        permissions=permissions,
+        params=params,
+    )
+    job_id = cast(str, job.job_id)
+    try:
+        async with uow:
+            await event_publisher.publish(started_event(job_id, job))
+            await uow.after_commit(
+                partial(
+                    queue_bulk_lanes, redis, scope=scope, job_id=job_id, kick=kick, report=report
+                )
+            )
+    except Exception:
+        # no lane handles a job that isn't recorded or failed to queue
+        with suppress(RedisError):
+            await fail_bulk_job(redis, scope, job_id)
+        raise
+    # lanes may have worked already and the job failed since: the answer names it anyway
+    with suppress(RedisError):
+        job = await read_bulk_job_for_client(redis, scope, job_id)
+    logger.info(f"{actor.log} Started bulk {action} of {job.total} {scope} as job '{job_id}'")
+    return job
 
 
 async def _renew_lease(redis: Redis, job_id: str, lock: Lock) -> None:

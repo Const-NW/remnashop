@@ -10,12 +10,12 @@ from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
+from app.core.utils.telegram_text import TELEGRAM_RICH_MESSAGE_LIMIT
 from app.modules.legal.dto import CreateLegalRevisionDto, LegalRevisionDto, SetLegalTextDto
 from app.modules.legal.events import LegalDocumentChangedEvent
 from app.modules.legal.repository import LegalRepository
 from app.modules.translations import TranslationRepository
 
-MAX_MESSAGE_LENGTH: Final[int] = 32768
 MAX_TITLE_LENGTH: Final[int] = 160
 # the auto-renewal terms go out after the purchase's figures, in the same message
 RECURRING_FIGURES_RESERVE: Final[int] = 2000
@@ -44,7 +44,7 @@ class SetLegalTextUseCase(UseCase[SetLegalTextDto, LegalRevisionDto]):
             )
         if not data.title.strip() or not data.body.strip():
             raise ValidationError("Title and body are required", code=ErrorCode.LEGAL_TEXT_REQUIRED)
-        limit = MAX_MESSAGE_LENGTH - (
+        limit = TELEGRAM_RICH_MESSAGE_LIMIT - (
             RECURRING_FIGURES_RESERVE if data.kind is LegalDocumentKind.RECURRING_TERMS else 0
         )
         if len(data.title) > MAX_TITLE_LENGTH or len(f"# {data.title}\n\n{data.body}") > limit:

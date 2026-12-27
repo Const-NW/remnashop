@@ -18,17 +18,18 @@ from app.modules.broadcasts.dto import (
     ReferralLinkBasesDto,
     RenderedEmailDto,
 )
-from app.modules.broadcasts.email_assets import load_email_logo, read_email_images
-from app.modules.broadcasts.email_html import email_image_ids
+from app.modules.broadcasts.email_assets import (
+    cabinet_unsubscribe_links,
+    load_email_images,
+    load_email_logo,
+    load_email_parts,
+)
 from app.modules.broadcasts.email_render import (
     BroadcastEmailRenderer,
     UnsubscribeLinks,
-    unsubscribe_links,
 )
-from app.modules.broadcasts.render import load_unsubscribe_labels
 from app.modules.broadcasts.repository import BroadcastRepository
-from app.modules.broadcasts.validation import promocode_is_usable
-from app.modules.email import InlineImageDto, load_email_brand
+from app.modules.email import InlineImageDto
 from app.modules.promocodes import PromocodeRepository
 from app.modules.settings import GetPublicAppearanceImageUseCase, SettingsRepository
 from app.modules.translations import TranslationRepository
@@ -81,47 +82,24 @@ class PreviewBroadcastEmailUseCase(UseCase[PreviewBroadcastEmailDto, RenderedEma
                     "The default locale has no email content",
                     code=ErrorCode.BROADCAST_DEFAULT_LOCALE_MISSING,
                 )
-            code = (
-                await promocode_is_usable(self._promocode_repository, broadcast.promocode_id)
-                if broadcast.promocode_id is not None
-                else None
+            parts = await load_email_parts(
+                broadcast,
+                [data.locale, broadcast.default_locale],
+                broadcast_repository=self._broadcast_repository,
+                settings_repository=self._settings_repository,
+                promocode_repository=self._promocode_repository,
+                translation_repository=self._translation_repository,
             )
-            labels = await load_unsubscribe_labels(
-                self._translation_repository, [data.locale, broadcast.default_locale]
-            )
-            referenced = set().union(
-                *(email_image_ids(c.html) for c in broadcast.email_contents.values())
-            )
-            image_rows = [
-                i
-                for i in await self._broadcast_repository.list_email_images(data.broadcast_id)
-                if i.id in referenced
-            ]
-            brand = await load_email_brand(self._settings_repository)
-            zone = (await self._settings_repository.get_shop_settings()).zone
 
-        if referenced - {i.id for i in image_rows}:
-            raise ValidationError(
-                "Email references an unknown image", code=ErrorCode.BROADCAST_EMAIL_IMAGE_INVALID
-            )
-        images = await read_email_images(self._config.media_dir, data.broadcast_id, image_rows)
-        if images is None:
-            raise ValidationError(
-                "Email image is missing", code=ErrorCode.BROADCAST_EMAIL_IMAGE_INVALID
-            )
-        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, brand)
-        cabinet_url = self._config.cabinet.url
+        images = await load_email_images(self._config.media_dir, parts)
+        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, parts.brand)
         renderer = BroadcastEmailRenderer(
             broadcast,
-            promocode_code=code or _SAMPLE_PROMOCODE,
-            zone=zone,
+            promocode_code=parts.promocode_code or _SAMPLE_PROMOCODE,
+            zone=parts.zone,
             brand=brand,
-            unsubscribe=(
-                unsubscribe_links(cabinet_url, self._config.crypt_key.get_secret_value())
-                if cabinet_url
-                else _PLACEHOLDER_UNSUBSCRIBE
-            ),
-            unsubscribe_labels=labels,
+            unsubscribe=cabinet_unsubscribe_links(self._config) or _PLACEHOLDER_UNSUBSCRIBE,
+            unsubscribe_labels=parts.unsubscribe_labels,
             image_src=lambda i: _data_uri(images[i]) if i in images else "",
             referral_bases=_SAMPLE_REFERRAL_BASES,
         )

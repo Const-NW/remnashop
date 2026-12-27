@@ -11,6 +11,7 @@ from app.core.enums import (
     BroadcastMediaType,
     BroadcastRecipientStatus,
     BroadcastStatus,
+    BroadcastTextFormat,
     Locale,
 )
 from app.modules.broadcasts.dto import (
@@ -27,6 +28,7 @@ class BroadcastRequest(BaseModel):
     category: BroadcastCategory
     audience: BroadcastAudienceDto
     default_locale: Locale
+    text_format: BroadcastTextFormat = BroadcastTextFormat.HTML
     contents: dict[Locale, BroadcastContentDto] = {}
     buttons: list[BroadcastButtonDto] = []
     promocode_id: Optional[int] = None
@@ -43,6 +45,7 @@ class BroadcastResponse(ResponseModel):
     category: BroadcastCategory
     audience: BroadcastAudienceDto
     default_locale: Locale
+    text_format: BroadcastTextFormat
     contents: dict[Locale, BroadcastContentDto]
     buttons: list[BroadcastButtonDto]
     promocode_id: Optional[int] = None

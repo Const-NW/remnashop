@@ -3,7 +3,12 @@ from typing import Optional
 from app.core.enums import DialogFlow, DialogWindowKind
 from app.modules.dialogs import catalog
 from app.modules.dialogs.repository import DialogRepository
-from app.modules.dialogs.snapshot import buttons_layout, snapshot_conditions, snapshot_layout
+from app.modules.dialogs.snapshot import (
+    buttons_layout,
+    new_hidden_buttons,
+    snapshot_conditions,
+    snapshot_layout,
+)
 from app.modules.translations import TranslationRepository, split_message_key
 
 
@@ -31,6 +36,7 @@ async def upsert_seed_window(
 
     # a condition the admin left as shipped follows the catalog; an edited one stays
     conditions: dict[int, Optional[str]] = {}
+    added: list[dict] = []
     if existing.kind == DialogWindowKind.SEED and not replace_buttons:
         previous = snapshot_conditions(shipped)
         current = snapshot_conditions(default_snapshot)
@@ -41,6 +47,7 @@ async def upsert_seed_window(
             and button.text_key in previous
             and button.visibility_condition == previous[button.text_key]
         }
+        added = new_hidden_buttons(shipped, default_snapshot, existing.buttons)
 
     await dialog_repository.update_seed(
         key,
@@ -48,6 +55,7 @@ async def upsert_seed_window(
         default_snapshot=default_snapshot,
         replace_buttons=replace_buttons,
         conditions=conditions,
+        added=added,
     )
     return False
 

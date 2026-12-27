@@ -232,7 +232,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
               {squadsGone && (
                 <div className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-foreground/80">
                   <span>{t("userPanelSync.squadsGone")}</span>
-                  <Button variant="secondary" size="sm" onClick={() => openSubscription(subscription.id)}>
+                  <Button variant="secondary" size="sm" onClick={() => openSubscription(subscription.id, { onChanged: () => void load() })}>
                     {t("userPanelSync.openSubscription")}
                   </Button>
                 </div>

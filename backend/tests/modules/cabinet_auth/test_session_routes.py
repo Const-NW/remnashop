@@ -289,14 +289,14 @@ async def test_cabinet_telegram_login_limits_only_failures(
     assert blocked.json()["code"] == "RATE_LIMITED"
 
 
-async def test_telegram_signin_unknown_token_is_failure_limited(
+async def test_telegram_check_unknown_token_is_failure_limited(
     client: httpx.AsyncClient, settings_repository: SettingsRepository, uow: UnitOfWork
 ) -> None:
     async with uow:
         await settings_repository.update_cabinet_auth_settings(
             UpdateCabinetAuthSettingsDto(telegram_deeplink_enabled=True)
         )
-    url = f"{API_V1}/auth/telegram/signin"
+    url = f"{API_V1}/auth/telegram/actions/check"
 
     for _ in range(20):
         response = await client.post(url, json={"token": "x" * 43})

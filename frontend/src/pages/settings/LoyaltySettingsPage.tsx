@@ -165,7 +165,11 @@ export function LoyaltySettingsPage() {
           enabled,
           window_months: windowMonths === 0 ? null : windowMonths,
           counted_since: parseIsoDate(countedSince)?.toISOString() ?? null,
-          tiers: tiers.map((tier) => ({ threshold: tier.threshold, percent: Number(tier.percent) })),
+          // locked while the program is off, broken levels can't be fixed: the stored ones stay
+          tiers:
+            saved !== null && hasInvalid
+              ? saved.tiers
+              : tiers.map((tier) => ({ threshold: tier.threshold, percent: Number(tier.percent) })),
         }),
       );
       toast.success(t("loyalty.settings.saved"));
@@ -228,7 +232,7 @@ export function LoyaltySettingsPage() {
         }
         footer={
           canManage ? (
-            <SaveFooter dirty={dirty} saving={isSaving} disabled={hasInvalid} beside={resetButton} />
+            <SaveFooter dirty={dirty} saving={isSaving} disabled={enabled && hasInvalid} beside={resetButton} />
           ) : (
             resetButton && <div className="mt-4 flex items-center gap-3">{resetButton}</div>
           )

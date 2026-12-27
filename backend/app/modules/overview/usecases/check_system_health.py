@@ -19,13 +19,16 @@ from app.modules.overview.system_health import (
     SURGE_KINDS,
     HealthState,
     advance,
+    alerted_plan_squads,
     drop_worker_consequences,
+    plan_squad_problems,
     read_health_problems,
     read_service_problems,
     read_surge_problems,
 )
+from app.modules.plans import PlanRepository
 from app.modules.settings import keep_surge_captcha_on
-from app.modules.subscriptions import SubscriptionStatsRepository
+from app.modules.subscriptions import PanelSquadCatalog, SubscriptionStatsRepository
 from app.modules.transactions import TransactionStatsRepository
 from app.modules.users import UserStatsRepository
 
@@ -45,6 +48,8 @@ class CheckSystemHealthUseCase(UseCase[None, None]):
         transaction_stats: TransactionStatsRepository,
         user_stats: UserStatsRepository,
         subscription_stats: SubscriptionStatsRepository,
+        plan_repository: PlanRepository,
+        squad_catalog: PanelSquadCatalog,
     ) -> None:
         self._redis = redis
         self._uow = uow
@@ -54,6 +59,8 @@ class CheckSystemHealthUseCase(UseCase[None, None]):
         self._transaction_stats = transaction_stats
         self._user_stats = user_stats
         self._subscription_stats = subscription_stats
+        self._plan_repository = plan_repository
+        self._squad_catalog = squad_catalog
 
     async def _execute(self, actor: Actor, data: None) -> None:
         raw = await self._redis.get(_STATE_KEY)
@@ -65,6 +72,12 @@ class CheckSystemHealthUseCase(UseCase[None, None]):
                 self._redis, self._outbox_repository, self._transaction_stats, now
             )
             problems += await read_surge_problems(self._user_stats, self._subscription_stats, now)
+            plans = await self._plan_repository.list_active()
+        if any(plan.internal_squads or plan.external_squad for plan in plans):
+            known = await self._squad_catalog.known()
+            problems += (
+                alerted_plan_squads(state) if known is None else plan_squad_problems(plans, known)
+            )
         if any(p.kind in SURGE_KINDS for p in problems):
             await keep_surge_captcha_on(self._redis)
         transition = advance(state, drop_worker_consequences(state, problems))

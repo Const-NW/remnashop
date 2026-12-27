@@ -29,6 +29,22 @@ def snapshot_required_keys(snapshot: dict[str, Any]) -> set[str]:
     return {b["text_key"] for b in snapshot.get("buttons", []) if b.get("required")}
 
 
+def new_hidden_buttons(
+    shipped: dict[str, Any], current: dict[str, Any], buttons: Iterable[DialogButtonDto]
+) -> list[dict[str, Any]]:
+    """Buttons the catalog gained switched off, on rows below an edited layout: customers
+    see no change, and the admin finds them in the editor."""
+    buttons = list(buttons)
+    known = set(snapshot_conditions(shipped)) | {button.text_key for button in buttons}
+    gained = [
+        raw
+        for raw in current.get("buttons", [])
+        if raw.get("is_hidden") and raw["text_key"] not in known
+    ]
+    first_row = max((button.row for button in buttons), default=-1) + 1
+    return [{**raw, "row": first_row + i, "column": 0} for i, raw in enumerate(gained)]
+
+
 def snapshot_layout(snapshot: dict[str, Any]) -> Layout:
     defaults: dict[str, object] = {"is_hidden": False}
     return {

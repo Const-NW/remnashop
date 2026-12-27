@@ -338,6 +338,10 @@ class TrialResponse(ResponseModel):
     currency: Optional[Currency] = None
     # the one duration in every currency, for the checkout's gateway choice
     prices: list[PublicPlanPriceResponse] = Field(default_factory=list)
+    traffic_limit: Optional[int] = None
+    device_limit: Optional[int] = None
+    icon_emoji_id: Optional[str] = None
+    icon_emoji_fallback: Optional[str] = None
 
     @classmethod
     def from_dto(cls, trial: GetAvailableTrialDto, *, locale: Locale) -> "TrialResponse":
@@ -355,6 +359,10 @@ class TrialResponse(ResponseModel):
                 PublicPlanPriceResponse(currency=item.currency, price=item.price)
                 for item in trial.prices
             ],
+            traffic_limit=trial.plan.traffic_limit,
+            device_limit=trial.plan.device_limit,
+            icon_emoji_id=trial.plan.icon_emoji_id,
+            icon_emoji_fallback=trial.plan.icon_emoji_fallback,
         )
 
 

@@ -74,13 +74,6 @@ class RequestEmailCodeRequest(BaseModel):
     captcha_token: Optional[str] = Field(None, max_length=4096)
 
 
-class BotSignInRequest(BaseModel):
-    token: str = Field(max_length=128)
-    legal_locale: Optional[Locale] = None
-
-    _legal_locale = field_validator("legal_locale", mode="before")(known_locale)
-
-
 class VerifyEmailCodeRequest(BaseModel):
     email: str = Field(max_length=255, pattern=EMAIL_PATTERN)
     code: str = Field(pattern=r"^\d{6}$")
@@ -103,14 +96,9 @@ class InviteCodesRequest(BaseModel):
     first_touch: Optional[FirstTouchRequest] = None
 
 
-class TelegramDeeplinkRequest(InviteCodesRequest):
-    # the bot asks to confirm and this tab polls actions/check, instead of the bot sending a link
-    confirm_in_bot: bool = False
-
-
 class DeeplinkResponse(ResponseModel):
     bot_url: str
-    # the start token the tab polls with when the bot confirms
+    # the start token the tab polls with until the bot is answered
     token: str
     expires_in: int
 

@@ -2,7 +2,6 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Callable
-from functools import partial
 from typing import Final, Optional
 
 from loguru import logger
@@ -15,7 +14,7 @@ from app.core.config import AppConfig
 from app.core.constants import REDIS_KEY_PREFIX
 from app.core.db.uow import UnitOfWork
 from app.core.enums import BroadcastCategory, BroadcastRecipientStatus, BroadcastStatus
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
@@ -24,11 +23,14 @@ from app.modules.broadcasts.dispatch import DeliverBroadcastEmailDispatch
 from app.modules.broadcasts.dto import (
     BroadcastRecipientError,
     PendingEmailRecipientDto,
-    RecipientContextDto,
 )
-from app.modules.broadcasts.email_assets import load_email_logo, read_email_images
-from app.modules.broadcasts.email_html import email_image_ids
-from app.modules.broadcasts.email_render import BroadcastEmailRenderer, unsubscribe_links
+from app.modules.broadcasts.email_assets import (
+    OutgoingEmailComposer,
+    cabinet_unsubscribe_links,
+    load_email_images,
+    load_email_logo,
+    load_email_parts,
+)
 from app.modules.broadcasts.metrics import BROADCAST_EMAILS
 from app.modules.broadcasts.pacing import (
     CLAIM_LEASE,
@@ -38,19 +40,15 @@ from app.modules.broadcasts.pacing import (
 )
 from app.modules.broadcasts.recipient_repository import BroadcastRecipientRepository
 from app.modules.broadcasts.referral import cabinet_links_allowed, referral_link_bases
-from app.modules.broadcasts.render import load_unsubscribe_labels
 from app.modules.broadcasts.repository import BroadcastRepository
-from app.modules.broadcasts.validation import promocode_is_usable
 from app.modules.email import (
     SMTP_PAUSE_SECONDS,
     EmailDeliveryDto,
     EmailOutcome,
     EmailSendError,
-    InlineImageDto,
     OutgoingEmailDto,
     SmtpBatchSender,
     clear_smtp_failure,
-    load_email_brand,
     record_smtp_failure,
     smtp_pause_key,
 )
@@ -158,41 +156,31 @@ class DeliverBroadcastEmailBatchUseCase(UseCase[int, None]):
                 marketing=broadcast.category is BroadcastCategory.MARKETING,
             )
             if not pending:
-                # rows still leased by a crashed chain: the stall watchdog re-kicks later
-                if not await self._recipient_repository.has_pending(data):
-                    await complete_broadcast(
-                        self._broadcast_repository, self._event_publisher, data
-                    )
-                return False
+                return await complete_broadcast(
+                    self._broadcast_repository,
+                    self._recipient_repository,
+                    self._event_publisher,
+                    broadcast,
+                )
             contexts = await self._recipient_repository.recipient_contexts(
                 [p.user_id for p in pending]
             )
-            code = (
-                await promocode_is_usable(self._promocode_repository, broadcast.promocode_id)
-                if broadcast.promocode_id is not None
-                else None
+            parts = await load_email_parts(
+                broadcast,
+                sorted({c.language for c in contexts.values()} | {broadcast.default_locale}),
+                broadcast_repository=self._broadcast_repository,
+                settings_repository=self._settings_repository,
+                promocode_repository=self._promocode_repository,
+                translation_repository=self._translation_repository,
             )
             cabinet_allowed = await cabinet_links_allowed(
                 broadcast, self._referral_repository, self._settings_repository
             )
             bot = await self._settings_repository.get_bot_settings()
-            zone = (await self._settings_repository.get_shop_settings()).zone
-            labels = await load_unsubscribe_labels(
-                self._translation_repository,
-                sorted({c.language for c in contexts.values()} | {broadcast.default_locale}),
-            )
-            referenced = set().union(
-                *(email_image_ids(c.html) for c in broadcast.email_contents.values())
-            )
-            image_rows = [
-                i
-                for i in await self._broadcast_repository.list_email_images(data)
-                if i.id in referenced
-            ]
-            brand = await load_email_brand(self._settings_repository)
 
-        images = await read_email_images(self._config.media_dir, data, image_rows)
-        if images is None or images.keys() != referenced:
+        try:
+            images = await load_email_images(self._config.media_dir, parts)
+        except ValidationError:
             async with self._uow:
                 await fail_broadcast(
                     self._broadcast_repository,
@@ -202,26 +190,25 @@ class DeliverBroadcastEmailBatchUseCase(UseCase[int, None]):
                     _IMAGE_MISSING,
                 )
             return False
-        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, brand)
-        cabinet_url = self._config.cabinet.url
-        renderer = BroadcastEmailRenderer(
-            broadcast,
-            promocode_code=code,
-            zone=zone,
+        brand, logo = await load_email_logo(self._get_public_appearance_image_use_case, parts.brand)
+        composer = OutgoingEmailComposer(
+            parts,
+            images=images,
             brand=brand,
-            unsubscribe=(
-                unsubscribe_links(cabinet_url, self._config.crypt_key.get_secret_value())
-                if cabinet_url
-                else None
-            ),
-            unsubscribe_labels=labels,
-            image_src=lambda i: f"cid:img-{i}",
+            logo=logo,
+            unsubscribe=cabinet_unsubscribe_links(self._config),
             referral_bases=await referral_link_bases(
                 cabinet_allowed, bot, self._config.cabinet.url
             ),
         )
 
-        compose = partial(self._email, renderer, contexts, images, logo)
+        def compose(recipient: PendingEmailRecipientDto) -> Optional[OutgoingEmailDto]:
+            context = contexts.get(recipient.user_id)
+            if context is None:
+                # the user is gone
+                return None
+            return composer.compose(recipient.email, context, datetime_now())
+
         return await self._send_batch(data, lock, profile, list(pending), compose)
 
     async def _send_batch(
@@ -279,31 +266,6 @@ class DeliverBroadcastEmailBatchUseCase(UseCase[int, None]):
         async with self._uow:
             await self._broadcast_repository.refresh_counts(broadcast_id)
         return True
-
-    def _email(
-        self,
-        renderer: BroadcastEmailRenderer,
-        contexts: dict[int, RecipientContextDto],
-        images: dict[int, InlineImageDto],
-        logo: Optional[InlineImageDto],
-        recipient: PendingEmailRecipientDto,
-    ) -> Optional[OutgoingEmailDto]:
-        # None: the user is gone
-        context = contexts.get(recipient.user_id)
-        if context is None:
-            return None
-        rendered = renderer.render(context, datetime_now())
-        attached = [images[i] for i in sorted(rendered.image_ids)]
-        if logo is not None and "cid:logo" in rendered.html:
-            attached.append(logo)
-        return OutgoingEmailDto(
-            to=recipient.email,
-            subject=rendered.subject,
-            text=rendered.text,
-            html=rendered.html,
-            images=attached,
-            headers=rendered.headers,
-        )
 
     async def _record(
         self,

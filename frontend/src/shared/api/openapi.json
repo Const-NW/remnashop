@@ -3550,6 +3550,10 @@
             ],
             "title": "Channel Url"
           },
+          "email_required": {
+            "title": "Email Required",
+            "type": "boolean"
+          },
           "revoke_trial_on_bot_block": {
             "title": "Revoke Trial On Bot Block",
             "type": "boolean"
@@ -3572,6 +3576,7 @@
         },
         "required": [
           "channel_required",
+          "email_required",
           "channel_id",
           "channel_url",
           "trial_channel_guard",
@@ -3652,30 +3657,6 @@
           "session"
         ],
         "title": "BotSignInCheckResponse",
-        "type": "object"
-      },
-      "BotSignInRequest": {
-        "properties": {
-          "legal_locale": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Locale"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "token": {
-            "maxLength": 128,
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "BotSignInRequest",
         "type": "object"
       },
       "BotStatusResponse": {
@@ -4495,6 +4476,10 @@
             ],
             "title": "Promocode Id"
           },
+          "text_format": {
+            "$ref": "#/components/schemas/BroadcastTextFormat",
+            "default": "HTML"
+          },
           "title": {
             "anyOf": [
               {
@@ -4721,6 +4706,9 @@
           "status": {
             "$ref": "#/components/schemas/BroadcastStatus"
           },
+          "text_format": {
+            "$ref": "#/components/schemas/BroadcastTextFormat"
+          },
           "title": {
             "anyOf": [
               {
@@ -4756,6 +4744,7 @@
           "category",
           "audience",
           "default_locale",
+          "text_format",
           "contents",
           "buttons",
           "promocode_id",
@@ -4864,6 +4853,14 @@
         ],
         "title": "BroadcastSummaryResponse",
         "type": "object"
+      },
+      "BroadcastTextFormat": {
+        "enum": [
+          "HTML",
+          "MARKDOWN"
+        ],
+        "title": "BroadcastTextFormat",
+        "type": "string"
       },
       "BulkJobStatus": {
         "enum": [
@@ -10293,6 +10290,46 @@
         "title": "ImportSkipReason",
         "type": "string"
       },
+      "InviteCodesRequest": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "first_touch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstTouchRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "title": "InviteCodesRequest",
+        "type": "object"
+      },
       "InvitedUserPageResponse": {
         "properties": {
           "items": {
@@ -13005,6 +13042,10 @@
       },
       "OwnTransactionResponse": {
         "properties": {
+          "awaiting_fulfillment": {
+            "title": "Awaiting Fulfillment",
+            "type": "boolean"
+          },
           "base_price": {
             "title": "Base Price",
             "type": "string"
@@ -13042,6 +13083,17 @@
           "final_price": {
             "title": "Final Price",
             "type": "string"
+          },
+          "fulfilled_subscription_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fulfilled Subscription Id"
           },
           "gateway_type": {
             "anyOf": [
@@ -13138,7 +13190,9 @@
           "duration_days",
           "created_at",
           "plan_id",
-          "target_subscription_id"
+          "target_subscription_id",
+          "awaiting_fulfillment",
+          "fulfilled_subscription_id"
         ],
         "title": "OwnTransactionResponse",
         "type": "object"
@@ -17651,6 +17705,10 @@
               }
             ]
           },
+          "auto_apply_bonus_days": {
+            "title": "Auto Apply Bonus Days",
+            "type": "boolean"
+          },
           "days_require_paid_subscription": {
             "title": "Days Require Paid Subscription",
             "type": "boolean"
@@ -17710,6 +17768,7 @@
           "reward_strategy",
           "reward_amounts",
           "days_require_paid_subscription",
+          "auto_apply_bonus_days",
           "unlimited_reward_days",
           "invitee_reward_type",
           "invitee_reward_amount",
@@ -21634,51 +21693,6 @@
         "title": "SystemMetadataResponse",
         "type": "object"
       },
-      "TelegramDeeplinkRequest": {
-        "properties": {
-          "ad": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ad"
-          },
-          "confirm_in_bot": {
-            "default": false,
-            "title": "Confirm In Bot",
-            "type": "boolean"
-          },
-          "first_touch": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FirstTouchRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ref": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ref"
-          }
-        },
-        "title": "TelegramDeeplinkRequest",
-        "type": "object"
-      },
       "TelegramWebAppLoginRequest": {
         "properties": {
           "first_touch": {
@@ -22696,6 +22710,17 @@
               }
             ]
           },
+          "device_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Limit"
+          },
           "duration_days": {
             "anyOf": [
               {
@@ -22706,6 +22731,28 @@
               }
             ],
             "title": "Duration Days"
+          },
+          "icon_emoji_fallback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Emoji Fallback"
+          },
+          "icon_emoji_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Emoji Id"
           },
           "is_available": {
             "title": "Is Available",
@@ -22755,6 +22802,17 @@
             },
             "title": "Prices",
             "type": "array"
+          },
+          "traffic_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Limit"
           }
         },
         "required": [
@@ -22765,7 +22823,11 @@
           "is_free",
           "price",
           "currency",
-          "prices"
+          "prices",
+          "traffic_limit",
+          "device_limit",
+          "icon_emoji_id",
+          "icon_emoji_fallback"
         ],
         "title": "TrialResponse",
         "type": "object"
@@ -23560,6 +23622,17 @@
               }
             ],
             "title": "Channel Url"
+          },
+          "email_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Required"
           },
           "revoke_trial_on_bot_block": {
             "default": false,
@@ -25061,6 +25134,17 @@
                 "type": "null"
               }
             ]
+          },
+          "auto_apply_bonus_days": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Apply Bonus Days"
           },
           "days_require_paid_subscription": {
             "anyOf": [

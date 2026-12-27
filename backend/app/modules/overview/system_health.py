@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Optional
+from uuid import UUID
 
 from redis.asyncio import Redis
 
@@ -10,7 +12,8 @@ from app.core.runtime_heartbeat import read_host_memory, read_runtime_heartbeats
 from app.modules.email import read_smtp_failure
 from app.modules.event_log import EventOutboxRepository
 from app.modules.overview.dto import AttentionKind
-from app.modules.subscriptions import SubscriptionStatsRepository
+from app.modules.plans import PlanDto
+from app.modules.subscriptions import SubscriptionStatsRepository, missing_squads
 from app.modules.transactions import TransactionStatsRepository
 from app.modules.users import UserStatsRepository
 
@@ -36,9 +39,11 @@ SURGE_KINDS: Final[frozenset[AttentionKind]] = frozenset(SURGE_FLOOR)
 @dataclass(frozen=True, kw_only=True)
 class HealthProblem:
     kind: AttentionKind
-    # process name for process_down and event_loop_lag, gateway type, SMTP profile (main/bulk)
+    # process name for process_down and event_loop_lag, gateway type, SMTP profile (main/bulk),
+    # plan name
     subject: Optional[str] = None
-    # percent for the host, p99 in ms for the event loop, waiting outbox rows, failed payments
+    # percent for the host, p99 in ms for the event loop, waiting outbox rows, failed payments,
+    # missing squads
     value: Optional[int] = None
 
     @property
@@ -131,6 +136,15 @@ async def read_service_problems(
     return problems
 
 
+def plan_squad_problems(plans: Sequence[PlanDto], known: frozenset[UUID]) -> list[HealthProblem]:
+    # such a plan is off sale (PurchaseEligibility) until its squads are fixed
+    return [
+        HealthProblem(kind=AttentionKind.PLAN_SQUADS_MISSING, subject=plan.name, value=len(missing))
+        for plan in plans
+        if (missing := missing_squads(plan.internal_squads, plan.external_squad, known))
+    ]
+
+
 # consecutive one-minute checks before an admin is told: a deploy restart or a
 # short spike must not page anyone
 ALERT_AFTER_CHECKS: Final[dict[AttentionKind, int]] = {
@@ -146,6 +160,8 @@ ALERT_AFTER_CHECKS: Final[dict[AttentionKind, int]] = {
     # an hour's count is already past its threshold
     AttentionKind.SIGNUP_SURGE: 1,
     AttentionKind.TRIAL_SURGE: 1,
+    # a squad deleted and created anew: the plan gets its new uuid in a moment
+    AttentionKind.PLAN_SQUADS_MISSING: 2,
 }
 RESTORE_AFTER_CHECKS: Final[int] = 3
 
@@ -173,6 +189,17 @@ def drop_worker_consequences(
     if not any(p.kind == AttentionKind.PROCESS_DOWN and p.subject == "worker" for p in problems):
         return problems
     return [p for p in problems if p.kind != AttentionKind.OUTBOX_STUCK or p.key in state.alerted]
+
+
+def alerted_plan_squads(state: HealthState) -> list[HealthProblem]:
+    # the panel can't be read: whatever was missing counts as missing still, or an outage
+    # would report it restored
+    prefix = f"{AttentionKind.PLAN_SQUADS_MISSING.value}:"
+    return [
+        HealthProblem(kind=AttentionKind.PLAN_SQUADS_MISSING, subject=key.removeprefix(prefix))
+        for key in state.alerted
+        if key.startswith(prefix)
+    ]
 
 
 def advance(state: HealthState, problems: list[HealthProblem]) -> HealthTransition:

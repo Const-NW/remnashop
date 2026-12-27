@@ -175,6 +175,8 @@ class SettingsRepository:
         for name in data.channel_fields_set:
             setattr(row, name, getattr(data, name))
         row.trial_channel_guard = data.trial_channel_guard
+        if data.email_required is not None:
+            row.email_required = data.email_required
         if data.trial_captcha_enabled is not None:
             row.trial_captcha_enabled = data.trial_captcha_enabled
         if data.trial_captcha_mode is not None:

@@ -9,7 +9,7 @@ import httpx
 import pytest
 from dishka import AsyncContainer, Provider, Scope, provide
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
@@ -25,8 +25,10 @@ from app.core.enums import (
     Role,
     SessionAudience,
     SubscriptionStatus,
+    TransactionStatus,
 )
 from app.core.security import create_access_token, hash_password, hash_refresh_token
+from app.core.utils.time import datetime_now
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
 from app.modules.gateways import GatewayRepository
@@ -507,6 +509,9 @@ async def test_own_transactions_list_and_detail(
     assert (item["plan_discount_percent"], item["discount_percent"]) == (0, 0)
     assert item["discount_source"] == "NONE"
 
+    # unpaid: nothing to issue yet
+    assert item["awaiting_fulfillment"] is False
+
     # a plan renamed after the purchase reads the same in the history as in the catalog
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, name="Renamed"))
     detail = await client.get(f"{API_V1}/transactions/me/{own_order}", headers=mine)
@@ -517,6 +522,36 @@ async def test_own_transactions_list_and_detail(
     assert foreign.json()["code"] == "PAYMENT_ORDER_NOT_FOUND"
 
     assert (await client.get(f"{API_V1}/checkout/methods", headers=mine)).status_code == 200
+
+
+async def test_a_paid_order_awaits_fulfillment_until_its_subscription_is_issued(
+    client: httpx.AsyncClient,
+    plan: PlanDto,
+    gateway_repository: GatewayRepository,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    uow: UnitOfWork,
+    session: AsyncSession,
+    config: AppConfig,
+) -> None:
+    await _enable_yookassa(gateway_repository)
+    mine = await _customer_headers(
+        user_repository, session_repository, uow, config, "txn-awaiting", SessionAudience.CABINET
+    )
+    order_id = (
+        await client.post(f"{API_V1}/checkout", json=_checkout_body(plan), headers=mine)
+    ).json()["order_id"]
+
+    async def awaiting(**values: object) -> bool:
+        await session.execute(
+            update(Transaction).where(Transaction.id == order_id).values(**values)
+        )
+        order = (await client.get(f"{API_V1}/transactions/me/{order_id}", headers=mine)).json()
+        return order["awaiting_fulfillment"]
+
+    assert await awaiting(status=TransactionStatus.PAID, paid_at=datetime_now()) is True
+    assert await awaiting(fulfilled_at=datetime_now()) is False
+    assert await awaiting(status=TransactionStatus.REFUNDED, fulfilled_at=None) is False
 
 
 @pytest.mark.parametrize("prechecked", [False, True])

@@ -319,6 +319,25 @@ def restore(
     )
 
 
+async def push_out_of_grace(
+    sdk: RemnawaveSDK,
+    repository: SubscriptionRepository,
+    uow: UnitOfWork,
+    subscription: SubscriptionDto,
+    settings: GraceSettingsDto,
+) -> bool:
+    """Puts the row's own config over the grace one the panel may still hold. The row is
+    committed by now, so a failed push is left to the restore cron: False."""
+    try:
+        await sdk.users.update_user(restore(subscription, grace=settings, left_grace=settings))
+    except Exception:
+        logger.exception(f"Failed to take subscription '{subscription.id}' out of grace")
+        async with uow:
+            await repository.mark_panel_restore_due(subscription.id, datetime_now())
+        return False
+    return True
+
+
 async def revert_panel_to_owner(
     sdk: RemnawaveSDK,
     repository: SubscriptionRepository,

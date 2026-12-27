@@ -94,7 +94,7 @@ ntf-sources-merged = Alerts from several sources were merged; the source shown i
 ntf-customer-open-cabinet = Open cabinet
 email-login-code = The code is valid for 10 minutes.
     .title = Your sign-in code: { $code }
-email-link-code = Enter it in the cabinet to add this email to your account. The code is valid for 10 minutes.
+email-link-code = Enter it where you requested it to add this email to your account. The code is valid for 10 minutes.
     .title = Your linking code: { $code }
 btn-customer-notification =
     .renew = Renew subscription
@@ -336,6 +336,7 @@ ntf-system-health-degraded = { $kind ->
             [bulk] broadcast SMTP
            *[main] main SMTP
         } answers with an error.
+        [plan_squads_missing] Plan “{ $subject }” is off sale: its squads are missing in Remnawave.
        *[event_loop_lag] The { $subject } process is responding slowly: event loop p99 is { $value } ms.
     }
     .title = Critical system state!
@@ -352,6 +353,7 @@ ntf-system-health-restored = { $kind ->
             [bulk] broadcast SMTP
            *[main] main SMTP
         } works.
+        [plan_squads_missing] The squad problem of plan “{ $subject }” is resolved.
        *[event_loop_lag] The { $subject } process delay is back to normal.
     }
     .title = System state restored!

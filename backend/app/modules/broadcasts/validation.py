@@ -1,10 +1,11 @@
 from typing import Final, Optional, Union
 
-from app.core.enums import BroadcastDelivery, Locale
+from app.core.enums import BroadcastDelivery, BroadcastTextFormat, Locale
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.utils.telegram_text import (
     TELEGRAM_CAPTION_LIMIT,
+    TELEGRAM_RICH_MESSAGE_LIMIT,
     TELEGRAM_TEXT_LIMIT,
     telegram_length,
     validate_telegram_html,
@@ -40,8 +41,19 @@ MAX_EMAIL_SUBJECT_LENGTH: Final[int] = 200
 _URL_SCHEMES: Final[tuple[str, ...]] = ("https://", "http://", "tg://")
 
 
-def validate_text_lengths(contents: dict[Locale, BroadcastContentDto], *, has_media: bool) -> None:
-    limit = TELEGRAM_CAPTION_LIMIT if has_media else TELEGRAM_TEXT_LIMIT
+def _text_limit(text_format: BroadcastTextFormat, *, has_media: bool) -> int:
+    if text_format is BroadcastTextFormat.MARKDOWN:
+        return TELEGRAM_RICH_MESSAGE_LIMIT
+    return TELEGRAM_CAPTION_LIMIT if has_media else TELEGRAM_TEXT_LIMIT
+
+
+def validate_text_lengths(
+    contents: dict[Locale, BroadcastContentDto],
+    *,
+    has_media: bool,
+    text_format: BroadcastTextFormat,
+) -> None:
+    limit = _text_limit(text_format, has_media=has_media)
     for locale, content in contents.items():
         # a recipient's long name must not push the message past the limit
         length = telegram_length(longest_text(content.text))
@@ -164,7 +176,7 @@ def _validate_email(data: SaveBroadcastDto, images: dict[int, int]) -> None:
 
 def _validate_telegram(data: SaveBroadcastDto, *, has_media: bool) -> None:
     default = validate_texts(data.contents, data.default_locale, has_media=has_media)
-    validate_text_lengths(data.contents, has_media=has_media)
+    validate_text_lengths(data.contents, has_media=has_media, text_format=data.text_format)
 
     if len(data.buttons) > MAX_BUTTONS:
         raise _buttons_invalid(f"{len(data.buttons)} buttons, the limit is {MAX_BUTTONS}")
@@ -178,7 +190,8 @@ def _validate_telegram(data: SaveBroadcastDto, *, has_media: bool) -> None:
             )
 
     for locale, content in data.contents.items():
-        validate_telegram_html(content.text, code=ErrorCode.BROADCAST_HTML_INVALID)
+        if data.text_format is BroadcastTextFormat.HTML:
+            validate_telegram_html(content.text, code=ErrorCode.BROADCAST_HTML_INVALID)
         variables = used_variables(content.text)
         unknown = variables - BROADCAST_VARIABLES
         if unknown:
