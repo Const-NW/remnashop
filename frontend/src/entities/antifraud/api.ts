@@ -51,3 +51,14 @@ export function getNetworkReport(signal?: AbortSignal) {
 export function acknowledgeNetworkIncident(id: string) {
   return apiPost<void, undefined>(`/antifraud/network/${encodeURIComponent(id)}/actions/acknowledge`, undefined);
 }
+
+export type GuardReport = ApiSchema<"GuardReport">;
+export type GuardCommand = ApiSchema<"GuardCommand">;
+
+export function getGuard() {
+  return apiGet<GuardReport>("/antifraud/guard");
+}
+
+export function updateGuard(command: GuardCommand) {
+  return apiPut<GuardReport, GuardCommand>("/antifraud/guard", command);
+}

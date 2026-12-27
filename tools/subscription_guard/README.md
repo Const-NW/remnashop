@@ -1,0 +1,57 @@
+# Optional subscription guard
+
+No installation or activation on upgrade. The dashboard checks the local agent on demand.
+This is separate from the pseudonymous network snapshot. The guard processes fresh
+Caddy **access** logs for exactly one subscription hostname, including successful requests.
+Use only on a directly connected listener with the real peer in remote_ip. Behind a CDN or
+proxy this could deny an entire relay. Never trust a client-supplied forwarding header.
+A User-Agent containing python (case insensitive) triggers immediately, regardless of status.
+This is a policy signal, not proof of intent. The first request has already completed.
+For scans only, count distinct suspicious paths on 403/404/502 with two categories or
+a secrets probe. Default threshold is five in 120 seconds. No historical replay.
+
+## Integration on a dedicated host
+
+1. Create a private state directory /var/lib/remnashop-guard and a dedicated
+   /run/remnashop-guard directory owned by the agent with the dashboard's private
+   group and setgid mode 2750. Bind only the socket directory read-only into the API
+   at the same path, grant its process the private group. This group is privileged.
+   Do not expose the Fail2ban socket, host filesystem, Docker socket or SSH to the API.
+2. Pipe a dedicated JSON access stream (one Caddy log per line, tail from end) to
+   python3 guard.py --host sub.example.org. Add --allow IP for permanent exclusions.
+   Use a supervisor to restart the pipeline on EOF. State is private, holds at most
+   1000 actions including IPs, and provides repeat tiers within retained history.
+   Restrict and rotate stderr logs. Protect any personal data. Do not share access logs.
+3. Verify simulation in Antifraud. View requires detail, view and settings read access.
+   Writes additionally require settings management and enforcement. A stale revision
+   requires refresh. The default durations are 60, 1440 and 10080 minutes.
+4. For an explicitly authorized installation only, place remnashop-only.conf in
+   /etc/fail2ban/action.d and remnashop-subscriptions.local in /etc/fail2ban/jail.d.
+   Create an empty root-owned /var/lib/remnashop-guard/empty.log. Validate Fail2ban
+   configuration. Use this jail exclusively for this agent. No firewall or SSH action.
+   The agent needs fail2ban-client access only on the host in enforcement-capable mode.
+   Make /run/remnashop-denied visible read-only to Caddy. Add the following matcher
+   and response inside the subscription site only, before proxying, and validate Caddy.
+
+```caddyfile
+@denied file {
+    root /run/remnashop-denied
+    try_files /{remote_host}
+}
+respond @denied 403
+```
+
+5. Verify marker creation, expiration, proxy response and removal on a test host.
+   The dashboard shows jail membership, not proof of the response at the proxy.
+   Only after approval start with --permit-enforcement and separately confirm in
+   the dashboard. Restart resets policy to simulation. Previous bans remain until
+   expiry or manual release. Adding an exception does not remove an existing ban.
+   Emergency rollback: remove the site matcher, validate and reload the proxy,
+   stop the agent and retire only this jail. Check for stale markers before reuse.
+
+Optional alerts: pipe the agent's stderr separately into notify.py with
+GUARD_BOT_TOKEN and GUARD_CHAT_ID set in the notifier environment only. It sends
+only event type and counts for real actions, never IPs, credentials or request paths.
+Leave unset to disable. No messages are sent by the web application.
+
+Run python3 -m unittest discover tools/subscription_guard. No live jail required.

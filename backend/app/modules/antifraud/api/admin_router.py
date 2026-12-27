@@ -29,12 +29,15 @@ from app.modules.antifraud.usecases import (
     GetAntifraudIncidentUseCase,
     GetAntifraudScanUseCase,
     GetAntifraudSettingsUseCase,
+    GetGuardUseCase,
     GetNetworkReportUseCase,
     ListAntifraudIncidentsUseCase,
     ReviewAntifraudIncidentUseCase,
     StartAntifraudScanUseCase,
     UpdateAntifraudSettingsUseCase,
+    UpdateGuardUseCase,
 )
+from app.modules.antifraud.usecases.fail2ban import GuardCommand, GuardReport
 from app.modules.users import UserDto
 
 router = APIRouter(prefix="/antifraud", tags=["antifraud"])
@@ -171,3 +174,24 @@ async def acknowledge_network_incident(
     actor: UserDto = Depends(require_admin_user),
 ) -> None:
     await use_case(actor, incident_id)
+
+
+@router.get("/guard", response_model=GuardReport, responses=error_responses(409))
+@inject
+async def get_guard(
+    response: Response,
+    use_case: FromDishka[GetGuardUseCase],
+    actor: UserDto = Depends(require_admin_user),
+) -> GuardReport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await use_case(actor)
+
+
+@router.put("/guard", response_model=GuardReport, responses=error_responses(409))
+@inject
+async def update_guard(
+    payload: GuardCommand,
+    use_case: FromDishka[UpdateGuardUseCase],
+    actor: UserDto = Depends(require_admin_user),
+) -> GuardReport:
+    return await use_case(actor, payload)

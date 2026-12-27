@@ -3075,6 +3075,65 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** GuardCommand */
+        GuardCommand: {
+            policy?: components["schemas"]["GuardPolicy"] | null;
+            /** Release */
+            release?: string | null;
+            /** Revision */
+            revision: number;
+        };
+        /** GuardEntry */
+        GuardEntry: {
+            /** Actor */
+            actor: number;
+            /** At */
+            at: number;
+            /**
+             * Ip
+             * Format: ipvanyaddress
+             */
+            ip: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "python" | "scanner" | "release" | "external" | "policy" | "failure";
+            /** Simulated */
+            simulated: boolean;
+            /** Until */
+            until: number;
+        };
+        /** GuardPolicy */
+        GuardPolicy: {
+            /** Allow */
+            allow: string[];
+            /** Durations */
+            durations: number[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "observe" | "enforce";
+            /** Threshold */
+            threshold: number;
+            /** Window */
+            window: number;
+        };
+        /** GuardReport */
+        GuardReport: {
+            /** Active */
+            active: components["schemas"]["GuardEntry"][];
+            /** Armed */
+            armed: boolean;
+            /** History */
+            history: components["schemas"]["GuardEntry"][];
+            /** Last Event */
+            last_event: number;
+            policy: components["schemas"]["GuardPolicy"];
+            /** Revision */
+            revision: number;
+        };
         /**
          * HoldReason
          * @enum {string}

@@ -1,0 +1,9 @@
+[remnashop-subscriptions]
+enabled = true
+backend = polling
+filter =
+failregex = ^never-match-manual-only <HOST>$
+logpath = /var/lib/remnashop-guard/empty.log
+bantime = 3600
+bantime.increment = false
+action = remnashop-only

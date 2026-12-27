@@ -10006,6 +10006,185 @@
         "title": "GrantSubscriptionRequest",
         "type": "object"
       },
+      "GuardCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "anyOf": [
+              {
+                "format": "ipvanyaddress",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "GuardCommand",
+        "type": "object"
+      },
+      "GuardEntry": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "integer"
+          },
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "ip": {
+            "format": "ipvanyaddress",
+            "title": "Ip",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "python",
+              "scanner",
+              "release",
+              "external",
+              "policy",
+              "failure"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "simulated": {
+            "title": "Simulated",
+            "type": "boolean"
+          },
+          "until": {
+            "title": "Until",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ip",
+          "at",
+          "until",
+          "reason",
+          "simulated",
+          "actor"
+        ],
+        "title": "GuardEntry",
+        "type": "object"
+      },
+      "GuardPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "format": "ipvanyaddress",
+              "type": "string"
+            },
+            "maxItems": 128,
+            "title": "Allow",
+            "type": "array"
+          },
+          "durations": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Durations",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "observe",
+              "enforce"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "threshold": {
+            "maximum": 50.0,
+            "minimum": 3.0,
+            "title": "Threshold",
+            "type": "integer"
+          },
+          "window": {
+            "maximum": 600.0,
+            "minimum": 10.0,
+            "title": "Window",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "threshold",
+          "window",
+          "durations",
+          "allow"
+        ],
+        "title": "GuardPolicy",
+        "type": "object"
+      },
+      "GuardReport": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/GuardEntry"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "armed": {
+            "title": "Armed",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/GuardEntry"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "last_event": {
+            "title": "Last Event",
+            "type": "integer"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/GuardPolicy"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "policy",
+          "armed",
+          "active",
+          "history",
+          "last_event"
+        ],
+        "title": "GuardReport",
+        "type": "object"
+      },
       "HoldReason": {
         "enum": [
           "TORRENT",

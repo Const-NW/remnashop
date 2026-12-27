@@ -14,6 +14,7 @@ from app.modules.antifraud.usecases import (
     GetAntifraudIncidentUseCase,
     GetAntifraudScanUseCase,
     GetAntifraudSettingsUseCase,
+    GetGuardUseCase,
     GetNetworkReportUseCase,
     ListAntifraudIncidentsUseCase,
     ListPendingAntifraudActionsUseCase,
@@ -23,6 +24,7 @@ from app.modules.antifraud.usecases import (
     ScanTrialDevicesUseCase,
     StartAntifraudScanUseCase,
     UpdateAntifraudSettingsUseCase,
+    UpdateGuardUseCase,
 )
 
 
@@ -38,6 +40,8 @@ class AntifraudProvider(Provider):
         GetAntifraudIncidentUseCase,
         GetAntifraudScanUseCase,
         GetNetworkReportUseCase,
+        GetGuardUseCase,
+        UpdateGuardUseCase,
         AcknowledgeNetworkIncidentUseCase,
         GetAntifraudSettingsUseCase,
         ListAntifraudIncidentsUseCase,

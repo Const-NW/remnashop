@@ -1,5 +1,6 @@
 from app.modules.antifraud.usecases.apply_antifraud_action import ApplyAntifraudActionUseCase
 from app.modules.antifraud.usecases.detect_repeated_trials import DetectRepeatedTrialsUseCase
+from app.modules.antifraud.usecases.fail2ban import GetGuardUseCase, UpdateGuardUseCase
 from app.modules.antifraud.usecases.get_antifraud_incident import GetAntifraudIncidentUseCase
 from app.modules.antifraud.usecases.get_antifraud_scan import GetAntifraudScanUseCase
 from app.modules.antifraud.usecases.get_antifraud_settings import GetAntifraudSettingsUseCase
@@ -25,6 +26,7 @@ __all__ = [
     "GetAntifraudIncidentUseCase",
     "GetAntifraudScanUseCase",
     "GetAntifraudSettingsUseCase",
+    "GetGuardUseCase",
     "GetNetworkReportUseCase",
     "ListAntifraudIncidentsUseCase",
     "ListPendingAntifraudActionsUseCase",
@@ -34,4 +36,5 @@ __all__ = [
     "ScanTrialDevicesUseCase",
     "StartAntifraudScanUseCase",
     "UpdateAntifraudSettingsUseCase",
+    "UpdateGuardUseCase",
 ]
