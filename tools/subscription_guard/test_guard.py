@@ -110,3 +110,19 @@ class GuardTest(unittest.TestCase):
             self.assertRaises(RuntimeError),
         ):
             self.update()
+
+    def test_stop_survives_events_but_not_another_policy_change(self):
+        self.g.armed = True
+        report = self.update()
+        cmd = dict(
+            actor=1,
+            command=dict(
+                policy={**report["policy"], "mode": "observe"},
+                release=None,
+                revision=report["revision"],
+            ),
+        )
+        self.g.record("192.0.2.1", "scanner", 100, 3700, False)
+        self.assertEqual(self.g.control(cmd)["policy"]["mode"], "observe")
+        with self.assertRaises(ValueError):
+            self.g.control(cmd)

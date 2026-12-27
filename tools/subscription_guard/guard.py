@@ -64,6 +64,7 @@ class Guard:
         # A restart always requires explicit re-arming in the dashboard.
         self.data["policy"]["mode"] = "observe"
         self.data.setdefault("tiers", {})
+        self.policy_revision = self.data["revision"] + 1
         self.save()
 
     def save(self):
@@ -84,6 +85,8 @@ class Guard:
             tiers[key] = [min(2, count + 1), now, expiry]
             if len(tiers) > 10000:
                 del tiers[min(tiers, key=lambda k: tiers[k][1])]
+        if reason in ("policy", "failure"):
+            self.policy_revision = self.data["revision"] + 1
         self.data["history"] = [row, *self.data["history"][:999]]
         self.save()
         print(json.dumps(row), file=sys.stderr, flush=True)
@@ -101,9 +104,13 @@ class Guard:
             raise ValueError
         now = int(time.time())
         if cmd is not None:
-            if cmd["revision"] != self.data["revision"]:
-                raise ValueError
             policy, release = cmd["policy"], cmd["release"]
+            # Incoming incidents must not prevent an operator from stopping enforcement.
+            # Keep release bound to the exact observed generation of the ban.
+            if release is not None and cmd["revision"] != self.data["revision"]:
+                raise ValueError
+            if not self.policy_revision <= cmd["revision"] <= self.data["revision"]:
+                raise ValueError
             if (policy is None) == (release is None):
                 raise ValueError
             if policy is not None:
