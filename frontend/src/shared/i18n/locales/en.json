@@ -1228,7 +1228,7 @@
       "error": "Guard unavailable, settings changed or invalid input. Check connection before retrying.",
       "rule": "First Python request triggers a ban. Set nondecreasing durations up to 7 days. Simulation and exemptions affect new events only.",
       "last": "Last request",
-      "lock": "Enforcement is locked on the host.",
+      "lock": "Host enforcement locked or Fail2ban unavailable. Active bans could not be verified.",
       "paths": "Distinct scan paths",
       "seconds": "Window (seconds)",
       "allow": "Exempt IPs, one per line",

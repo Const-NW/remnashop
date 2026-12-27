@@ -63,6 +63,7 @@ class Guard:
         )
         # A restart always requires explicit re-arming in the dashboard.
         self.data["policy"]["mode"] = "observe"
+        self.data.setdefault("tiers", {})
         self.save()
 
     def save(self):
@@ -75,6 +76,14 @@ class Guard:
         row = dict(
             ip=ip, reason=reason, at=now, until=expiry, simulated=simulated, actor=actor
         )
+        if reason in ("scanner", "python"):
+            tiers = self.data["tiers"]
+            key = f"{int(simulated)}:{ip}"
+            strikes = tiers.get(key, [0, 0, 0])
+            count = strikes[0] if strikes[1] >= now - 30 * 86400 else 0
+            tiers[key] = [min(2, count + 1), now, expiry]
+            if len(tiers) > 10000:
+                del tiers[min(tiers, key=lambda k: tiers[k][1])]
         self.data["history"] = [row, *self.data["history"][:999]]
         self.save()
         print(json.dumps(row), file=sys.stderr, flush=True)
@@ -138,8 +147,18 @@ class Guard:
                     raise RuntimeError
                 self.record(ip, "release", now, now, False, actor)
         active = []
+        available = self.armed
         if self.armed:
-            for ip in sorted(self.banned()):
+            try:
+                self.check_action()
+                banned = self.banned()
+            except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
+                available = False
+                banned = set()
+                if self.data["policy"]["mode"] == "enforce":
+                    self.data["policy"]["mode"] = "observe"
+                    self.record("0.0.0.0", "failure", now, now, False)
+            for ip in sorted(banned):
                 entry = next(
                     (
                         e
@@ -163,8 +182,10 @@ class Guard:
                     )
                 )
         return {
-            **self.data,
-            "armed": self.armed,
+            "policy": self.data["policy"],
+            "history": self.data["history"],
+            "revision": self.data["revision"],
+            "armed": available,
             "active": active,
             "last_event": self.last,
         }
@@ -183,15 +204,11 @@ class Guard:
         ):
             return
         simulated = p["mode"] == "observe" or not self.armed
-        previous = [
-            e
-            for e in self.data["history"]
-            if e["ip"] == ip
-            and e["simulated"] == simulated
-            and e["reason"] in ("scanner", "python")
-        ]
-        if simulated and previous and previous[0]["until"] > now:
+        tier, last, until = self.data["tiers"].get(f"{int(simulated)}:{ip}", [0, 0, 0])
+        if simulated and until > now:
             return
+        if last < now - 30 * 86400:
+            tier = 0
         headers = req.get("headers") or {}
         python = any(
             k.lower() == "user-agent" and "python" in str(v).lower()
@@ -222,7 +239,7 @@ class Guard:
             if len(bucket) < p["threshold"] or (len(kinds) < 2 and 0 not in kinds):
                 return
             del self.pending[ip]
-        duration = p["durations"][min(len(previous), 2)] * 60
+        duration = p["durations"][tier] * 60
         if not simulated:
             try:
                 if ip in self.banned():

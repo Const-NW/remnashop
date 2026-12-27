@@ -20,9 +20,9 @@ a secrets probe. Default threshold is five in 120 seconds. No historical replay.
 2. Pipe a dedicated JSON access stream (one Caddy log per line, tail from end) to
    python3 guard.py --host sub.example.org. Add --allow IP for permanent exclusions.
    Use a supervisor to restart the pipeline on EOF. State is private, holds at most
-   1000 actions including IPs, and provides repeat tiers within retained history.
+   1000 actions including IPs, and tracks repeat tiers separately for 30 days since the last strike (up to 10000 entries).
    Restrict and rotate stderr logs. Protect any personal data. Do not share access logs.
-3. Verify simulation in Antifraud. View requires detail, view and settings read access.
+3. Verify simulation in Antifraud. Raw IPs require a human session with detail, view, settings read and management access.
    Writes additionally require settings management and enforcement. A stale revision
    requires refresh. The default durations are 60, 1440 and 10080 minutes.
 4. For an explicitly authorized installation only, place remnashop-only.conf in

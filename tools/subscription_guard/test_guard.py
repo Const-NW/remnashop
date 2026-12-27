@@ -87,3 +87,26 @@ class GuardTest(unittest.TestCase):
             self.event["request"]["uri"] = f"/.env.{i}"
             self.g.feed(self.event, 100)
             self.assertEqual(len(self.g.data["history"]), int(i == 5))
+
+    def test_failure_forces_observation(self):
+        self.g.armed = True
+        self.update()
+        with patch("guard.client", side_effect=OSError):
+            report = self.g.control(dict(actor=1, command=None))
+        self.assertFalse(report["armed"])
+        self.assertEqual(report["policy"]["mode"], "observe")
+
+    def test_journal_rotation_preserves_tiers(self):
+        self.g.feed(self.event, 100)
+        self.g.data["history"].clear()
+        self.event["ts"] = 3800
+        self.g.feed(self.event, 3800)
+        self.assertEqual(self.g.data["history"][0]["until"], 3800 + 86400)
+
+    def test_reject_unexpected_action(self):
+        self.g.armed = True
+        with (
+            patch("guard.client", return_value="actions:\nother"),
+            self.assertRaises(RuntimeError),
+        ):
+            self.update()

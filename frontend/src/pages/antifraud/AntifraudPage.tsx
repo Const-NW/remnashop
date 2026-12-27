@@ -40,8 +40,8 @@ export function AntifraudPage() {
         {permissions.includes("ANTIFRAUD_VIEW") && permissions.includes("ANTIFRAUD_DETAIL_VIEW") && (
           <>
             <NetworkMonitor canReview={permissions.includes("ANTIFRAUD_REVIEW")} />
-            {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
-              <GuardPanel edit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE") && permissions.includes("ANTIFRAUD_ENFORCE")} />
+            {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && permissions.includes("ANTIFRAUD_SETTINGS_MANAGE") && (
+              <GuardPanel edit={permissions.includes("ANTIFRAUD_ENFORCE")} />
             )}
           </>
         )}

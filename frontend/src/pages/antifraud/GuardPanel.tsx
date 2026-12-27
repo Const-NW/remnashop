@@ -72,7 +72,7 @@ export function GuardPanel({ edit }: { edit: boolean }) {
             {edit && <Button type="submit" variant="glassAccent">{confirm ? t("antifraud.guard.confirm") : t("antifraud.guard.save")}</Button>}
           </fieldset>
         </form>
-        <h3>{t("antifraud.guard.active")} · {report.active.length}</h3>
+        {report.armed && <h3>{t("antifraud.guard.active")} · {report.active.length}</h3>}
         {report.active.map((entry) => (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={entry.ip}>
             <span className="break-all">{entry.ip} · {t(`antifraud.guard.${entry.reason}`)} · {date(entry.until)}</span>

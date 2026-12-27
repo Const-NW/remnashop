@@ -73,7 +73,8 @@ async def _call(actor: UserDto, command: Optional[GuardCommand]) -> GuardReport:
 
 
 class GetGuardUseCase(UseCase[None, GuardReport, UserDto]):
-    required_permission = Permission.ANTIFRAUD_SETTINGS_VIEW
+    # Raw IPs are restricted to human policy managers.
+    required_permission = Permission.ANTIFRAUD_SETTINGS_MANAGE
 
     async def _execute(self, actor: UserDto, data: None) -> GuardReport:
         return await _call(actor, None)
