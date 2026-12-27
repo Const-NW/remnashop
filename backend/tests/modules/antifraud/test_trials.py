@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Optional
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -717,12 +718,20 @@ async def test_release_review(scope: AsyncContainer, remnawave_store: FakeUserSt
             client_ip="",
         ),
     )
-    result = await (await scope.get(ReviewAntifraudIncidentUseCase))(
-        owner,
-        ReviewAntifraudIncidentDto(
-            incident_id=incident.id, decision=AntifraudDecision.DISMISS, note=None
-        ),
+    review = await scope.get(ReviewAntifraudIncidentUseCase)
+    decision = ReviewAntifraudIncidentDto(
+        incident_id=incident.id, decision=AntifraudDecision.DISMISS, note=None
     )
+    with patch.object(BlockTrialDeviceUseCase, "release_review", side_effect=OSError):
+        pending = await review(owner, decision)
+    assert pending.status is AntifraudStatus.PENDING
+    assert pending.action_attempts == 1 and pending.release_hold_at is not None
+    async with await scope.get(UnitOfWork):
+        await repo.defer_action(incident.id, 1, datetime_now() - timedelta(seconds=1))
+    worker = await scope.get(ApplyAntifraudActionUseCase)
+    await worker.system(incident.id)
+    await worker.system(incident.id)
+    result = await repo.get_by_id(incident.id)
     assert result.status is AntifraudStatus.DISMISSED
     assert (await (await scope.get(SubscriptionRepository)).get_by_id(repeat.id)).admin_hold is None
     assert remnawave_store[repeat.remnawave_user_id]["status"] == "ACTIVE"

@@ -38,3 +38,4 @@ class AntifraudIncident(BaseSql, TimestampMixin):
     failure: Mapped[Optional[str]] = mapped_column(String(24))
     action_attempts: Mapped[int] = mapped_column(server_default="0")
     action_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    release_hold_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

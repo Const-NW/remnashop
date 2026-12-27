@@ -15,6 +15,7 @@ from app.modules.antifraud.dto import (
 )
 from app.modules.antifraud.events import AntifraudIncidentReviewedEvent
 from app.modules.antifraud.repository import AntifraudRepository
+from app.modules.antifraud.usecases.apply_antifraud_action import ApplyAntifraudActionUseCase
 from app.modules.subscriptions import BlockTrialDeviceDto, BlockTrialDeviceUseCase
 from app.modules.users import UserDto
 
@@ -29,8 +30,10 @@ class ReviewAntifraudIncidentUseCase(
         antifraud_repository: AntifraudRepository,
         event_publisher: EventPublisher,
         block_trial_device_use_case: BlockTrialDeviceUseCase,
+        apply_antifraud_action_use_case: ApplyAntifraudActionUseCase,
         uow: UnitOfWork,
     ) -> None:
+        self._apply = apply_antifraud_action_use_case
         self._block = block_trial_device_use_case
         self._repository = antifraud_repository
         self._events = event_publisher
@@ -39,6 +42,7 @@ class ReviewAntifraudIncidentUseCase(
     async def _execute(
         self, actor: UserDto, data: ReviewAntifraudIncidentDto
     ) -> AntifraudIncidentDto:
+        release_at = None
         action = None
         match data.decision:
             case AntifraudDecision.CONFIRM | AntifraudDecision.BLOCK_ONLY:
@@ -69,13 +73,19 @@ class ReviewAntifraudIncidentUseCase(
                 and incident.user_id is not None
                 and incident.subscription_id is not None
             ):
-                await self._block.release_review(actor, incident.user_id, incident.subscription_id)
+                release_at = await self._block.review_version(
+                    incident.user_id, incident.subscription_id
+                )
+                if release_at is not None:
+                    PermissionPolicy.require(actor, Permission.SUBSCRIPTIONS_HOLD_LIFT)
+                    status = AntifraudStatus.PENDING
             updated = await self._repository.save_review(
                 data.incident_id,
                 status=status,
                 action=action,
                 reviewed_by_id=actor.id,
                 reviewed_at=datetime_now(),
+                release_hold_at=release_at,
                 note=data.note.strip() or None if data.note else None,
             )
             await self._events.publish(
@@ -83,6 +93,10 @@ class ReviewAntifraudIncidentUseCase(
                     actor=actor, incident_id=incident.id, decision=data.decision
                 )
             )
+        if release_at is not None:
+            await self._apply.system(incident.id)
+            async with self._uow:
+                return await self._repository.get_by_id(incident.id)
         return updated
 
     async def _block_historical(self, actor: UserDto, incident: AntifraudIncidentDto) -> None:

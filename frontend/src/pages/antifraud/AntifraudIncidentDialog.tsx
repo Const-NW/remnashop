@@ -115,6 +115,7 @@ export function AntifraudIncidentDialog({ incidentId, canReview, canEnforce, onU
         {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
         {incident && (
           <>
+            {pending && !incident.action && <p role="status">{t("antifraud.restoring")}</p>}
             <DialogCard title={<IncidentStatus status={incident.status} />}>
               <InfoRow icon={User} label={t("antifraud.customer")} mono>{incident.user_id ?? t("common.none")}</InfoRow>
               <InfoRow icon={Layers} label={t("antifraud.subscription")} mono>{incident.subscription_id ?? t("common.none")}</InfoRow>

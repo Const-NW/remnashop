@@ -80,6 +80,7 @@ async def get_blacklist_settings(
     use_case: FromDishka[GetBlacklistSettingsUseCase],
     actor: Actor = Depends(require_admin),
 ) -> BlacklistSettingsResponse:
+    """Trial device fields are read-only legacy values. Use /antifraud/settings for policy."""
     settings = await use_case(actor)
     return BlacklistSettingsResponse.model_validate(settings, from_attributes=True)
 
@@ -91,6 +92,7 @@ async def update_blacklist_settings(
     use_case: FromDishka[UpdateBlacklistSettingsUseCase],
     actor: Actor = Depends(require_admin),
 ) -> BlacklistSettingsResponse:
+    """Only subscription_action is writable. HWID policy belongs to /antifraud/settings."""
     settings = await use_case(actor, UpdateBlacklistSettingsDto(**payload.model_dump()))
     return BlacklistSettingsResponse.model_validate(settings, from_attributes=True)
 

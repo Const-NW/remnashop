@@ -152,6 +152,7 @@ class AntifraudIncidentDto(BaseDto):
     failure: Optional[AntifraudFailure]
     accounts: list[AntifraudAccount] = Field(default_factory=list)
     action_attempts: int
+    release_hold_at: Optional[datetime] = None
     action_due_at: Optional[datetime]
     created_at: datetime
 

@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Optional
+
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
@@ -43,7 +46,7 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
         self._uow = uow
         self._events = event_publisher
 
-    async def release_review(self, actor: Actor, owner_id: int, trial_id: int) -> None:
+    async def review_version(self, owner_id: int, trial_id: int) -> Optional[datetime]:
         # Called with the incident locked. A failed release leaves the review open.
         trial = await self._subscriptions.get_by_id_for_update(trial_id)
         hold = trial.admin_hold
@@ -54,7 +57,10 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
             or not hold.trial_only
             or hold.comment != "HWID review"
         ):
-            return
+            return None
+        return hold.created_at
+
+    async def release_review(self, actor: Actor, trial_id: int) -> None:
         await self._lift(actor, LiftSubscriptionHoldDto(subscription_id=trial_id))
 
     async def _execute(self, actor: Actor, data: BlockTrialDeviceDto) -> None:
