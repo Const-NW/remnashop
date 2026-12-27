@@ -11673,6 +11673,210 @@
         "title": "MonthlyChurnResponse",
         "type": "object"
       },
+      "NetworkCount": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "probe",
+              "active",
+              "inactive",
+              "unmatched_happ",
+              "python",
+              "other",
+              "unknown_state"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "today": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Today",
+            "type": "integer"
+          },
+          "yesterday": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Yesterday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "today",
+          "yesterday"
+        ],
+        "title": "NetworkCount",
+        "type": "object"
+      },
+      "NetworkReport": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Seen",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "disabled",
+              "unavailable",
+              "stale",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "NetworkReport",
+        "type": "object"
+      },
+      "NetworkSample": {
+        "additionalProperties": false,
+        "properties": {
+          "historical": {
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Historical",
+            "type": "integer"
+          },
+          "hits": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Hits",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{24}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "probe",
+              "active",
+              "python"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "protected": {
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Protected",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 80,
+            "pattern": "^(check_delivery|(no_device|device_header)([|](issued|repeat_error|unconfirmed))?|(secrets|diagnostics|cms|traversal)(,(secrets|diagnostics|cms|traversal)){0,3})$",
+            "title": "Reason",
+            "type": "string"
+          },
+          "src": {
+            "pattern": "^[a-f0-9]{16}$",
+            "title": "Src",
+            "type": "string"
+          },
+          "ts": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ts",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "src",
+          "ts",
+          "kind",
+          "hits",
+          "reason",
+          "historical",
+          "protected"
+        ],
+        "title": "NetworkSample",
+        "type": "object"
+      },
+      "NetworkSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "gaps": {
+            "minimum": 0.0,
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkSample"
+            },
+            "maxItems": 1000,
+            "title": "Items",
+            "type": "array"
+          },
+          "last_ok": {
+            "exclusiveMinimum": 0.0,
+            "title": "Last Ok",
+            "type": "integer"
+          },
+          "now": {
+            "exclusiveMinimum": 0.0,
+            "title": "Now",
+            "type": "integer"
+          },
+          "snapshot": {
+            "exclusiveMinimum": 0.0,
+            "title": "Snapshot",
+            "type": "integer"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkCount"
+            },
+            "maxItems": 7,
+            "title": "Totals",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "now",
+          "last_ok",
+          "snapshot",
+          "gaps",
+          "truncated",
+          "totals",
+          "items"
+        ],
+        "title": "NetworkSnapshot",
+        "type": "object"
+      },
       "NodeCardResponse": {
         "properties": {
           "country_code": {

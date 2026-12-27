@@ -3,15 +3,18 @@ from typing import cast
 from dishka import Provider, Scope, provide, provide_all
 
 from app.modules.antifraud.dispatch import RunAntifraudScanDispatch
+from app.modules.antifraud.network import NetworkStore
 from app.modules.antifraud.repository import AntifraudRepository
 from app.modules.antifraud.scan_store import AntifraudScanStore
 from app.modules.antifraud.tasks import run_antifraud_scan_task
 from app.modules.antifraud.usecases import (
+    AcknowledgeNetworkIncidentUseCase,
     ApplyAntifraudActionUseCase,
     DetectRepeatedTrialsUseCase,
     GetAntifraudIncidentUseCase,
     GetAntifraudScanUseCase,
     GetAntifraudSettingsUseCase,
+    GetNetworkReportUseCase,
     ListAntifraudIncidentsUseCase,
     ListPendingAntifraudActionsUseCase,
     RecordTrialDeviceUseCase,
@@ -26,6 +29,7 @@ from app.modules.antifraud.usecases import (
 class AntifraudProvider(Provider):
     scope = Scope.REQUEST
 
+    network_store = provide(NetworkStore)
     antifraud_repository = provide(AntifraudRepository)
     antifraud_scan_store = provide(AntifraudScanStore)
     use_cases = provide_all(
@@ -33,6 +37,8 @@ class AntifraudProvider(Provider):
         DetectRepeatedTrialsUseCase,
         GetAntifraudIncidentUseCase,
         GetAntifraudScanUseCase,
+        GetNetworkReportUseCase,
+        AcknowledgeNetworkIncidentUseCase,
         GetAntifraudSettingsUseCase,
         ListAntifraudIncidentsUseCase,
         ListPendingAntifraudActionsUseCase,

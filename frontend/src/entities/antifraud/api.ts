@@ -41,3 +41,13 @@ export function getAntifraudSettings(signal?: AbortSignal) {
 export function updateAntifraudSettings(settings: ApiSchema<"AntifraudSettingsRequest">) {
   return apiPut<AntifraudSettings, ApiSchema<"AntifraudSettingsRequest">>("/antifraud/settings", settings);
 }
+
+export type NetworkSample = ApiSchema<"NetworkSample">;
+
+export function getNetworkReport(signal?: AbortSignal) {
+  return apiGet<ApiSchema<"NetworkReport">>("/antifraud/network", signal);
+}
+
+export function acknowledgeNetworkIncident(id: string) {
+  return apiPost<void, undefined>(`/antifraud/network/${encodeURIComponent(id)}/actions/acknowledge`, undefined);
+}

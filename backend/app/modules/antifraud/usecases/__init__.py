@@ -7,6 +7,10 @@ from app.modules.antifraud.usecases.list_antifraud_incidents import ListAntifrau
 from app.modules.antifraud.usecases.list_pending_antifraud_actions import (
     ListPendingAntifraudActionsUseCase,
 )
+from app.modules.antifraud.usecases.network import (
+    AcknowledgeNetworkIncidentUseCase,
+    GetNetworkReportUseCase,
+)
 from app.modules.antifraud.usecases.record_trial_device import RecordTrialDeviceUseCase
 from app.modules.antifraud.usecases.review_antifraud_incident import ReviewAntifraudIncidentUseCase
 from app.modules.antifraud.usecases.run_antifraud_scan import RunAntifraudScanUseCase
@@ -15,11 +19,13 @@ from app.modules.antifraud.usecases.start_antifraud_scan import StartAntifraudSc
 from app.modules.antifraud.usecases.update_antifraud_settings import UpdateAntifraudSettingsUseCase
 
 __all__ = [
+    "AcknowledgeNetworkIncidentUseCase",
     "ApplyAntifraudActionUseCase",
     "DetectRepeatedTrialsUseCase",
     "GetAntifraudIncidentUseCase",
     "GetAntifraudScanUseCase",
     "GetAntifraudSettingsUseCase",
+    "GetNetworkReportUseCase",
     "ListAntifraudIncidentsUseCase",
     "ListPendingAntifraudActionsUseCase",
     "RecordTrialDeviceUseCase",

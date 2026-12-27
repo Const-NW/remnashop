@@ -18,6 +18,7 @@ import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 
 import { TrialDevicesCard } from "@pages/blacklist/TrialDevicesCard";
 import { AntifraudIncidentDialog, IncidentStatus } from "./AntifraudIncidentDialog";
+import { NetworkMonitor } from "./NetworkMonitor";
 import { AntifraudScanButton } from "./AntifraudScanButton";
 import { AntifraudSettingsCard } from "./AntifraudSettingsCard";
 
@@ -35,6 +36,9 @@ export function AntifraudPage() {
     <div data-fills-main data-under-header className={PAGE_CLASS}>
       <div className={`${PAGE_SCROLL_CLASS} flex flex-col gap-4`}>
         <h1 className="text-xl font-semibold text-foreground">{t("sidebar.antifraud")}</h1>
+        {permissions.includes("ANTIFRAUD_VIEW") && permissions.includes("ANTIFRAUD_DETAIL_VIEW") && (
+          <NetworkMonitor canReview={permissions.includes("ANTIFRAUD_REVIEW")} />
+        )}
         {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
           <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
         )}

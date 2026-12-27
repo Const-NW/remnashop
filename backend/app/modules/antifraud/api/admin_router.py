@@ -2,7 +2,7 @@ from typing import Annotated, Optional
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi import status as http_status
 
 from app.api.dependencies.admin import require_admin, require_admin_user
@@ -23,10 +23,13 @@ from app.modules.antifraud.dto import (
     ListAntifraudIncidentsDto,
     ReviewAntifraudIncidentDto,
 )
+from app.modules.antifraud.network import NetworkReport
 from app.modules.antifraud.usecases import (
+    AcknowledgeNetworkIncidentUseCase,
     GetAntifraudIncidentUseCase,
     GetAntifraudScanUseCase,
     GetAntifraudSettingsUseCase,
+    GetNetworkReportUseCase,
     ListAntifraudIncidentsUseCase,
     ReviewAntifraudIncidentUseCase,
     StartAntifraudScanUseCase,
@@ -143,3 +146,28 @@ async def update_antifraud_settings(
         ),
     )
     return AntifraudSettingsResponse.model_validate(saved, from_attributes=True)
+
+
+@router.get("/network", response_model=NetworkReport, responses=error_responses())
+@inject
+async def network_report(
+    response: Response,
+    use_case: FromDishka[GetNetworkReportUseCase],
+    actor: Actor = Depends(require_admin),
+) -> NetworkReport:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await use_case(actor)
+
+
+@router.post(
+    "/network/{incident_id}/actions/acknowledge",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    responses=error_responses(404, 409),
+)
+@inject
+async def acknowledge_network_incident(
+    incident_id: str,
+    use_case: FromDishka[AcknowledgeNetworkIncidentUseCase],
+    actor: UserDto = Depends(require_admin_user),
+) -> None:
+    await use_case(actor, incident_id)

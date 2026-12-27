@@ -1,4 +1,7 @@
+import json
+import time
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import httpx
@@ -12,6 +15,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SessionAudience
 from app.core.security import create_access_token, hash_refresh_token
 from app.core.utils.time import datetime_now
+from app.modules.antifraud import network
 from app.modules.antifraud.tasks import run_antifraud_scan_task
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
@@ -123,3 +127,62 @@ async def test_manual_scan_requires_start_permission_and_queues_once(
         assert second.status_code == 202 and second.json() == payload
         assert (await client.get(f"{base}/scan", headers=owner)).json() == payload
     dispatch.assert_awaited_once_with(scan_id=payload["running_id"])
+
+
+async def test_antifraud_network_observation(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    api_app: FastAPI,
+    test_container: AsyncContainer,
+    config: AppConfig,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    uow: UnitOfWork,
+) -> None:
+    api_app.state.dishka_container = test_container
+    owner = await _auth(Role.OWNER, config, user_repository, session_repository, uow)
+    monkeypatch.setattr(network, "_DIRECTORY", tmp_path)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=api_app),
+        base_url="http://testserver",
+    ) as client:
+        url = f"{API_V1}/antifraud/network"
+        assert (await client.get(url)).status_code in (401, 403)
+        now = int(time.time())
+        item = {
+            "id": "a" * 24,
+            "src": "b" * 16,
+            "ts": now,
+            "kind": "probe",
+            "hits": 3,
+            "reason": "cms",
+            "historical": 0,
+            "protected": 0,
+        }
+        payload = {
+            "version": 1,
+            "now": now,
+            "last_ok": now,
+            "snapshot": now,
+            "gaps": 0,
+            "truncated": False,
+            "items": [item],
+            "totals": [],
+        }
+        path = tmp_path / "network.json"
+        path.write_text(json.dumps(payload))
+        assert (await client.get(url, headers=owner)).json()["state"] == "ready"
+        action = f"{url}/{'a' * 24}/actions/acknowledge"
+        for _ in range(2):
+            assert (await client.post(action, headers=owner)).status_code == 204
+        assert (await client.get(url, headers=owner)).json()["seen"] == ["a" * 24]
+        assert (
+            await client.post(f"{url}/unknown/actions/acknowledge", headers=owner)
+        ).status_code == 404
+        path.write_text(json.dumps(dict(payload, gaps=1)))
+        assert (await client.post(action, headers=owner)).status_code == 409
+        assert network.read_snapshot(tmp_path, now).state == "stale"
+        for raw in (b"{}", b"x" * 524289, json.dumps(dict(payload, ip="private")).encode()):
+            path.write_bytes(raw)
+            assert network.read_snapshot(tmp_path, now).state == "unavailable"
+        assert network.read_snapshot(tmp_path / "absent", now).state == "disabled"

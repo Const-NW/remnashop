@@ -3607,6 +3607,79 @@ export interface components {
             /** Rate */
             rate: number;
         };
+        /** NetworkCount */
+        NetworkCount: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "probe" | "active" | "inactive" | "unmatched_happ" | "python" | "other" | "unknown_state";
+            /** Today */
+            today: number;
+            /** Yesterday */
+            yesterday: number;
+        };
+        /** NetworkReport */
+        NetworkReport: {
+            data?: components["schemas"]["NetworkSnapshot"] | null;
+            /** Seen */
+            seen?: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "disabled" | "unavailable" | "stale" | "ready";
+        };
+        /** NetworkSample */
+        NetworkSample: {
+            /**
+             * Historical
+             * @enum {integer}
+             */
+            historical: 0 | 1;
+            /** Hits */
+            hits: number;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "probe" | "active" | "python";
+            /**
+             * Protected
+             * @enum {integer}
+             */
+            protected: 0 | 1;
+            /** Reason */
+            reason: string;
+            /** Src */
+            src: string;
+            /** Ts */
+            ts: number;
+        };
+        /** NetworkSnapshot */
+        NetworkSnapshot: {
+            /** Gaps */
+            gaps: number;
+            /** Items */
+            items: components["schemas"]["NetworkSample"][];
+            /** Last Ok */
+            last_ok: number;
+            /** Now */
+            now: number;
+            /** Snapshot */
+            snapshot: number;
+            /** Totals */
+            totals: components["schemas"]["NetworkCount"][];
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+        };
         /** NodeCardResponse */
         NodeCardResponse: {
             /** Country Code */
