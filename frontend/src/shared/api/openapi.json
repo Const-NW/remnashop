@@ -11778,7 +11778,9 @@
           }
         },
         "required": [
-          "state"
+          "state",
+          "data",
+          "seen"
         ],
         "title": "NetworkReport",
         "type": "object"

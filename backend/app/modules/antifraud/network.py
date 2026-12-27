@@ -57,21 +57,21 @@ class NetworkSnapshot(BaseModel):
 
 class NetworkReport(BaseModel):
     state: Literal["disabled", "unavailable", "stale", "ready"]
-    data: Optional[NetworkSnapshot] = None
-    seen: list[str] = Field(default_factory=list)
+    data: Optional[NetworkSnapshot]
+    seen: list[str]
 
 
 def read_snapshot(directory: Path, now: int) -> NetworkReport:
     try:
         if not directory.exists():
-            return NetworkReport(state="disabled")
+            return NetworkReport(state="disabled", data=None, seen=[])
         fd = os.open(directory / "network.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
-                return NetworkReport(state="unavailable")
+                return NetworkReport(state="unavailable", data=None, seen=[])
             raw = stream.read(_MAX_SIZE + 1)
         if len(raw) > _MAX_SIZE:
-            return NetworkReport(state="unavailable")
+            return NetworkReport(state="unavailable", data=None, seen=[])
         data = NetworkSnapshot.model_validate_json(raw)
         if (
             len({x.id for x in data.items}) != len(data.items)
@@ -80,14 +80,14 @@ def read_snapshot(directory: Path, now: int) -> NetworkReport:
             or max(data.last_ok, data.snapshot) > data.now + _MAX_FUTURE
             or any(x.ts > data.now + _MAX_FUTURE for x in data.items)
         ):
-            return NetworkReport(state="unavailable")
+            return NetworkReport(state="unavailable", data=None, seen=[])
         stale = (
             data.gaps > 0 or now - min(data.now, data.last_ok) > 180 or now - data.snapshot > 1800
         )
-        return NetworkReport(state="stale" if stale else "ready", data=data)
+        return NetworkReport(state="stale" if stale else "ready", data=data, seen=[])
     except (OSError, ValidationError):
         # Never log contents, validation payloads or filesystem errors from the producer.
-        return NetworkReport(state="unavailable")
+        return NetworkReport(state="unavailable", data=None, seen=[])
 
 
 class NetworkStore:

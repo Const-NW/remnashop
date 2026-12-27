@@ -3633,9 +3633,9 @@ export interface components {
         };
         /** NetworkReport */
         NetworkReport: {
-            data?: components["schemas"]["NetworkSnapshot"] | null;
+            data: components["schemas"]["NetworkSnapshot"] | null;
             /** Seen */
-            seen?: string[];
+            seen: string[];
             /**
              * State
              * @enum {string}
