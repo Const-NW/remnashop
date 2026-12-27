@@ -13,7 +13,7 @@ import threading
 import time
 from urllib.parse import unquote
 
-JAIL = "remnashop-subscriptions"
+JAILS = tuple(f"remnashop-subscriptions-{i}" for i in (1, 2, 3))
 RULES = (
     re.compile(
         r"/(?:\.env(?:[./]|$)|\.git/|\.aws/credentials|\.ssh/|credentials\.json$)"
@@ -33,9 +33,9 @@ def address(value):
     return str(getattr(ip, "ipv4_mapped", None) or ip)
 
 
-def client(verb, *args):
+def client(jail, verb, *args):
     return subprocess.check_output(
-        ["/usr/bin/fail2ban-client", verb, JAIL, *args], timeout=3, text=True
+        ["/usr/bin/fail2ban-client", verb, jail, *args], timeout=3, text=True
     ).strip()
 
 
@@ -91,12 +91,16 @@ class Guard:
         self.save()
         print(json.dumps(row), file=sys.stderr, flush=True)
 
-    def check_action(self):
-        if client("get", "actions").splitlines()[1:] != ["remnashop-only"]:
+    def check_action(self, jail):
+        if client(jail, "get", "actions").splitlines()[1:] != ["remnashop-only"]:
             raise RuntimeError("Unexpected jail actions")
 
     def banned(self):
-        return {address(x) for x in client("get", "banip").split()}
+        return {
+            address(x): jail
+            for jail in JAILS
+            for x in client(jail, "get", "banip").split()
+        }
 
     def control(self, request):
         actor, cmd = request["actor"], request["command"]
@@ -133,8 +137,15 @@ class Guard:
                 ):
                     raise ValueError
                 if mode == "enforce":
-                    self.check_action()
-                    self.banned()
+                    for jail in JAILS:
+                        self.check_action(jail)
+                    occupied = set(self.banned().values())
+                    for jail, minutes in zip(JAILS, durations):
+                        if (
+                            jail in occupied
+                            and int(client(jail, "get", "bantime")) != minutes * 60
+                        ):
+                            raise ValueError
                 self.data["policy"] = dict(
                     mode=mode,
                     threshold=threshold,
@@ -146,10 +157,11 @@ class Guard:
                 self.record("0.0.0.0", "policy", now, now, mode == "observe", actor)
             else:
                 ip = address(release)
-                if not self.armed or ip not in self.banned():
+                jail = self.banned().get(ip) if self.armed else None
+                if not jail:
                     raise ValueError
-                self.check_action()
-                client("set", "unbanip", ip)
+                self.check_action(jail)
+                client(jail, "set", "unbanip", ip)
                 if ip in self.banned():
                     raise RuntimeError
                 self.record(ip, "release", now, now, False, actor)
@@ -157,7 +169,8 @@ class Guard:
         available = self.armed
         if self.armed:
             try:
-                self.check_action()
+                for jail in JAILS:
+                    self.check_action(jail)
                 banned = self.banned()
             except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
                 available = False
@@ -249,11 +262,17 @@ class Guard:
         duration = p["durations"][tier] * 60
         if not simulated:
             try:
-                if ip in self.banned():
+                active = self.banned()
+                if ip in active:
                     return
-                self.check_action()
-                client("set", "bantime", str(duration))
-                client("set", "banip", ip)
+                jail = JAILS[tier]
+                self.check_action(jail)
+                # Fail2ban applies the jail default to existing manual tickets too.
+                if jail not in active.values():
+                    client(jail, "set", "bantime", str(duration))
+                if int(client(jail, "get", "bantime")) != duration:
+                    raise RuntimeError("Duration differs on a nonempty tier")
+                client(jail, "set", "banip", ip)
                 if ip not in self.banned():
                     raise RuntimeError
             except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):

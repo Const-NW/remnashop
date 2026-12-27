@@ -1,9 +1,29 @@
-[remnashop-subscriptions]
+[remnashop-subscriptions-1]
 enabled = true
 backend = polling
 filter =
 failregex = ^never-match-manual-only <HOST>$
 logpath = /var/lib/remnashop-guard/empty.log
 bantime = 3600
+bantime.increment = false
+action = remnashop-only
+
+[remnashop-subscriptions-2]
+enabled = true
+backend = polling
+filter =
+failregex = ^never-match-manual-only <HOST>$
+logpath = /var/lib/remnashop-guard/empty.log
+bantime = 86400
+bantime.increment = false
+action = remnashop-only
+
+[remnashop-subscriptions-3]
+enabled = true
+backend = polling
+filter =
+failregex = ^never-match-manual-only <HOST>$
+logpath = /var/lib/remnashop-guard/empty.log
+bantime = 604800
 bantime.increment = false
 action = remnashop-only

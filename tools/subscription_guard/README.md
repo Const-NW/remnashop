@@ -28,7 +28,10 @@ a secrets probe. Default threshold is five in 120 seconds. No historical replay.
 4. For an explicitly authorized installation only, place remnashop-only.conf in
    /etc/fail2ban/action.d and remnashop-subscriptions.local in /etc/fail2ban/jail.d.
    Create an empty root-owned /var/lib/remnashop-guard/empty.log. Validate Fail2ban
-   configuration. Use this jail exclusively for this agent. No firewall or SSH action.
+   configuration. Reserve all three jails exclusively for the agent.
+   Fail2ban 1.0.2 shares manual ban duration within a jail. Each tier has its own jail.
+   Duration changes require that tier to be empty. For custom times also update the
+   corresponding host config before restarting Fail2ban to preserve restore defaults. No firewall or SSH action.
    The agent needs fail2ban-client access only on the host in enforcement-capable mode.
    Make /run/remnashop-denied visible read-only to Caddy. Add the following matcher
    and response inside the subscription site only, before proxying, and validate Caddy.
@@ -47,7 +50,7 @@ respond @denied 403
    the dashboard. Restart resets policy to simulation. Previous bans remain until
    expiry or manual release. Adding an exception does not remove an existing ban.
    Emergency rollback: remove the site matcher, validate and reload the proxy,
-   stop the agent and retire only this jail. Check for stale markers before reuse.
+   stop the agent and retire only these three jails. Check for stale markers before reuse.
 
 Optional alerts: pipe the agent's stderr separately into notify.py with
 GUARD_BOT_TOKEN and GUARD_CHAT_ID set in the notifier environment only. It sends

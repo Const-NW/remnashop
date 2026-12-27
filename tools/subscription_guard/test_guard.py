@@ -23,21 +23,26 @@ class GuardTest(unittest.TestCase):
             ),
         )
         self.calls = []
-        self.active = set()
+        self.active = {}
+        self.times = {}
         mock = patch("guard.client", side_effect=self.client)
         mock.start()
         self.addCleanup(mock.stop)
 
-    def client(self, verb, action, *args):
+    def client(self, jail, verb, action, *args):
         self.calls.append((verb, action, *args))
         if action == "actions":
             return "actions:\nremnashop-only"
+        if action == "bantime":
+            if verb == "set":
+                self.times[jail] = args[0]
+            return self.times[jail]
         if verb == "get":
-            return " ".join(self.active)
+            return " ".join(ip for ip, tier in self.active.items() if jail == tier)
         if action == "banip":
-            self.active.add(args[0])
+            self.active[args[0]] = jail
         if action == "unbanip":
-            self.active.remove(args[0])
+            del self.active[args[0]]
 
     def update(self, release=None):
         policy = {**self.g.data["policy"], "mode": "enforce"} if not release else None
@@ -126,3 +131,14 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.g.control(cmd)["policy"]["mode"], "observe")
         with self.assertRaises(ValueError):
             self.g.control(cmd)
+
+    def test_durations_are_isolated(self):
+        self.g.armed = True
+        self.update()
+        self.g.feed(self.event, 100)
+        self.event["request"]["remote_ip"] = "1.1.1.1"
+        self.g.feed(self.event, 100)
+        self.update("1.1.1.1")
+        self.g.feed(self.event, 101)
+        self.assertEqual(self.times[self.active["8.8.8.8"]], "3600")
+        self.assertEqual(self.times[self.active["1.1.1.1"]], "86400")
