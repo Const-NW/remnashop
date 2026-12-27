@@ -22,6 +22,8 @@ class GuardTest(unittest.TestCase):
                 uri="/",
             ),
         )
+        self.g.markers = self.path.parent / "markers"
+        self.g.markers.mkdir()
         self.calls = []
         self.active = {}
         self.times = {}
@@ -40,8 +42,10 @@ class GuardTest(unittest.TestCase):
         if verb == "get":
             return " ".join(ip for ip, tier in self.active.items() if jail == tier)
         if action == "banip":
+            (self.g.markers / args[0]).touch()
             self.active[args[0]] = jail
         if action == "unbanip":
+            (self.g.markers / args[0]).unlink()
             del self.active[args[0]]
 
     def update(self, release=None):
@@ -142,3 +146,30 @@ class GuardTest(unittest.TestCase):
         self.g.feed(self.event, 101)
         self.assertEqual(self.times[self.active["8.8.8.8"]], "3600")
         self.assertEqual(self.times[self.active["1.1.1.1"]], "86400")
+
+    def test_proxy_mismatch_stops_actions(self):
+        self.g.armed = True
+        self.update()
+        self.event["request"]["client_ip"] = "1.1.1.1"
+        self.g.feed(self.event, 100)
+        self.assertFalse(self.active)
+        self.assertEqual(self.g.data["policy"]["mode"], "observe")
+
+    def test_orphan_requires_two_checks(self):
+        self.g.armed = True
+        self.update()
+        self.g.feed(self.event, 100)
+        self.active.clear()
+        for exists in [True, False]:
+            self.g.control(dict(actor=1, command=None))
+            self.assertEqual((self.g.markers / "8.8.8.8").exists(), exists)
+
+    def test_ambiguous_owner_omitted(self):
+        from project_accounts import project
+
+        user = dict(panel_id=1, user_id=2, status="ACTIVE")
+        request = dict(panel_id=1, ip="192.0.2.1", seen=120)
+        self.assertEqual(project([user, user], [request], 121)["by_ip"], {})
+        self.assertEqual(
+            project([user], [request], 121)["by_ip"]["192.0.2.1"][0]["user_id"], 2
+        )

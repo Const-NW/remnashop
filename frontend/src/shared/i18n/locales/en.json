@@ -1220,6 +1220,9 @@
   },
   "antifraud": {
     "guard": {
+      "metrics": "Received / dropped / stale / errors",
+      "accounts": "Possible IP matches within 24 hours of the event",
+      "unknown": "No verified data",
       "durations": "Ban durations in minutes",
       "title": "Subscription protection",
       "observe": "Simulation",

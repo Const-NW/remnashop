@@ -39,6 +39,12 @@ class GuardEntry(BaseModel):
     actor: int
 
 
+class GuardAccount(BaseModel):
+    user_id: int = Field(gt=0)
+    status: str = Field(pattern="^[A-Z_]{1,32}$")
+    seen: int = Field(gt=0)
+
+
 class GuardReport(BaseModel):
     revision: int
     policy: GuardPolicy
@@ -46,6 +52,8 @@ class GuardReport(BaseModel):
     active: list[GuardEntry]
     history: list[GuardEntry]
     last_event: int
+    accounts: dict[str, list[GuardAccount]]
+    metrics: dict[str, int]
 
 
 async def _call(actor: UserDto, command: Optional[GuardCommand]) -> GuardReport:
@@ -58,6 +66,15 @@ async def _call(actor: UserDto, command: Optional[GuardCommand]) -> GuardReport:
             try:
                 payload = {
                     "actor": actor.id,
+                    "details": all(
+                        PermissionPolicy.has_permission(actor, permission)
+                        for permission in (
+                            Permission.USERS_VIEW,
+                            Permission.USERS_DETAIL_VIEW,
+                            Permission.SUBSCRIPTIONS_VIEW,
+                            Permission.SUBSCRIPTIONS_DETAIL_VIEW,
+                        )
+                    ),
                     "command": command.model_dump(mode="json") if command else None,
                 }
                 writer.write(json.dumps(payload).encode() + b"\n")

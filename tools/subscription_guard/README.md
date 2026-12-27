@@ -46,7 +46,7 @@ respond @denied 403
 
 5. Verify marker creation, expiration, proxy response and removal on a test host.
    The dashboard shows jail membership, not proof of the response at the proxy.
-   Only after approval start with --permit-enforcement and separately confirm in
+   Only after approval start with --verified-direct-peer --permit-enforcement and separately confirm in
    the dashboard. Restart resets policy to simulation. Previous bans remain until
    expiry or manual release. Adding an exception does not remove an existing ban.
    Emergency rollback: remove the site matcher, validate and reload the proxy,
@@ -58,3 +58,18 @@ only event type and counts for real actions, never IPs, credentials or request p
 Leave unset to disable. No messages are sent by the web application.
 
 Run python3 -m unittest discover tools/subscription_guard. No live jail required.
+
+Create /run/remnashop-denied with mode 0755 before arming. Every minute and on
+dashboard reads, compare jail membership and markers. Unknown markers stop
+enforcement. Only previously recorded addresses missing on two checks are
+eligible for marker cleanup. A marker alone cannot prove HTTP routing.
+A diverging client_ip or backlog overflow switches back to simulation.
+Check stderr counters and monitor the supervisor separately for input EOF.
+
+Optional associations: supply project_accounts.py with a fresh private JSON object
+on stdin using a trusted local read-only export every minute. Include at (epoch
+seconds), owners (panel_id, user_id, status for ordinary users), observations
+(panel_id, ip, seen in epoch seconds). Use matching numeric panel IDs, exclude
+privileged accounts and omit URLs. Data is private to the agent. Snapshots older
+than five minutes, ambiguous owners and groups above 25 are omitted. Associations
+show the last request within a day of an active ban and never authorize action.

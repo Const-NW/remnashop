@@ -39,6 +39,7 @@ export function GuardPanel({ edit }: { edit: boolean }) {
       {report && <>
         <p className="text-sm">{t("antifraud.guard.rule")}</p>
         <p className="text-xs">{t("antifraud.guard.last")} · {date(report.last_event)}</p>
+        <p className="text-xs">{t("antifraud.guard.metrics")} · {report.metrics.received} / {report.metrics.dropped} / {report.metrics.stale} / {report.metrics.invalid}</p>
         {!report.armed && <p role="status">{t("antifraud.guard.lock")}</p>}
         <form key={report.revision} onSubmit={(e) => {
           e.preventDefault();
@@ -76,6 +77,12 @@ export function GuardPanel({ edit }: { edit: boolean }) {
         {report.active.map((entry) => (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={entry.ip}>
             <span className="break-all">{entry.ip} · {t(`antifraud.guard.${entry.reason}`)} · {date(entry.until)}</span>
+            <div className="basis-full text-xs">
+              {t("antifraud.guard.accounts")} · {report.accounts[entry.ip]?.length ?
+                report.accounts[entry.ip].map((row) => (
+                  <div key={row.user_id}>#{row.user_id} · {row.status} · {date(row.seen)}</div>
+                )) : t("antifraud.guard.unknown")}
+            </div>
             {edit && <Button variant="glass" disabled={pending} onClick={() => {
               if (release !== entry.ip) setRelease(entry.ip);
               else void run({ revision: report.revision, release: entry.ip });

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import queue
 import socketserver
 import subprocess
 import sys
@@ -45,6 +46,10 @@ class Guard:
         self.safe = {address(ip) for ip in safe}
         self.lock = threading.Lock()
         self.pending = {}
+        self.markers = Path("/run/remnashop-denied")
+        self.counters = dict(received=0, dropped=0, stale=0, invalid=0, processed=0)
+        self.overload = threading.Event()
+        self.orphans = set()
         self.last = 0
         self.data = (
             json.loads(state.read_text())
@@ -102,6 +107,58 @@ class Guard:
             for x in client(jail, "get", "banip").split()
         }
 
+    def verify(self, banned):
+        # This directory is dedicated to these three jails, never follow links.
+        files = {
+            f.name for f in self.markers.iterdir() if f.is_file() and not f.is_symlink()
+        }
+        extra = files - set(banned)
+        for ip in self.orphans & extra:
+            # Delete only canonical markers from recorded bans, after two complete reads.
+            if (
+                f"0:{ip}" in self.data["tiers"]
+                and address(ip) == ip
+                and ip not in self.banned()
+            ):
+                (self.markers / ip).unlink(missing_ok=True)
+                extra.discard(ip)
+        self.orphans = extra
+        if extra or set(banned) - files:
+            raise RuntimeError("Marker mismatch")
+
+    def stop(self, now):
+        if self.data["policy"]["mode"] == "enforce":
+            self.data["policy"]["mode"] = "observe"
+            self.record("0.0.0.0", "failure", now, now, False)
+
+    def check_marker(self, ip, present):
+        for _ in range(15):
+            if (self.markers / ip).is_file() == present:
+                return
+            time.sleep(0.1)
+        raise RuntimeError("Marker not synchronized")
+
+    def associations(self, active, now):
+        # Trusted, optional projection. Never use these correlations to enforce.
+        try:
+            with (self.state.parent / "accounts.json").open("rb") as stream:
+                source = json.loads(stream.read(4194305))
+            if not now - 300 <= source["at"] <= now:
+                return {}
+            result = {}
+            for item in active:
+                ip = item["ip"]
+                if not item["at"]:
+                    continue
+                peers = source["by_ip"].get(ip, [])
+                if peers and len(peers) <= 25:
+                    result[ip] = [
+                        row for row in peers if abs(row["seen"] - item["at"]) <= 86400
+                    ]
+            return result
+        except (OSError, KeyError, TypeError, ValueError, AttributeError):
+            return {}
+
     def control(self, request):
         actor, cmd = request["actor"], request["command"]
         if type(actor) is not int or actor <= 0:
@@ -139,7 +196,9 @@ class Guard:
                 if mode == "enforce":
                     for jail in JAILS:
                         self.check_action(jail)
-                    occupied = set(self.banned().values())
+                    membership = self.banned()
+                    self.verify(membership)
+                    occupied = set(membership.values())
                     for jail, minutes in zip(JAILS, durations):
                         if (
                             jail in occupied
@@ -164,6 +223,7 @@ class Guard:
                 client(jail, "set", "unbanip", ip)
                 if ip in self.banned():
                     raise RuntimeError
+                self.check_marker(ip, False)
                 self.record(ip, "release", now, now, False, actor)
         active = []
         available = self.armed
@@ -172,6 +232,7 @@ class Guard:
                 for jail in JAILS:
                     self.check_action(jail)
                 banned = self.banned()
+                self.verify(banned)
             except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
                 available = False
                 banned = set()
@@ -208,11 +269,24 @@ class Guard:
             "armed": available,
             "active": active,
             "last_event": self.last,
+            "accounts": self.associations(active, now)
+            if request.get("details")
+            else {},
+            "metrics": self.counters,
         }
 
     def feed(self, event, now):
         req = event["request"]
-        if req["host"] != self.host or not now - 30 <= event["ts"] <= now + 2:
+        if req["host"] != self.host:
+            return
+        if not now - 30 <= event["ts"] <= now + 2:
+            self.counters["stale"] += 1
+            self.stop(now)
+            return
+        if req.get("client_ip") and address(req["client_ip"]) != address(
+            req["remote_ip"]
+        ):
+            self.stop(now)
             return
         self.last = now
         ip = address(req["remote_ip"])
@@ -273,6 +347,7 @@ class Guard:
                 if int(client(jail, "get", "bantime")) != duration:
                     raise RuntimeError("Duration differs on a nonempty tier")
                 client(jail, "set", "banip", ip)
+                self.check_marker(ip, True)
                 if ip not in self.banned():
                     raise RuntimeError
             except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):
@@ -307,13 +382,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
     parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--verified-direct-peer", action="store_true")
     parser.add_argument("--permit-enforcement", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     guard = Guard(
         args.host,
         Path("/var/lib/remnashop-guard/state.json"),
-        args.permit_enforcement,
+        args.permit_enforcement and args.verified_direct_peer,
         args.allow,
     )
     sock = Path("/run/remnashop-guard/control.sock")
@@ -323,15 +399,53 @@ if __name__ == "__main__":
         server.guard = guard
         sock.chmod(0o660)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        for line in sys.stdin:
+        backlog = queue.Queue(maxsize=2048)
+
+        def collect():
+            for line in sys.stdin:
+                guard.counters["received"] += 1
+                try:
+                    if len(line) > 65536:
+                        raise queue.Full
+                    backlog.put_nowait(line)
+                except queue.Full:
+                    guard.counters["dropped"] += 1
+                    guard.overload.set()
+            backlog.put(None)
+
+        threading.Thread(target=collect, daemon=True).start()
+        check_at = time.monotonic() + 60
+        while True:
             try:
-                with guard.lock:
+                line = backlog.get(timeout=1)
+            except queue.Empty:
+                line = ""
+            if line is None:
+                break
+            with guard.lock:
+                if guard.overload.is_set():
+                    guard.overload.clear()
+                    guard.stop(int(time.time()))
+                if time.monotonic() >= check_at:
+                    check_at = time.monotonic() + 60
+                    guard.control({"actor": 1, "command": None})
+                    print(
+                        json.dumps({"queue": backlog.qsize(), **guard.counters}),
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                if not line:
+                    continue
+                try:
                     guard.feed(json.loads(line), int(time.time()))
-            except (
-                KeyError,
-                TypeError,
-                ValueError,
-                RuntimeError,
-                subprocess.SubprocessError,
-            ):
-                print("Rejected guard input or action", file=sys.stderr)
+                    guard.counters["processed"] += 1
+                except (
+                    KeyError,
+                    AttributeError,
+                    TypeError,
+                    ValueError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                ):
+                    guard.counters["invalid"] += 1
+                    guard.stop(int(time.time()))

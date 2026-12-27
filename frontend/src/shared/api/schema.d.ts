@@ -3075,6 +3075,15 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** GuardAccount */
+        GuardAccount: {
+            /** Seen */
+            seen: number;
+            /** Status */
+            status: string;
+            /** User Id */
+            user_id: number;
+        };
         /** GuardCommand */
         GuardCommand: {
             policy?: components["schemas"]["GuardPolicy"] | null;
@@ -3122,6 +3131,10 @@ export interface components {
         };
         /** GuardReport */
         GuardReport: {
+            /** Accounts */
+            accounts: {
+                [key: string]: components["schemas"]["GuardAccount"][];
+            };
             /** Active */
             active: components["schemas"]["GuardEntry"][];
             /** Armed */
@@ -3130,6 +3143,10 @@ export interface components {
             history: components["schemas"]["GuardEntry"][];
             /** Last Event */
             last_event: number;
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
             policy: components["schemas"]["GuardPolicy"];
             /** Revision */
             revision: number;

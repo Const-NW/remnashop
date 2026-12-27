@@ -10006,6 +10006,32 @@
         "title": "GrantSubscriptionRequest",
         "type": "object"
       },
+      "GuardAccount": {
+        "properties": {
+          "seen": {
+            "exclusiveMinimum": 0.0,
+            "title": "Seen",
+            "type": "integer"
+          },
+          "status": {
+            "pattern": "^[A-Z_]{1,32}$",
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "status",
+          "seen"
+        ],
+        "title": "GuardAccount",
+        "type": "object"
+      },
       "GuardCommand": {
         "additionalProperties": false,
         "properties": {
@@ -10144,6 +10170,16 @@
       },
       "GuardReport": {
         "properties": {
+          "accounts": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/GuardAccount"
+              },
+              "type": "array"
+            },
+            "title": "Accounts",
+            "type": "object"
+          },
           "active": {
             "items": {
               "$ref": "#/components/schemas/GuardEntry"
@@ -10166,6 +10202,13 @@
             "title": "Last Event",
             "type": "integer"
           },
+          "metrics": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
           "policy": {
             "$ref": "#/components/schemas/GuardPolicy"
           },
@@ -10180,7 +10223,9 @@
           "armed",
           "active",
           "history",
-          "last_event"
+          "last_event",
+          "accounts",
+          "metrics"
         ],
         "title": "GuardReport",
         "type": "object"
