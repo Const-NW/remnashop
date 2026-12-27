@@ -418,6 +418,7 @@ class AntifraudRepository:
         action: Optional[AntifraudAction],
         reviewed_by_id: int,
         reviewed_at: datetime,
+        release_hold_at: Optional[datetime] = None,
         note: Optional[str],
     ) -> AntifraudIncidentDto:
         result = await self._update(
@@ -426,6 +427,7 @@ class AntifraudRepository:
             action=action,
             reviewed_by_id=reviewed_by_id,
             reviewed_at=reviewed_at,
+            release_hold_at=release_hold_at,
             review_note=note,
             automatic=False,
             failure=None,

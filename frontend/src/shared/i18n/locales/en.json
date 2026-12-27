@@ -1306,6 +1306,7 @@
     "allStatuses": "All statuses",
     "refresh": "Refresh",
     "empty": "No incidents found.",
+    "restoring": "Waiting for the panel to release the review hold.",
     "repeatedTrial": "Repeated trial",
     "subscription": "Trial subscription",
     "previousSubscription": "Previous trial",

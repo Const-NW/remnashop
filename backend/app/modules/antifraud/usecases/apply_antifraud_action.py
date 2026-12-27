@@ -8,6 +8,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SubscriptionStatus
 from app.core.exceptions import NotFoundError, RetryableTaskError
 from app.core.ports import EventPublisher
+from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.antifraud.dto import (
@@ -18,7 +19,11 @@ from app.modules.antifraud.dto import (
 )
 from app.modules.antifraud.events import AntifraudPenaltyAppliedEvent
 from app.modules.antifraud.repository import AntifraudRepository
-from app.modules.subscriptions import DisableAntifraudTrialUseCase, SubscriptionRepository
+from app.modules.subscriptions import (
+    BlockTrialDeviceUseCase,
+    DisableAntifraudTrialUseCase,
+    SubscriptionRepository,
+)
 from app.modules.users import UserDto, UserRepository
 
 _RETRY_DELAYS: Final[tuple[timedelta, ...]] = (timedelta(minutes=1), timedelta(minutes=5))
@@ -32,12 +37,14 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         subscription_repository: SubscriptionRepository,
         disable_antifraud_trial_use_case: DisableAntifraudTrialUseCase,
         event_publisher: EventPublisher,
+        block_trial_device_use_case: BlockTrialDeviceUseCase,
         uow: UnitOfWork,
     ) -> None:
         self._antifraud = antifraud_repository
         self._users = user_repository
         self._subscriptions = subscription_repository
 
+        self._block = block_trial_device_use_case
         self._disable_trial = disable_antifraud_trial_use_case
         self._events = event_publisher
         self._uow = uow
@@ -72,6 +79,9 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         )
 
     async def _apply(self, actor: Actor, incident: AntifraudIncidentDto) -> None:
+        if incident.release_hold_at is not None:
+            await self._restore(incident)
+            return
         action = incident.action
         if incident.automatic:
             settings = await self._antifraud.get_settings(lock=True)
@@ -183,3 +193,29 @@ class ApplyAntifraudActionUseCase(UseCase[int, None]):
         ):
             return None
         return user
+
+    async def _restore(self, incident: AntifraudIncidentDto) -> None:
+        if (
+            incident.automatic
+            or incident.action is not None
+            or incident.reviewed_by_id is None
+            or incident.user_id is None
+            or incident.subscription_id is None
+        ):
+            raise ValueError("Incomplete review")
+        reviewer = await self._users.find_by_id(incident.reviewed_by_id)
+        if reviewer is None or reviewer.is_blocked or reviewer.role not in (Role.ADMIN, Role.OWNER):
+            raise ValueError("Reviewer unavailable")
+        PermissionPolicy.require(reviewer, Permission.ANTIFRAUD_REVIEW)
+        PermissionPolicy.require(reviewer, Permission.SUBSCRIPTIONS_HOLD_LIFT)
+        version = await self._block.review_version(incident.user_id, incident.subscription_id)
+        if version != incident.release_hold_at:
+            await self._antifraud.finish_action(
+                incident.id, AntifraudStatus.OPEN, AntifraudFailure.TARGET_CHANGED
+            )
+            return
+        try:
+            await self._block.release_review(reviewer, incident.subscription_id)
+        except Exception as exc:
+            raise RetryableTaskError("Review release failed") from exc
+        await self._antifraud.finish_action(incident.id, AntifraudStatus.DISMISSED, None)
