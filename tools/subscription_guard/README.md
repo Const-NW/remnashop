@@ -8,7 +8,7 @@ proxy this could deny an entire relay. Never trust a client-supplied forwarding 
 A User-Agent containing python (case insensitive) triggers immediately, regardless of status.
 This is a policy signal, not proof of intent. The first request has already completed.
 For scans only, count distinct suspicious paths on 403/404/502 with two categories or
-a secrets probe. Default threshold is five in 120 seconds. No historical replay.
+a secrets probe. Default threshold is five in 120 seconds. Never enforce historical backlog.
 
 ## Integration on a dedicated host
 
@@ -17,9 +17,9 @@ a secrets probe. Default threshold is five in 120 seconds. No historical replay.
    group and setgid mode 2750. Bind only the socket directory read-only into the API
    at the same path, grant its process the private group. This group is privileged.
    Do not expose the Fail2ban socket, host filesystem, Docker socket or SSH to the API.
-2. Pipe a dedicated JSON access stream (one Caddy log per line, tail from end) to
-   python3 guard.py --host sub.example.org. Add --allow IP for permanent exclusions.
-   Use a supervisor to restart the pipeline on EOF. State is private, holds at most
+2. Start python3 guard.py --host sub.example.org --log-file /private/access.jsonl
+   under a restart supervisor. Use a dedicated, persistent, append-only JSON log
+   with a newline per event, readable by the agent. Add --allow IP for permanent exclusions. State is private, holds at most
    1000 actions including IPs, and tracks repeat tiers separately for 30 days since the last strike (up to 10000 entries).
    Restrict and rotate stderr logs. Protect any personal data. Do not share access logs.
 3. Verify simulation in Antifraud. Raw IPs require a human session with detail, view, settings read and management access.
@@ -74,7 +74,30 @@ privileged accounts and omit URLs. Data is private to the agent. Snapshots older
 than five minutes, ambiguous owners and groups above 25 are omitted. Associations
 show the last request within a day of an active ban and never authorize action.
 
-### Burst handling
+### Durable input and crash recovery
+
+Use --log-file for recovery. On first start the current file is read from byte zero.
+Keep the source and state on persistent volumes. Only one agent may own the state.
+State, pending scanner evidence, counters and the offset of the next unread byte
+are checkpointed together by fsync, atomic rename and directory fsync. Incomplete
+lines wait for a newline. An interrupted batch is re-read from the last checkpoint
+in observation mode. No ban is replayed on restart. The change does not make
+external actions, alerts or stderr exactly-once. Keep both access and state files
+private. Existing simulation and incident retention limits still apply.
+
+Only use non-truncating numbered rotation (access.jsonl.1 is newest, .2 next).
+Finish writing the previous segment before starting its successor. Retain all
+unconsumed segments uncompressed. Timestamp-based Caddy rotation, copytruncate
+and deleting unread files are unsupported. On a missing segment, cursor mismatch
+or oversized record the agent stops instead of silently skipping ahead. Restore
+the original file before restart. Source loss before durable append, disk failure
+and an exhausted retention window are outside the recovery guarantee.
+
+### Legacy pipe input (--volatile-stdin, no restart recovery)
+
+Existing stdin deployments must explicitly choose --volatile-stdin or migrate
+to --log-file. Never feed live events from both sources into the same state.
+
 
 The 2048-line queue blocks the reader when full. Each wait increments
 backpressure, not dropped. Use a pipe or another producer that can wait.

@@ -1,6 +1,7 @@
 """Local subscription guard. Input: trusted Caddy JSON lines, never client forwarded IPs."""
 
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
@@ -50,6 +51,9 @@ class Guard:
         self.counters = dict(received=0, dropped=0, stale=0, invalid=0, processed=0)
         self.overload = threading.Event()
         self.counters["backpressure"] = 0
+        self.cursor = None
+        self.in_record = False
+        self.recovering = False
         self.unsaved = 0
         self.last_flush = time.monotonic()
         self.orphans = set()
@@ -82,11 +86,26 @@ class Guard:
             self.flush()
 
     def flush(self):
-        if not self.unsaved:
+        if self.in_record or not self.unsaved:
             return
         temp = self.state.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.data))
+        if self.cursor is not None:
+            self.data["journal"] = dict(
+                cursor=self.cursor,
+                pending=self.pending,
+                counters=self.counters,
+                last=self.last,
+            )
+        with temp.open("w") as out:
+            out.write(json.dumps(self.data))
+            out.flush()
+            os.fsync(out.fileno())
         temp.replace(self.state)
+        directory = os.open(self.state.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
         self.unsaved = 0
         self.last_flush = time.monotonic()
 
@@ -190,7 +209,7 @@ class Guard:
             if policy is not None:
                 mode = policy["mode"]
                 if mode not in ("observe", "enforce") or (
-                    mode == "enforce" and not self.armed
+                    mode == "enforce" and (not self.armed or self.recovering)
                 ):
                     raise ValueError
                 threshold, window = policy["threshold"], policy["window"]
@@ -239,7 +258,7 @@ class Guard:
                 self.check_marker(ip, False)
                 self.record(ip, "release", now, now, False, actor)
         active = []
-        available = self.armed
+        available = self.armed and not self.recovering
         if self.armed:
             try:
                 for jail in JAILS:
@@ -338,7 +357,7 @@ class Guard:
                 for k, v in self.pending.get(ip, {}).items()
                 if v[0] >= now - p["window"]
             }
-            bucket.setdefault(hash(path), (now, rule))
+            bucket.setdefault(hashlib.sha256(path.encode()).hexdigest(), (now, rule))
             if len(bucket) > 128:
                 bucket.pop(next(iter(bucket)))
             self.pending[ip] = bucket
@@ -458,20 +477,179 @@ def run_stream(guard, stream, capacity=2048):
         raise errors[0]
 
 
+def signature(stream, offset):
+    tail = os.pread(stream.fileno(), min(256, offset), max(0, offset - 256))
+    return hashlib.sha256(tail).hexdigest()
+
+
+def follow(guard, path, *, once=False):
+    """Follow append-only input. A rotation retains the old file as path.1, then .2 etc."""
+    path = path.absolute()
+    saved = guard.data.get("journal")
+    if saved:
+        guard.cursor = saved["cursor"]
+        guard.pending = saved["pending"]
+        guard.counters.update(saved["counters"])
+        guard.last = saved["last"]
+        if guard.cursor["source"] != [str(path), guard.host]:
+            raise RuntimeError("Journal path or host changed")
+    guard.recovering = True
+    check_at = time.monotonic() + 60
+    while True:
+        if guard.cursor is None:
+            source = path
+        else:
+            identity = guard.cursor["file"]
+            source = None
+            for candidate in [path, *path.parent.glob(path.name + ".*")]:
+                if (
+                    candidate != path
+                    and not candidate.name[len(path.name) + 1 :].isdigit()
+                ):
+                    continue
+                if candidate.is_symlink() or not candidate.is_file():
+                    continue
+                info = candidate.stat()
+                if [info.st_dev, info.st_ino] == identity:
+                    source = candidate
+                    break
+            if source is None:
+                raise RuntimeError("Missing retained journal segment")
+        with source.open("rb") as stream:
+            info = os.fstat(stream.fileno())
+            identity = [info.st_dev, info.st_ino]
+            if guard.cursor is None:
+                guard.cursor = dict(
+                    source=[str(path), guard.host],
+                    file=identity,
+                    offset=0,
+                    digest=signature(stream, 0),
+                )
+                guard.save()
+            offset = guard.cursor["offset"]
+            if (
+                guard.cursor["file"] != identity
+                or info.st_size < offset
+                or signature(stream, offset) != guard.cursor["digest"]
+            ):
+                raise RuntimeError("Journal replaced or truncated")
+            stream.seek(offset)
+            while True:
+                line = stream.readline(65537)
+                if len(line) > 65536:
+                    raise RuntimeError("Oversized journal record at saved cursor")
+                with guard.lock:
+                    if time.monotonic() >= check_at:
+                        guard.control({"actor": 1, "command": None})
+                        check_at = time.monotonic() + 60
+                    if line.endswith(b"\n"):
+                        now = int(time.time())
+                        guard.in_record = True
+                        guard.counters["received"] += 1
+                        revision = guard.data["revision"]
+                        try:
+                            event = json.loads(line)
+                            stamp = int(event["ts"])
+                            if stamp < now - 30 and not guard.recovering:
+                                guard.stop(now)
+                                guard.recovering = True
+                                guard.counters["stale"] += 1
+                            if guard.recovering:
+                                now = min(now, stamp)
+                            guard.feed(event, now)
+                            guard.counters["processed"] += 1
+                        except (
+                            KeyError,
+                            AttributeError,
+                            TypeError,
+                            ValueError,
+                            OverflowError,
+                            RuntimeError,
+                            subprocess.SubprocessError,
+                        ):
+                            guard.counters["invalid"] += 1
+                            guard.stop(int(time.time()))
+                        offset = stream.tell()
+                        guard.cursor.update(
+                            offset=offset, digest=signature(stream, offset)
+                        )
+                        guard.in_record = False
+                        if guard.data["revision"] == revision:
+                            guard.unsaved += 1
+                        if (
+                            guard.unsaved >= 256
+                            or time.monotonic() - guard.last_flush >= 1
+                            or guard.data["policy"]["mode"] == "enforce"
+                            or guard.armed
+                            and guard.data["revision"] != revision
+                        ):
+                            guard.flush()
+                        continue
+                    guard.flush()
+                    if line:
+                        stream.seek(offset)
+                    current = path.stat()
+                    if identity != [current.st_dev, current.st_ino]:
+                        if line:
+                            raise RuntimeError("Partial record in closed segment")
+                        if os.fstat(stream.fileno()).st_size > offset:
+                            continue
+                        # Locate the current name again in case the producer rotated while reading.
+                        old = next(
+                            (
+                                f
+                                for f in path.parent.glob(path.name + ".*")
+                                if f.name[len(path.name) + 1 :].isdigit()
+                                and not f.is_symlink()
+                                and os.path.samestat(f.stat(), info)
+                            ),
+                            None,
+                        )
+                        if old is None:
+                            raise RuntimeError("Missing rotation segment")
+                        number = int(old.name[len(path.name) + 1 :])
+                        successor = (
+                            path if number == 1 else Path(f"{path}.{number - 1}")
+                        )
+                        new = successor.stat()
+                        guard.cursor.update(
+                            file=[new.st_dev, new.st_ino],
+                            offset=0,
+                            digest=signature(stream, 0),
+                        )
+                        guard.save()
+                        break
+                    if not line:
+                        guard.recovering = False
+                    if once:
+                        return
+                time.sleep(0.1)
+
+
 if __name__ == "__main__":
+    import fcntl
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--log-file", type=Path)
+    source.add_argument("--volatile-stdin", action="store_true")
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--verified-direct-peer", action="store_true")
     parser.add_argument("--permit-enforcement", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
+    lease = Path("/var/lib/remnashop-guard/reader.lock").open("a")
+    fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
     guard = Guard(
         args.host,
         Path("/var/lib/remnashop-guard/state.json"),
         args.permit_enforcement and args.verified_direct_peer,
         args.allow,
     )
+    guard.recovering = args.log_file is not None
+    if args.volatile_stdin and "journal" in guard.data:
+        parser.error("Cannot discard a durable cursor")
     sock = Path("/run/remnashop-guard/control.sock")
     if sock.is_socket():
         sock.unlink()
@@ -479,4 +657,7 @@ if __name__ == "__main__":
         server.guard = guard
         sock.chmod(0o660)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        run_stream(guard, sys.stdin)
+        if args.log_file:
+            follow(guard, args.log_file)
+        else:
+            run_stream(guard, sys.stdin)
