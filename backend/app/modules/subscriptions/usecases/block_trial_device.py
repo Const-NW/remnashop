@@ -8,8 +8,13 @@ from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.blacklist import BlacklistReconciledEvent
-from app.modules.subscriptions.dto import BlockTrialDeviceDto, SubscriptionDto
+from app.modules.subscriptions.dto import (
+    BlockTrialDeviceDto,
+    LiftSubscriptionHoldDto,
+    SubscriptionDto,
+)
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.usecases.lift_subscription_hold import LiftSubscriptionHoldUseCase
 from app.modules.subscriptions.usecases.place_subscription_hold import PlaceSubscriptionHoldUseCase
 from app.modules.users import (
     UserBlockChangedEvent,
@@ -28,13 +33,29 @@ class BlockTrialDeviceUseCase(UseCase[BlockTrialDeviceDto, None]):
         subscription_repository: SubscriptionRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        lift_subscription_hold_use_case: LiftSubscriptionHoldUseCase,
         place_subscription_hold_use_case: PlaceSubscriptionHoldUseCase,
     ) -> None:
+        self._lift = lift_subscription_hold_use_case
         self._holds = place_subscription_hold_use_case
         self._users = user_repository
         self._subscriptions = subscription_repository
         self._uow = uow
         self._events = event_publisher
+
+    async def release_review(self, actor: Actor, owner_id: int, trial_id: int) -> None:
+        # Called with the incident locked. A failed release leaves the review open.
+        trial = await self._subscriptions.get_by_id_for_update(trial_id)
+        hold = trial.admin_hold
+        if (
+            trial.user_id != owner_id
+            or not trial.is_trial
+            or hold is None
+            or not hold.trial_only
+            or hold.comment != "HWID review"
+        ):
+            return
+        await self._lift(actor, LiftSubscriptionHoldDto(subscription_id=trial_id))
 
     async def _execute(self, actor: Actor, data: BlockTrialDeviceDto) -> None:
         PermissionPolicy.require(actor, Permission.TRIAL_DEVICES_VIEW)

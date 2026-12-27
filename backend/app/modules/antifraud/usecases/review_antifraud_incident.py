@@ -64,6 +64,12 @@ class ReviewAntifraudIncidentUseCase(
                 )
             if data.decision is AntifraudDecision.BLOCK_ONLY:
                 await self._block_historical(actor, incident)
+            if (
+                data.decision is AntifraudDecision.DISMISS
+                and incident.user_id is not None
+                and incident.subscription_id is not None
+            ):
+                await self._block.release_review(actor, incident.user_id, incident.subscription_id)
             updated = await self._repository.save_review(
                 data.incident_id,
                 status=status,

@@ -198,7 +198,19 @@ class AntifraudRepository:
                 previous_user.role == Role.USER,
                 previous_user.deleted_at.is_(None),
             )
-            .order_by(previous.subscription_id)
+            .order_by(
+                case(
+                    (
+                        (previous.first_seen_at < device.first_seen_at)
+                        & previous_subscription.is_trial.is_(True)
+                        & (previous_subscription.user_id == previous.owner_id),
+                        0,
+                    ),
+                    else_=1,
+                ),
+                previous.first_seen_at.desc(),
+                previous.subscription_id,
+            )
             .limit(1)
             .lateral()
         )
@@ -238,7 +250,14 @@ class AntifraudRepository:
                 .exists(),
             )
             .distinct(device.subscription_id)
-            .order_by(device.subscription_id, device.first_seen_at, device.fingerprint)
+            .order_by(
+                device.subscription_id,
+                prior_match.c.subscription_id.is_(None),
+                (prior_match.c.first_seen_at >= device.first_seen_at),
+                prior_match.c.first_seen_at.desc(),
+                device.first_seen_at,
+                device.fingerprint,
+            )
             .limit(limit)
         )
         return [

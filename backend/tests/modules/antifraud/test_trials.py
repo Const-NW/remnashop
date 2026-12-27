@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import AppConfig
 from app.core.db.models import EventOutboxEntry, Subscription, User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Role, SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus, TrialDeviceAction
 from app.core.exceptions import ConflictError, PermissionDeniedError
 from app.core.utils.time import datetime_now
 from app.modules.antifraud.dto import (
@@ -38,7 +38,11 @@ from app.modules.antifraud.usecases import (
 )
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import UpdateBlacklistSettingsDto
-from app.modules.subscriptions import SubscriptionRepository
+from app.modules.subscriptions import (
+    BlockTrialDeviceDto,
+    BlockTrialDeviceUseCase,
+    SubscriptionRepository,
+)
 from app.modules.subscriptions.dto import CreateSubscriptionDto, SubscriptionDto
 from app.modules.users import CreateUserDto, UserDto, UserRepository
 from tests.fakes.container import make_test_container
@@ -654,3 +658,71 @@ async def test_historical_or_pre_policy_evidence_never_auto_enforces(
     assert not (await (await scope.get(BlacklistRepository)).get_blacklist()).telegram_ids
     with pytest.raises(ConflictError):
         await review(owner, decision)
+
+
+async def test_three_owners_review(scope: AsyncContainer) -> None:
+    first, second = await _trials(
+        scope, action=AntifraudAction.BLOCK_ACCOUNT, observe_devices=False
+    )
+    repository = await scope.get(AntifraudRepository)
+    async with await scope.get(UnitOfWork):
+        third = await create_subscription(
+            await scope.get(SubscriptionRepository),
+            await scope.get(UserRepository),
+            telegram_id=30003,
+            remnawave_user_id=303,
+            is_trial=True,
+        )
+    record = await scope.get(RecordTrialDeviceUseCase)
+    now = datetime_now()
+    for sub, days in [(first, 60), (second, 2), (third, 0)]:
+        await record.system(
+            RecordTrialDeviceDto(
+                subscription_id=sub.id,
+                hwid=_HWID,
+                first_seen_at=now - timedelta(days=days),
+            )
+        )
+    async with await scope.get(UnitOfWork):
+        settings = await repository.get_settings()
+        candidate = next(
+            i
+            for i in await repository.list_repeated_trials(datetime_now(), 100)
+            if i.subscription_id == third.id
+        )
+        assert settings.eligible(now - timedelta(days=2), now, datetime_now())
+        assert settings.eligible(candidate.previous_seen_at, now, datetime_now())
+        assert candidate.previous_subscription_id == second.id
+
+
+async def test_release_review(scope: AsyncContainer, remnawave_store: FakeUserStore) -> None:
+    _, repeat = await _trials(scope)
+    remnawave_store[repeat.remnawave_user_id] = _user_payload(
+        user_id=repeat.remnawave_user_id,
+        username=f"user-{repeat.id}",
+        expire_at=repeat.expire_at,
+    )
+    await (await scope.get(DetectRepeatedTrialsUseCase)).system()
+    repo = await scope.get(AntifraudRepository)
+    (incident,), _ = await repo.list_incidents(
+        ListAntifraudIncidentsDto(page=1, page_size=10, status=None)
+    )
+    owner = await _reviewer(scope, Role.OWNER)
+    await (await scope.get(BlockTrialDeviceUseCase))(
+        owner,
+        BlockTrialDeviceDto(
+            user_id=repeat.user_id,
+            subscription_id=repeat.id,
+            action=TrialDeviceAction.PAUSE,
+            client_ip="",
+        ),
+    )
+    result = await (await scope.get(ReviewAntifraudIncidentUseCase))(
+        owner,
+        ReviewAntifraudIncidentDto(
+            incident_id=incident.id, decision=AntifraudDecision.DISMISS, note=None
+        ),
+    )
+    assert result.status is AntifraudStatus.DISMISSED
+    assert (await (await scope.get(SubscriptionRepository)).get_by_id(repeat.id)).admin_hold is None
+    assert remnawave_store[repeat.remnawave_user_id]["status"] == "ACTIVE"
