@@ -49,6 +49,9 @@ class Guard:
         self.markers = Path("/run/remnashop-denied")
         self.counters = dict(received=0, dropped=0, stale=0, invalid=0, processed=0)
         self.overload = threading.Event()
+        self.counters["backpressure"] = 0
+        self.unsaved = 0
+        self.last_flush = time.monotonic()
         self.orphans = set()
         self.last = 0
         self.data = (
@@ -72,11 +75,20 @@ class Guard:
         self.policy_revision = self.data["revision"] + 1
         self.save()
 
-    def save(self):
+    def save(self, batch=False):
         self.data["revision"] += 1
+        self.unsaved += 1
+        if not batch or self.unsaved >= 256:
+            self.flush()
+
+    def flush(self):
+        if not self.unsaved:
+            return
         temp = self.state.with_suffix(".tmp")
         temp.write_text(json.dumps(self.data))
         temp.replace(self.state)
+        self.unsaved = 0
+        self.last_flush = time.monotonic()
 
     def record(self, ip, reason, now, expiry, simulated, actor=0):
         row = dict(
@@ -87,13 +99,14 @@ class Guard:
             key = f"{int(simulated)}:{ip}"
             strikes = tiers.get(key, [0, 0, 0])
             count = strikes[0] if strikes[1] >= now - 30 * 86400 else 0
+            tiers.pop(key, None)
             tiers[key] = [min(2, count + 1), now, expiry]
             if len(tiers) > 10000:
-                del tiers[min(tiers, key=lambda k: tiers[k][1])]
+                del tiers[next(iter(tiers))]
         if reason in ("policy", "failure"):
             self.policy_revision = self.data["revision"] + 1
         self.data["history"] = [row, *self.data["history"][:999]]
-        self.save()
+        self.save(batch=simulated and reason in ("scanner", "python"))
         print(json.dumps(row), file=sys.stderr, flush=True)
 
     def check_action(self, jail):
@@ -378,6 +391,73 @@ class Control(socketserver.StreamRequestHandler):
         self.wfile.write(json.dumps(response).encode() + b"\n")
 
 
+def run_stream(guard, stream, capacity=2048):
+    backlog = queue.Queue(maxsize=capacity)
+    errors = []
+
+    def collect():
+        try:
+            for line in stream:
+                guard.counters["received"] += 1
+                if len(line) > 65536:
+                    guard.counters["dropped"] += 1
+                    guard.overload.set()
+                    continue
+                try:
+                    backlog.put_nowait(line)
+                except queue.Full:
+                    # Keep the current record and propagate backpressure to the pipe.
+                    guard.counters["backpressure"] += 1
+                    guard.overload.set()
+                    backlog.put(line)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            backlog.put(None)
+
+    threading.Thread(target=collect, daemon=True).start()
+    check_at = time.monotonic() + 60
+    while True:
+        try:
+            line = backlog.get(timeout=1)
+        except queue.Empty:
+            line = ""
+        with guard.lock:
+            if line is None:
+                guard.flush()
+                break
+            if guard.unsaved and (not line or time.monotonic() - guard.last_flush >= 1):
+                guard.flush()
+            if guard.overload.is_set():
+                guard.overload.clear()
+                guard.stop(int(time.time()))
+            if time.monotonic() >= check_at:
+                check_at = time.monotonic() + 60
+                guard.control({"actor": 1, "command": None})
+                print(
+                    json.dumps({"queue": backlog.qsize(), **guard.counters}),
+                    file=sys.stderr,
+                    flush=True,
+                )
+            if not line:
+                continue
+            try:
+                guard.feed(json.loads(line), int(time.time()))
+                guard.counters["processed"] += 1
+            except (
+                KeyError,
+                AttributeError,
+                TypeError,
+                ValueError,
+                RuntimeError,
+                subprocess.SubprocessError,
+            ):
+                guard.counters["invalid"] += 1
+                guard.stop(int(time.time()))
+    if errors:
+        raise errors[0]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
@@ -399,53 +479,4 @@ if __name__ == "__main__":
         server.guard = guard
         sock.chmod(0o660)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        backlog = queue.Queue(maxsize=2048)
-
-        def collect():
-            for line in sys.stdin:
-                guard.counters["received"] += 1
-                try:
-                    if len(line) > 65536:
-                        raise queue.Full
-                    backlog.put_nowait(line)
-                except queue.Full:
-                    guard.counters["dropped"] += 1
-                    guard.overload.set()
-            backlog.put(None)
-
-        threading.Thread(target=collect, daemon=True).start()
-        check_at = time.monotonic() + 60
-        while True:
-            try:
-                line = backlog.get(timeout=1)
-            except queue.Empty:
-                line = ""
-            if line is None:
-                break
-            with guard.lock:
-                if guard.overload.is_set():
-                    guard.overload.clear()
-                    guard.stop(int(time.time()))
-                if time.monotonic() >= check_at:
-                    check_at = time.monotonic() + 60
-                    guard.control({"actor": 1, "command": None})
-                    print(
-                        json.dumps({"queue": backlog.qsize(), **guard.counters}),
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                if not line:
-                    continue
-                try:
-                    guard.feed(json.loads(line), int(time.time()))
-                    guard.counters["processed"] += 1
-                except (
-                    KeyError,
-                    AttributeError,
-                    TypeError,
-                    ValueError,
-                    RuntimeError,
-                    subprocess.SubprocessError,
-                ):
-                    guard.counters["invalid"] += 1
-                    guard.stop(int(time.time()))
+        run_stream(guard, sys.stdin)

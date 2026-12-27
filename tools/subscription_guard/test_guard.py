@@ -1,9 +1,13 @@
 import tempfile
+import json
+import time
+import io
+from contextlib import redirect_stderr
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from guard import Guard
+from guard import Guard, run_stream
 
 
 class GuardTest(unittest.TestCase):
@@ -173,3 +177,38 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(
             project([user], [request], 121)["by_ip"]["192.0.2.1"][0]["user_id"], 2
         )
+
+    def test_pressure_drains_in_order_and_flushes_partial_batch(self):
+        now = time.time()
+        ips = [f"8.9.{i // 256}.{i % 256}" for i in range(3000)]
+
+        def stream():
+            for ip in ips:
+                self.event["ts"] = now
+                self.event["request"]["remote_ip"] = ip
+                yield json.dumps(self.event) + "\n"
+
+        output = io.StringIO()
+        with redirect_stderr(output):
+            run_stream(self.g, stream(), capacity=1)
+        self.assertGreater(self.g.counters["backpressure"], 0)
+        self.assertEqual(self.g.counters["processed"], len(ips))
+        self.assertEqual(self.g.counters["dropped"], 0)
+        self.assertEqual(self.g.counters["stale"], 0)
+        self.assertEqual(
+            [json.loads(line)["ip"] for line in output.getvalue().splitlines()], ips
+        )
+        saved = json.loads(self.path.read_text())
+        self.assertEqual(len(saved["tiers"]), len(ips))
+        self.assertEqual(saved["history"][0]["ip"], ips[-1])
+        self.assertFalse(self.calls)
+
+    def test_input_failure_drains_before_propagating(self):
+        def broken():
+            yield json.dumps({**self.event, "ts": time.time()})
+            raise OSError("input closed")
+
+        with self.assertRaises(OSError):
+            run_stream(self.g, broken(), capacity=1)
+        self.assertEqual(self.g.counters["processed"], 1)
+        self.assertEqual(len(json.loads(self.path.read_text())["history"]), 1)

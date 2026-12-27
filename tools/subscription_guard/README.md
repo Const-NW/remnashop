@@ -73,3 +73,15 @@ seconds), owners (panel_id, user_id, status for ordinary users), observations
 privileged accounts and omit URLs. Data is private to the agent. Snapshots older
 than five minutes, ambiguous owners and groups above 25 are omitted. Associations
 show the last request within a day of an active ban and never authorize action.
+
+### Burst handling
+
+The 2048-line queue blocks the reader when full. Each wait increments
+backpressure, not dropped. Use a pipe or another producer that can wait.
+The agent switches to observation under pressure. Only input lines over 65536
+characters count as dropped. Malformed and stale events have separate counters.
+The 30-second freshness check still prevents delayed enforcement.
+Simulation emits each decision immediately and checkpoints state every 256
+decisions, after roughly a second or on clean EOF. Policy changes, releases
+and live bans are saved immediately. An abrupt process loss can lose queued
+input and the unflushed simulation batch. Keep source logs for offline analysis.
