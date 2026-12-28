@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Filter, RefreshCw, ShieldAlert } from "lucide-react";
-import { useCallback, useState } from "react";
+import { Activity, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
@@ -10,6 +10,7 @@ import { allValues } from "@shared/lib/all-values";
 import { formatDateTime } from "@shared/lib/relative-time";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
+import { PillTabs } from "@shared/ui/PillTabs";
 import { ListRow } from "@shared/ui/ListRow";
 import { SelectDropdown } from "@shared/ui/SelectDropdown";
 import { Spinner } from "@shared/ui/Spinner";
@@ -33,22 +34,43 @@ export function AntifraudPage() {
   const refreshDevices = useCallback(() => setDeviceRevision((v) => v + 1), []);
   const [revision, setRevision] = useState(0);
 
+  const [params, setParams] = useSearchParams();
+  const view = permissions.includes("ANTIFRAUD_VIEW");
+  const network = view && permissions.includes("ANTIFRAUD_DETAIL_VIEW");
+  const settings = permissions.includes("ANTIFRAUD_SETTINGS_VIEW");
+  const tabs = [
+    { key: "incidents", label: t("antifraud.incidents"), visible: view },
+    { key: "devices", label: t("blacklist.devices.title"), visible: permissions.includes("TRIAL_DEVICES_VIEW") },
+    { key: "settings", label: `HWID · ${t("sidebar.settings")}`, visible: settings },
+    { key: "network", label: t("antifraud.network.title"), visible: network },
+    { key: "guard", label: "Fail2ban", visible: network && settings && permissions.includes("ANTIFRAUD_SETTINGS_MANAGE") },
+  ].filter((tab) => tab.visible);
+  const requested = params.has("incident") ? "incidents" : params.get("tab");
+  const active = tabs.find((tab) => tab.key === requested)?.key ?? tabs[0]?.key;
+  const select = (key: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("incident");
+    next.set("tab", key);
+    setParams(next);
+  };
+
   return (
     <div data-fills-main data-under-header className={PAGE_CLASS}>
       <div className={`${PAGE_SCROLL_CLASS} flex flex-col gap-4`}>
         <h1 className="text-xl font-semibold text-foreground">{t("sidebar.antifraud")}</h1>
-        {permissions.includes("ANTIFRAUD_VIEW") && permissions.includes("ANTIFRAUD_DETAIL_VIEW") && (
-          <>
-            <NetworkMonitor canReview={permissions.includes("ANTIFRAUD_REVIEW")} />
-            {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && permissions.includes("ANTIFRAUD_SETTINGS_MANAGE") && (
-              <GuardPanel edit={permissions.includes("ANTIFRAUD_ENFORCE")} />
-            )}
-          </>
+        {active && tabs.length > 1 && (
+          <div className="min-w-0 shrink-0">
+            <PillTabs items={tabs} activeKey={active} onSelect={select} />
+          </div>
         )}
-        {permissions.includes("ANTIFRAUD_SETTINGS_VIEW") && (
-          <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
+        {active === "network" && <NetworkMonitor canReview={permissions.includes("ANTIFRAUD_REVIEW")} />}
+        {active === "guard" && <GuardPanel edit={permissions.includes("ANTIFRAUD_ENFORCE")} />}
+        {settings && (
+          <Activity mode={active === "settings" ? "visible" : "hidden"}>
+            <AntifraudSettingsCard canEdit={permissions.includes("ANTIFRAUD_SETTINGS_MANAGE")} />
+          </Activity>
         )}
-        {permissions.includes("ANTIFRAUD_VIEW") && (
+        {active === "incidents" && (
           <IncidentList key={revision} refreshDevices={refreshDevices}
             canScan={unifiedScan}
             canOpen={permissions.includes("ANTIFRAUD_DETAIL_VIEW")}
@@ -56,7 +78,7 @@ export function AntifraudPage() {
             canEnforce={permissions.includes("ANTIFRAUD_ENFORCE")}
           />
         )}
-        {permissions.includes("TRIAL_DEVICES_VIEW") && (
+        {active === "devices" && (
           <TrialDevicesCard key={deviceRevision}
             canScan={!unifiedScan && permissions.includes("TRIAL_DEVICES_SCAN") && permissions.includes("SUBSCRIPTIONS_DEVICES_VIEW")}
             canOpen={permissions.includes("USERS_DETAIL_VIEW")}
