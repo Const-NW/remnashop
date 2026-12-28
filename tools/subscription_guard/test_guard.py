@@ -83,6 +83,100 @@ class GuardTest(unittest.TestCase):
             Guard("sub.example", self.path, True).data["policy"]["mode"], "observe"
         )
 
+    def test_first_probe_policy(self):
+        self.g.armed = True
+        self.g.data["policy"].update(threshold=1, durations=[1440, 10080, 43200])
+        self.update()
+        self.event["request"]["headers"] = {}
+        self.event["status"] = 502
+        for path in [
+            "/broken-token",
+            "/?x=.env",
+            "/adminuser",
+            "/geo/config.json",
+            "/ru1/wp-admin",
+            "/notphp.phpx",
+        ]:
+            self.event["request"]["uri"] = path
+            self.g.feed(self.event, 100)
+            self.assertFalse(self.active)
+        for i, path in enumerate(
+            [
+                "/.env",
+                "/.git",
+                "/config.yml",
+                "/wp-login.php",
+                "/test.php",
+                "/admin",
+                "/%252eenv",
+                "/administrator",
+            ]
+        ):
+            self.event["request"]["uri"] = path
+            self.g.feed(self.event, 100)
+            self.assertEqual(len(self.active), 1)
+            self.assertEqual(
+                int(self.times[self.active["8.8.8.8"]]),
+                [86400, 604800, 2592000][min(i, 2)],
+            )
+            self.assertFalse(self.update("8.8.8.8")["active"])
+
+    def test_restart_drain_and_resume(self):
+        from guard import follow
+
+        self.g.armed = True
+        self.update()
+        log = self.path.parent / "access.jsonl"
+        log.write_text(json.dumps(self.event) + "\n")
+        for _ in range(2):
+            self.g = Guard("sub.example", self.path, True)
+            self.g.markers = self.path.parent / "markers"
+            self.assertEqual(self.g.data["policy"]["mode"], "observe")
+        follow(self.g, log, once=True, caddy=True)
+        self.assertTrue(self.g.data["history"][0]["simulated"])
+        self.assertFalse(self.active)
+        self.assertEqual(self.g.data["policy"]["mode"], "enforce")
+        self.g.feed(self.event, 100)
+        self.assertIn("8.8.8.8", self.active)
+        self.update("8.8.8.8")
+        log.rename(log.parent / "access-2026-11-01T00-00-00.000.jsonl")
+        log.write_text(json.dumps(self.event) + "\n")
+        self.g = Guard("sub.example", self.path, True)
+        self.g.markers = self.path.parent / "markers"
+        follow(self.g, log, once=True, caddy=True)
+        self.assertEqual(self.g.counters["processed"], 2)
+        self.assertFalse(self.active)
+        self.assertEqual(self.g.data["policy"]["mode"], "enforce")
+
+    def test_stay_safe_on_restart(self):
+        self.g.armed = True
+        self.update()
+        original = self.path.read_bytes()
+        for host, armed in [("sub.example", False), ("different.example", True)]:
+            self.path.write_bytes(original)
+            g = Guard(host, self.path, armed)
+            g.finish_recovery()
+            self.assertEqual(g.data["policy"]["mode"], "observe")
+        self.path.write_bytes(original)
+        g = Guard("sub.example", self.path, True)
+        with patch("guard.client", side_effect=OSError):
+            g.finish_recovery()
+        self.assertEqual(g.data["policy"]["mode"], "observe")
+        self.assertNotIn("resume_host", g.data)
+        self.path.write_bytes(original)
+        g = Guard("sub.example", self.path, True)
+        g.recovering = True
+        g.control(
+            dict(
+                actor=1,
+                command=dict(
+                    policy=g.data["policy"], release=None, revision=g.data["revision"]
+                ),
+            )
+        )
+        g.finish_recovery()
+        self.assertEqual(g.data["policy"]["mode"], "observe")
+
     def test_scope(self):
         for key, value in [("remote_ip", "127.0.0.1"), ("host", "other.example")]:
             self.g.feed(

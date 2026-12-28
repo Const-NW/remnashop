@@ -16,6 +16,9 @@ import time
 from urllib.parse import unquote
 
 JAILS = tuple(f"remnashop-subscriptions-{i}" for i in (1, 2, 3))
+FIRST_PROBE = re.compile(
+    r"/(?:\.env(?:[./_-]|$)|\.git(?:[./]|$)|wp[-/]|wordpress(?:/|$)|xmlrpc\.php|\.aws/|\.ssh/|\.docker/|\.vscode/|credentials\.|config(?:uration)?(?:[./_-]|$)|appsettings\.|settings\.|web\.config|application\.(properties|ya?ml)|docker-compose\.|\.htaccess|\.npmrc|\.htpasswd|actuator/(env|heapdump)|server-status|\.\./|(?:admin(?:istrator)?|phpmyadmin|adminer|manager|cpanel|webadmin|pma|backend|dashboard)(?:[./_-]|$))|\.php[0-9]?(?:[./]|$)"
+)
 RULES = (
     re.compile(
         r"/(?:\.env(?:[./]|$)|\.git/|\.aws/credentials|\.ssh/|credentials\.json$)"
@@ -35,9 +38,14 @@ def address(value):
     return str(getattr(ip, "ipv4_mapped", None) or ip)
 
 
+SOCKET_ARGS = ()
+
+
 def client(jail, verb, *args):
     return subprocess.check_output(
-        ["/usr/bin/fail2ban-client", verb, jail, *args], timeout=3, text=True
+        ["/usr/bin/fail2ban-client", *SOCKET_ARGS, verb, jail, *args],
+        timeout=3,
+        text=True,
     ).strip()
 
 
@@ -73,7 +81,14 @@ class Guard:
                 },
             }
         )
-        # A restart always requires explicit re-arming in the dashboard.
+        # Persist intent across a second crash during recovery. Never enforce backlog.
+        previous = self.data.get("journal", {}).get("cursor", {}).get("source", [])
+        if self.data["policy"]["mode"] == "enforce":
+            self.data["resume_host"] = self.data.get("policy_host") or (
+                previous[-1] if previous else None
+            )
+        if not self.armed or self.data.get("resume_host") != self.host:
+            self.data.pop("resume_host", None)
         self.data["policy"]["mode"] = "observe"
         self.data.setdefault("tiers", {})
         self.policy_revision = self.data["revision"] + 1
@@ -159,7 +174,10 @@ class Guard:
             raise RuntimeError("Marker mismatch")
 
     def stop(self, now):
-        if self.data["policy"]["mode"] == "enforce":
+        if (
+            self.data.pop("resume_host", None)
+            or self.data["policy"]["mode"] == "enforce"
+        ):
             self.data["policy"]["mode"] = "observe"
             self.record("0.0.0.0", "failure", now, now, False)
 
@@ -191,6 +209,69 @@ class Guard:
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             return {}
 
+    def validate_policy(self, policy):
+        mode = policy["mode"]
+        if mode not in ("observe", "enforce") or (
+            mode == "enforce" and (not self.armed or self.recovering)
+        ):
+            raise ValueError
+        threshold, window = policy["threshold"], policy["window"]
+        if not (1 <= threshold <= 50 and 10 <= window <= 600):
+            raise ValueError
+        allow = sorted({address(x) for x in policy["allow"]})
+        if len(allow) > 128:
+            raise ValueError
+        durations = policy["durations"]
+        if (
+            len(durations) != 3
+            or durations != sorted(durations)
+            or any(type(v) is not int or not 1 <= v <= 43200 for v in durations)
+        ):
+            raise ValueError
+        if mode == "enforce":
+            for jail in JAILS:
+                self.check_action(jail)
+            membership = self.banned()
+            self.verify(membership)
+            occupied = set(membership.values())
+            for jail, minutes in zip(JAILS, durations):
+                if (
+                    jail in occupied
+                    and int(client(jail, "get", "bantime")) != minutes * 60
+                ):
+                    raise ValueError
+        return dict(
+            mode=mode,
+            threshold=threshold,
+            window=window,
+            allow=allow,
+            durations=durations,
+        )
+
+    def finish_recovery(self):
+        self.recovering = False
+        if not self.data.pop("resume_host", None):
+            return
+        # Recheck permissions, jail actions, marker consistency and durations.
+        self.pending.clear()
+        self.policy_revision = self.data["revision"] + 1
+        try:
+            self.data["policy"] = self.validate_policy(
+                {**self.data["policy"], "mode": "enforce"}
+            )
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            RuntimeError,
+            OSError,
+            subprocess.SubprocessError,
+        ):
+            now = int(time.time())
+            self.record("0.0.0.0", "failure", now, now, False)
+        else:
+            self.save()
+
     def control(self, request):
         actor, cmd = request["actor"], request["command"]
         if type(actor) is not int or actor <= 0:
@@ -207,45 +288,13 @@ class Guard:
             if (policy is None) == (release is None):
                 raise ValueError
             if policy is not None:
-                mode = policy["mode"]
-                if mode not in ("observe", "enforce") or (
-                    mode == "enforce" and (not self.armed or self.recovering)
-                ):
-                    raise ValueError
-                threshold, window = policy["threshold"], policy["window"]
-                if not (3 <= threshold <= 50 and 10 <= window <= 600):
-                    raise ValueError
-                allow = sorted({address(x) for x in policy["allow"]})
-                if len(allow) > 128:
-                    raise ValueError
-                durations = policy["durations"]
-                if (
-                    len(durations) != 3
-                    or durations != sorted(durations)
-                    or any(type(v) is not int or not 1 <= v <= 10080 for v in durations)
-                ):
-                    raise ValueError
-                if mode == "enforce":
-                    for jail in JAILS:
-                        self.check_action(jail)
-                    membership = self.banned()
-                    self.verify(membership)
-                    occupied = set(membership.values())
-                    for jail, minutes in zip(JAILS, durations):
-                        if (
-                            jail in occupied
-                            and int(client(jail, "get", "bantime")) != minutes * 60
-                        ):
-                            raise ValueError
-                self.data["policy"] = dict(
-                    mode=mode,
-                    threshold=threshold,
-                    window=window,
-                    allow=allow,
-                    durations=durations,
-                )
+                self.data["policy"] = self.validate_policy(policy)
+                self.data["policy_host"] = self.host
+                self.data.pop("resume_host", None)
                 self.pending.clear()
-                self.record("0.0.0.0", "policy", now, now, mode == "observe", actor)
+                self.record(
+                    "0.0.0.0", "policy", now, now, policy["mode"] == "observe", actor
+                )
             else:
                 ip = address(release)
                 jail = self.banned().get(ip) if self.armed else None
@@ -268,7 +317,10 @@ class Guard:
             except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
                 available = False
                 banned = set()
-                if self.data["policy"]["mode"] == "enforce":
+                if (
+                    self.data.pop("resume_host", None)
+                    or self.data["policy"]["mode"] == "enforce"
+                ):
                     self.data["policy"]["mode"] = "observe"
                     self.record("0.0.0.0", "failure", now, now, False)
             for ip in sorted(banned):
@@ -347,24 +399,33 @@ class Guard:
                 ("/geo/", "/ru1/")
             ):
                 return
-            rule = next((i for i, r in enumerate(RULES) if r.search(path)), None)
-            if rule is None:
-                return
-            if len(self.pending) >= 4096 and ip not in self.pending:
-                self.pending.pop(next(iter(self.pending)))
-            bucket = {
-                k: v
-                for k, v in self.pending.get(ip, {}).items()
-                if v[0] >= now - p["window"]
-            }
-            bucket.setdefault(hashlib.sha256(path.encode()).hexdigest(), (now, rule))
-            if len(bucket) > 128:
-                bucket.pop(next(iter(bucket)))
-            self.pending[ip] = bucket
-            kinds = {v[1] for v in bucket.values()}
-            if len(bucket) < p["threshold"] or (len(kinds) < 2 and 0 not in kinds):
-                return
-            del self.pending[ip]
+            if p["threshold"] == 1:
+                if (
+                    not FIRST_PROBE.search(unquote(path).lower() + "/")
+                    and event.get("sg_probe") != "yes"
+                ):
+                    return
+            else:
+                rule = next((i for i, r in enumerate(RULES) if r.search(path)), None)
+                if rule is None:
+                    return
+                if len(self.pending) >= 4096 and ip not in self.pending:
+                    self.pending.pop(next(iter(self.pending)))
+                bucket = {
+                    k: v
+                    for k, v in self.pending.get(ip, {}).items()
+                    if v[0] >= now - p["window"]
+                }
+                bucket.setdefault(
+                    hashlib.sha256(path.encode()).hexdigest(), (now, rule)
+                )
+                if len(bucket) > 128:
+                    bucket.pop(next(iter(bucket)))
+                self.pending[ip] = bucket
+                kinds = {v[1] for v in bucket.values()}
+                if len(bucket) < p["threshold"] or (len(kinds) < 2 and 0 not in kinds):
+                    return
+                del self.pending[ip]
         duration = p["durations"][tier] * 60
         if not simulated:
             try:
@@ -482,7 +543,26 @@ def signature(stream, offset):
     return hashlib.sha256(tail).hexdigest()
 
 
-def follow(guard, path, *, once=False):
+def segments(path, caddy):
+    if caddy:
+        pattern = (
+            re.escape(path.stem)
+            + r"-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}"
+            + re.escape(path.suffix)
+        )
+        return sorted(
+            f
+            for f in path.parent.iterdir()
+            if re.fullmatch(pattern, f.name) and not f.is_symlink() and f.is_file()
+        )
+    return [
+        f
+        for f in path.parent.glob(path.name + ".*")
+        if f.name[len(path.name) + 1 :].isdigit() and not f.is_symlink() and f.is_file()
+    ]
+
+
+def follow(guard, path, *, once=False, caddy=False):
     """Follow append-only input. A rotation retains the old file as path.1, then .2 etc."""
     path = path.absolute()
     saved = guard.data.get("journal")
@@ -501,12 +581,7 @@ def follow(guard, path, *, once=False):
         else:
             identity = guard.cursor["file"]
             source = None
-            for candidate in [path, *path.parent.glob(path.name + ".*")]:
-                if (
-                    candidate != path
-                    and not candidate.name[len(path.name) + 1 :].isdigit()
-                ):
-                    continue
+            for candidate in [path, *segments(path, caddy)]:
                 if candidate.is_symlink() or not candidate.is_file():
                     continue
                 info = candidate.stat()
@@ -581,6 +656,7 @@ def follow(guard, path, *, once=False):
                             or time.monotonic() - guard.last_flush >= 1
                             or guard.data["policy"]["mode"] == "enforce"
                             or guard.armed
+                            and not (guard.recovering and guard.data.get("resume_host"))
                             and guard.data["revision"] != revision
                         ):
                             guard.flush()
@@ -595,22 +671,20 @@ def follow(guard, path, *, once=False):
                         if os.fstat(stream.fileno()).st_size > offset:
                             continue
                         # Locate the current name again in case the producer rotated while reading.
+                        archived = segments(path, caddy)
                         old = next(
-                            (
-                                f
-                                for f in path.parent.glob(path.name + ".*")
-                                if f.name[len(path.name) + 1 :].isdigit()
-                                and not f.is_symlink()
-                                and os.path.samestat(f.stat(), info)
-                            ),
+                            (f for f in archived if os.path.samestat(f.stat(), info)),
                             None,
                         )
                         if old is None:
                             raise RuntimeError("Missing rotation segment")
-                        number = int(old.name[len(path.name) + 1 :])
-                        successor = (
-                            path if number == 1 else Path(f"{path}.{number - 1}")
-                        )
+                        if caddy:
+                            successor = (archived + [path])[archived.index(old) + 1]
+                        else:
+                            number = int(old.name[len(path.name) + 1 :])
+                            successor = (
+                                path if number == 1 else Path(f"{path}.{number - 1}")
+                            )
                         new = successor.stat()
                         guard.cursor.update(
                             file=[new.st_dev, new.st_ino],
@@ -619,8 +693,8 @@ def follow(guard, path, *, once=False):
                         )
                         guard.save()
                         break
-                    if not line:
-                        guard.recovering = False
+                    if not line and guard.recovering:
+                        guard.finish_recovery()
                     if once:
                         return
                 time.sleep(0.1)
@@ -637,7 +711,11 @@ if __name__ == "__main__":
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--verified-direct-peer", action="store_true")
     parser.add_argument("--permit-enforcement", action="store_true")
+    parser.add_argument("--fail2ban-socket", type=Path)
+    parser.add_argument("--caddy-rotation", action="store_true")
     args = parser.parse_args()
+    if args.fail2ban_socket:
+        SOCKET_ARGS = ("-s", str(args.fail2ban_socket))
     os.umask(0o077)
     lease = Path("/var/lib/remnashop-guard/reader.lock").open("a")
     fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -650,6 +728,8 @@ if __name__ == "__main__":
     guard.recovering = args.log_file is not None
     if args.volatile_stdin and "journal" in guard.data:
         parser.error("Cannot discard a durable cursor")
+    if args.volatile_stdin:
+        guard.finish_recovery()
     sock = Path("/run/remnashop-guard/control.sock")
     if sock.is_socket():
         sock.unlink()
@@ -658,6 +738,6 @@ if __name__ == "__main__":
         sock.chmod(0o660)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         if args.log_file:
-            follow(guard, args.log_file)
+            follow(guard, args.log_file, caddy=args.caddy_rotation)
         else:
             run_stream(guard, sys.stdin)

@@ -17,7 +17,7 @@ _SOCKET = Path("/run/remnashop-guard/control.sock")
 class GuardPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["observe", "enforce"]
-    threshold: int = Field(ge=3, le=50)
+    threshold: int = Field(ge=1, le=50)
     window: int = Field(ge=10, le=600)
     durations: list[int] = Field(min_length=3, max_length=3)
     allow: list[IPvAnyAddress] = Field(max_length=128)

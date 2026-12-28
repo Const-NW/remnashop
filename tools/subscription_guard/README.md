@@ -8,7 +8,13 @@ proxy this could deny an entire relay. Never trust a client-supplied forwarding 
 A User-Agent containing python (case insensitive) triggers immediately, regardless of status.
 This is a policy signal, not proof of intent. The first request has already completed.
 For scans only, count distinct suspicious paths on 403/404/502 with two categories or
-a secrets probe. Default threshold is five in 120 seconds. Never enforce historical backlog.
+a secrets probe. Default threshold is five in 120 seconds. Select one to act on the first
+recognized probe (environment files, repository metadata, configuration, WordPress,
+PHP or administrative paths). Trusted access logs may mark a probe before URI
+redaction using a server-generated top-level sg_probe field equal to "yes".
+Never derive that field from a client header. Configure three nondecreasing
+durations of 1–43200 minutes, e.g. 1440, 10080 and 43200 for 1/7/30 days.
+Ensure the proxy can read the denial markers, and test this with the service umask. Never enforce historical backlog.
 
 ## Integration on a dedicated host
 
@@ -47,7 +53,12 @@ respond @denied 403
 5. Verify marker creation, expiration, proxy response and removal on a test host.
    The dashboard shows jail membership, not proof of the response at the proxy.
    Only after approval start with --verified-direct-peer --permit-enforcement and separately confirm in
-   the dashboard. Restart resets policy to simulation. Previous bans remain until
+   the dashboard. On restart the saved mode resumes only for the same host with both flags,
+   after journal catch-up and a successful check of jail actions, markers and
+   occupied tier durations. Recovery never bans from the backlog. An operator
+   switching to observation during recovery cancels resumption. A safety stop
+   stays in observation until explicitly enabled again. Use --fail2ban-socket
+   for a dedicated local instance. Previous bans remain until
    expiry or manual release. Adding an exception does not remove an existing ban.
    Emergency rollback: remove the site matcher, validate and reload the proxy,
    stop the agent and retire only these three jails. Check for stale markers before reuse.
@@ -85,9 +96,9 @@ in observation mode. No ban is replayed on restart. The change does not make
 external actions, alerts or stderr exactly-once. Keep both access and state files
 private. Existing simulation and incident retention limits still apply.
 
-Only use non-truncating numbered rotation (access.jsonl.1 is newest, .2 next).
+By default use non-truncating numbered rotation (access.jsonl.1 is newest, .2 next).
 Finish writing the previous segment before starting its successor. Retain all
-unconsumed segments uncompressed. Timestamp-based Caddy rotation, copytruncate
+unconsumed segments uncompressed. For timestamp-based Caddy rotation pass --caddy-rotation with uncompressed UTC archives named access-YYYY-MM-DDTHH-MM-SS.sss.jsonl in chronological order. Copytruncate
 and deleting unread files are unsupported. On a missing segment, cursor mismatch
 or oversized record the agent stops instead of silently skipping ahead. Restore
 the original file before restart. Source loss before durable append, disk failure

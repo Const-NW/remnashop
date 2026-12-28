@@ -56,13 +56,13 @@ export function GuardPanel({ edit }: { edit: boolean }) {
         }}>
           <fieldset disabled={pending || !edit} className="flex flex-col gap-3 text-sm" onChange={() => setConfirm(false)}>
             <div className="flex flex-wrap gap-3">
-              <label>{t("antifraud.guard.paths")} <input className="w-20 rounded-lg bg-tint/10 p-2" name="threshold" type="number" required min={3} max={50} defaultValue={report.policy.threshold} /></label>
+              <label>{t("antifraud.guard.paths")} <input className="w-20 rounded-lg bg-tint/10 p-2" name="threshold" type="number" required min={1} max={50} defaultValue={report.policy.threshold} /></label>
               <label>{t("antifraud.guard.seconds")} <input className="w-20 rounded-lg bg-tint/10 p-2" name="window" type="number" required min={10} max={600} defaultValue={report.policy.window} /></label>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {t("antifraud.guard.durations")}
               {report.policy.durations.map((minutes, i) => (
-                <label key={i}>{i + 1}{i === 2 ? "+" : ""} · <input name="minutes" type="number" required min={1} max={10080} defaultValue={minutes} className="w-24 rounded-lg bg-tint/10 p-2" /></label>
+                <label key={i}>{i + 1}{i === 2 ? "+" : ""} · <input name="minutes" type="number" required min={1} max={43200} defaultValue={minutes} className="w-24 rounded-lg bg-tint/10 p-2" /></label>
               ))}
             </div>
             <label>{t("antifraud.guard.allow")}

@@ -10147,7 +10147,7 @@
           },
           "threshold": {
             "maximum": 50.0,
-            "minimum": 3.0,
+            "minimum": 1.0,
             "title": "Threshold",
             "type": "integer"
           },

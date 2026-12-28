@@ -14,7 +14,11 @@ from pathlib import Path
 from guard import Guard,follow
 import sys
 state=Path(sys.argv[1])
-g=Guard("sub.example",state)
+import guard
+guard.client=lambda jail,verb,action,*args: "actions:\\nremnashop-only" if action=="actions" else ""
+g=Guard("sub.example",state,True)
+g.markers=state.parent/"markers"
+g.markers.mkdir(exist_ok=True)
 follow(g,state.parent/"events",once=True)
 """
 
@@ -54,6 +58,10 @@ class Recovery(unittest.TestCase):
     def test_forced_kill_and_resume(self):
         n = int(os.getenv("GUARD_TEST_EVENTS", "3000"))
         self.log.write_text("".join(self.row(i) for i in range(n // 2)))
+        g = Guard("sub.example", self.state, True)
+        g.data["policy"]["mode"] = "enforce"
+        g.data["policy_host"] = g.host
+        g.save()
         start = n // 2
         for step in range(3):
             with self.worker() as p:
@@ -75,7 +83,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(saved["counters"]["processed"], n)
         for key in ("invalid", "stale", "dropped"):
             self.assertEqual(saved["counters"][key], 0)
-        self.assertEqual(state["policy"]["mode"], "observe")
+        self.assertEqual(state["policy"]["mode"], "enforce")
         self.assertEqual(
             set(state["tiers"]),
             {f"1:8.9.{i // 256}.{i % 256}" for i in range(max(0, n - 10000), n)},
