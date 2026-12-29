@@ -3756,6 +3756,11 @@
       "textTooLong": "{{length}} из {{max}} символов — Telegram не отправит такой текст.",
       "textOverCaption": "Длиннее {{max}} символов — бот отправит окно без баннера.",
       "buttonUrlInvalidGrid": "Исправьте ссылку кнопки перед сохранением.",
+      "buttonCopyText": "Текст для копирования",
+      "buttonCopyHint": "Клиент нажимает кнопку, и текст попадает в буфер обмена. Если переменная пуста, кнопка не показывается.",
+      "buttonCopyEmpty": "Укажите текст, который скопирует кнопка.",
+      "buttonCopyTooLong": "Текст длиннее {{max}} символов — это лимит Telegram.",
+      "buttonCopyInvalidGrid": "Исправьте текст для копирования перед сохранением.",
       "bannerMode": {
         "none": "Нет",
         "shared": "Общий",
@@ -3792,7 +3797,8 @@
       "linkTypes": {
         "navigate": "Окно",
         "url": "Ссылка",
-        "web_app": "Mini App"
+        "web_app": "Mini App",
+        "copy": "Копия"
       },
       "bannerMissing": "Файла для языка «{{locale}}» нет — бот отправит окно без картинки.",
       "bannerFallbackShared": "Файла для языка «{{locale}}» нет — бот покажет общий баннер ({{source}}).",
@@ -5430,6 +5436,9 @@
     "DEVICE_RESET_DISABLED": "Сброс устройств отключён.",
     "DIALOG_ACTION_NOT_IN_WINDOW": "Это действие не относится к этому окну.",
     "DIALOG_ACTION_UNKNOWN": "Неизвестное действие кнопки.",
+    "DIALOG_BUTTON_COPY_TEXT_MISSING": "Для кнопки копирования нужен текст.",
+    "DIALOG_BUTTON_COPY_TEXT_TOO_LONG": "Текст для копирования слишком длинный.",
+    "DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN": "В тексте для копирования использована неизвестная переменная.",
     "DIALOG_BUTTON_LABEL_EMPTY": "Текст кнопки не может быть пустым.",
     "DIALOG_BUTTON_LIMIT_REACHED": "В окне слишком много кнопок.",
     "DIALOG_BUTTON_POSITION_TAKEN": "Две кнопки стоят на одном месте.",

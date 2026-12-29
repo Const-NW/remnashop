@@ -4426,7 +4426,8 @@
           "action",
           "navigate",
           "url",
-          "web_app"
+          "web_app",
+          "copy"
         ],
         "title": "ButtonLinkType",
         "type": "string"
@@ -8170,6 +8171,9 @@
           "DEVICE_RESET_DISABLED",
           "DIALOG_ACTION_NOT_IN_WINDOW",
           "DIALOG_ACTION_UNKNOWN",
+          "DIALOG_BUTTON_COPY_TEXT_MISSING",
+          "DIALOG_BUTTON_COPY_TEXT_TOO_LONG",
+          "DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN",
           "DIALOG_BUTTON_LABEL_EMPTY",
           "DIALOG_BUTTON_LIMIT_REACHED",
           "DIALOG_BUTTON_POSITION_TAKEN",

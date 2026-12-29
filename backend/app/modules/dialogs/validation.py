@@ -97,6 +97,26 @@ def validate_url_value(url_value: str, schemes: tuple[str, ...] = catalog.URL_SC
         raise ValidationError("URL has nothing after the scheme", code=ErrorCode.DIALOG_URL_EMPTY)
 
 
+def validate_copy_value(value: str) -> None:
+    if not value.strip():
+        raise ValidationError(
+            "Copy button needs a text to copy", code=ErrorCode.DIALOG_BUTTON_COPY_TEXT_MISSING
+        )
+    for name in catalog.URL_VARIABLE_RE.findall(value):
+        if name not in catalog.variable_keys():
+            raise ValidationError(
+                f"Unknown copy text variable: {name}",
+                code=ErrorCode.DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN,
+            )
+    # variables expand only at render time, so they aren't counted
+    length = len(catalog.URL_VARIABLE_RE.sub("", value))
+    if length > catalog.MAX_COPY_TEXT_LENGTH:
+        raise ValidationError(
+            f"Copy text is {length} characters long, the limit is {catalog.MAX_COPY_TEXT_LENGTH}",
+            code=ErrorCode.DIALOG_BUTTON_COPY_TEXT_TOO_LONG,
+        )
+
+
 def validate_buttons(
     buttons: list[DialogButtonInputDto],
     *,
@@ -170,6 +190,14 @@ def _validate_required(
         )
 
 
+def _validate_link(button: DialogButtonInputDto) -> None:
+    if not button.url_value:
+        raise ValidationError(
+            "URL button needs a url_value", code=ErrorCode.DIALOG_BUTTON_URL_MISSING
+        )
+    validate_url_value(button.url_value, catalog.url_schemes_for(button.link_type))
+
+
 def _validate_button(
     button: DialogButtonInputDto,
     window_kind: DialogWindowKind,
@@ -202,9 +230,7 @@ def _validate_button(
                 f"Unknown target window: {button.target_window_key}",
                 code=ErrorCode.DIALOG_TARGET_WINDOW_UNKNOWN,
             )
-    elif button.link_type in (ButtonLinkType.URL, ButtonLinkType.WEB_APP):
-        if not button.url_value:
-            raise ValidationError(
-                "URL button needs a url_value", code=ErrorCode.DIALOG_BUTTON_URL_MISSING
-            )
-        validate_url_value(button.url_value, catalog.url_schemes_for(button.link_type))
+    elif button.link_type == ButtonLinkType.COPY:
+        validate_copy_value(button.url_value or "")
+    else:
+        _validate_link(button)

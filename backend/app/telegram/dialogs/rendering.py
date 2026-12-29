@@ -150,6 +150,20 @@ def _resolve_variables(value: Optional[str], getter_data: dict[str, Any]) -> Opt
     return catalog.URL_VARIABLE_RE.sub(_sub, value)
 
 
+def _resolve_copy_text(value: Optional[str], getter_data: dict[str, Any]) -> Optional[str]:
+    """None when a variable is empty: the rest of the text is no use without it."""
+    text = value or ""
+    for key in set(catalog.URL_VARIABLE_RE.findall(text)):
+        if key not in catalog.variable_keys():
+            logger.warning(f"Unknown dialog variable token: {key}")
+            return None
+        if str(catalog.get_variable(key)(getter_data)) == "":
+            return None
+    return catalog.URL_VARIABLE_RE.sub(
+        lambda match: str(catalog.get_variable(match.group(1))(getter_data)), text
+    )
+
+
 def _optional_translation(runner: TranslatorRunner, key: str) -> Optional[str]:
     # Most buttons carry no icon at all, and fluentogram raises on a key that was
     # never seeded rather than returning nothing.
@@ -252,8 +266,9 @@ async def render_dialog_buttons(
             condition = catalog.get_condition(button.visibility_condition)
             if not condition(getter_data):
                 continue
-        url_value = _resolve_variables(button.url_value, getter_data)
         link_type = button.link_type
+        resolve = _resolve_copy_text if link_type == ButtonLinkType.COPY else _resolve_variables
+        url_value = resolve(button.url_value, getter_data)
         cabinet_url = getter_data.get("cabinet_url")
         if (
             link_type == ButtonLinkType.WEB_APP
