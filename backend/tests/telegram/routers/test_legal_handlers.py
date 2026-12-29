@@ -285,6 +285,7 @@ async def test_confirm_window_links_the_offer_only_when_it_is_published(locale: 
             ),
             list_own_subscriptions=AsyncMock(return_value=[]),
             list_visible_legal_documents=_visible(documents),
+            create_checkout=AsyncMock(return_value=MagicMock(confirmation_url="https://pay")),
             get_recurring_terms=AsyncMock(return_value=None),
             bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
             i18n=hub,

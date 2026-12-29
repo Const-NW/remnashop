@@ -101,7 +101,11 @@ from app.modules.transactions.gateways.base import PaymentIntent
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
 from app.modules.transactions.gateways.registry import GATEWAY_REGISTRY
 from app.modules.transactions.repository import TransactionRepository
-from app.modules.transactions.usecases import CreateCheckoutUseCase, CreateTestPaymentUseCase
+from app.modules.transactions.usecases import (
+    CreateCheckoutUseCase,
+    CreateTestPaymentUseCase,
+    ReleaseUnpaidBotOrdersUseCase,
+)
 from app.modules.transactions.waitlist_repository import WaitlistRepository
 from app.modules.translations import TranslationRepository
 from app.modules.users import UserRepository
@@ -2290,6 +2294,113 @@ async def test_a_checkout_replacing_an_unpaid_order_frees_its_slot_and_discount(
         # the price was shown without it: the discount waits on the account
         assert new.discount_source is DiscountSource.NONE
         assert user.purchase_discount == 20
+
+
+@pytest.fixture
+def release_unpaid(
+    transaction_repository: TransactionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    check_payment: AsyncMock,
+) -> ReleaseUnpaidBotOrdersUseCase:
+    return ReleaseUnpaidBotOrdersUseCase(
+        transaction_repository,
+        user_repository,
+        make_recurring_checkout(transaction_repository.session),
+        check_payment,
+        uow,
+    )
+
+
+async def _purchase_discount(user_repository: UserRepository, actor: UserDto) -> int:
+    user = await user_repository.find_by_id(actor.id)
+    assert user is not None
+    return user.purchase_discount
+
+
+async def _discounted_order(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    user_repository: UserRepository,
+    actor: UserDto,
+    plan: PlanDto,
+    channel: PurchaseChannel,
+) -> int:
+    await user_repository.update_fields(actor.id, UpdateUserDto(purchase_discount=20))
+    dto = dataclasses.replace(_checkout_dto(actor, plan), channel=channel)
+    order_id = (await create_checkout_use_case(actor, dto)).order_id
+    assert await _purchase_discount(user_repository, actor) == 0
+    return order_id
+
+
+async def test_releasing_an_unpaid_bot_order_gives_its_discount_back(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    release_unpaid: ReleaseUnpaidBotOrdersUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    user_repository: UserRepository,
+    transaction_repository: TransactionRepository,
+) -> None:
+    order_id = await _discounted_order(
+        create_checkout_use_case, user_repository, actor, plan, PurchaseChannel.BOT
+    )
+
+    await release_unpaid(actor, None)
+
+    order = await transaction_repository.get_by_id(order_id)
+    assert order.status is TransactionStatus.CANCELED
+    assert await _purchase_discount(user_repository, actor) == 20
+
+
+async def test_releasing_bot_orders_leaves_a_cabinet_one_alone(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    release_unpaid: ReleaseUnpaidBotOrdersUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    user_repository: UserRepository,
+    transaction_repository: TransactionRepository,
+) -> None:
+    order_id = await _discounted_order(
+        create_checkout_use_case, user_repository, actor, plan, PurchaseChannel.CABINET
+    )
+
+    await release_unpaid(actor, None)
+
+    order = await transaction_repository.get_by_id(order_id)
+    assert order.status is TransactionStatus.PENDING
+
+
+@pytest.mark.parametrize("paid", [True, False])
+async def test_releasing_keeps_an_order_paid_or_not_answered_for(
+    paid: bool,
+    create_checkout_use_case: CreateCheckoutUseCase,
+    release_unpaid: ReleaseUnpaidBotOrdersUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    user_repository: UserRepository,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+    check_payment: AsyncMock,
+) -> None:
+    order_id = await _discounted_order(
+        create_checkout_use_case, user_repository, actor, plan, PurchaseChannel.BOT
+    )
+
+    async def check(_: object) -> None:
+        if not paid:
+            raise PaymentGatewayError("Could not check payment")
+        async with uow:
+            await transaction_repository.mark_status(order_id, TransactionStatus.PAID)
+
+    check_payment.system.side_effect = check
+
+    await release_unpaid(actor, None)
+
+    order = await transaction_repository.get_by_id(order_id)
+    assert order.status is (TransactionStatus.PAID if paid else TransactionStatus.PENDING)
+    assert await _purchase_discount(user_repository, actor) == 0
 
 
 async def _unpaid_order_at_the_cap(

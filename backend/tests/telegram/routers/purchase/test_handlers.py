@@ -51,6 +51,7 @@ from app.telegram.routers.purchase.handlers import (
     checkout_data,
     checkout_error_key,
     on_confirm,
+    on_confirm_back,
     on_duration_back,
     on_email_input,
     on_method_selected,
@@ -181,6 +182,7 @@ async def test_renew_without_a_plan_to_renew_into_opens_the_plan_change(
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
 
@@ -273,6 +275,7 @@ async def test_start_failure_answers_the_callback_and_closes() -> None:
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
 
@@ -301,6 +304,7 @@ async def test_start_with_payments_off_joins_the_waitlist_and_closes(
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(payments_enabled=False),
         join_payment_waitlist=join,
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
 
@@ -344,6 +348,7 @@ async def _start_new(owned: list, closed: frozenset[int] = frozenset()) -> Async
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
     return manager
@@ -624,6 +629,19 @@ async def test_confirm_with_a_spent_discount_returns_to_the_durations() -> None:
     manager.switch_to.assert_awaited_once_with(Purchase.DURATION)
 
 
+async def test_leaving_the_confirm_window_releases_its_order() -> None:
+    manager = _manager(dialog_data={**_confirm_data("NEW"), PAYMENT_URL_KEY: "https://pay"})
+    release = AsyncMock()
+
+    await on_confirm_back.__dishka_orig_func__(
+        MagicMock(), MagicMock(), manager, release_unpaid_bot_orders=release
+    )
+
+    release.assert_awaited_once_with(manager.middleware_data[USER_KEY], None)
+    assert PAYMENT_URL_KEY not in manager.dialog_data
+    manager.switch_to.assert_awaited_once_with(Purchase.METHOD)
+
+
 async def test_confirm_again_reuses_the_created_order() -> None:
     manager = _manager(dialog_data={**_confirm_data("NEW"), PAYMENT_URL_KEY: "https://pay"})
     create_checkout = AsyncMock()
@@ -825,6 +843,7 @@ async def _retry_start(manager: AsyncMock, methods: list[PaymentMethodDto], plan
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
 

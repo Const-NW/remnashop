@@ -9,6 +9,7 @@ from aiogram_dialog.widgets.kbd import Button, Keyboard
 from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
 from fluentogram import TranslatorHub, TranslatorRunner
+from loguru import logger
 from pydantic import EmailStr, TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
@@ -46,6 +47,7 @@ from app.modules.transactions import (
     PriceQuote,
     QuoteCheckoutDto,
     QuoteCheckoutUseCase,
+    ReleaseUnpaidBotOrdersUseCase,
     SavedMethodOfferDto,
 )
 from app.modules.users import UserDto
@@ -498,6 +500,7 @@ async def on_purchase_start(
     quote_checkout: FromDishka[QuoteCheckoutUseCase],
     get_access_settings: FromDishka[GetAccessSettingsUseCase],
     join_payment_waitlist: FromDishka[JoinPaymentWaitlistUseCase],
+    release_unpaid_bot_orders: FromDishka[ReleaseUnpaidBotOrdersUseCase],
     i18n: FromDishka[TranslatorHub],
 ) -> None:
     user: UserDto = manager.middleware_data[USER_KEY]
@@ -510,6 +513,8 @@ async def on_purchase_start(
         await answer_notice(manager.event, text, important=True)
         await _leave_purchase(manager, nothing_below=by_link or retry)
         return
+    # before anything is priced: the discount an unpaid order holds comes back
+    await release_unpaid_bot_orders(user, None)
     subscriptions = await list_own_subscriptions(user)
     catalog = await list_active_plans(user, catalog_query(manager))
     renew_closed = start.get("purchase_type") == PurchaseType.RENEW.value and not catalog.plans
@@ -675,10 +680,48 @@ async def _back_to_methods(manager: DialogManager) -> None:
     await manager.switch_to(Purchase.DURATION if skipped else Purchase.METHOD)
 
 
+@inject
 async def on_confirm_back(
-    callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
+    callback: CallbackQuery,
+    widget: Button,
+    dialog_manager: DialogManager,
+    release_unpaid_bot_orders: FromDishka[ReleaseUnpaidBotOrdersUseCase],
 ) -> None:
+    # the durations are quoted again: with the discount the order was holding
+    await release_unpaid_bot_orders(dialog_manager.middleware_data[USER_KEY], None)
+    dialog_manager.dialog_data.pop(PAYMENT_URL_KEY, None)
     await _back_to_methods(dialog_manager)
+
+
+async def prepare_payment_url(
+    manager: DialogManager, create_checkout: CreateCheckoutUseCase
+) -> Optional[str]:
+    """The payment page the confirm window's button opens, its order created with the
+    window: a callback button can't open a link. None leaves the button to `on_confirm`:
+    nothing to open (a free order, a saved card), consent the shop ticked and the customer
+    hasn't tapped, or a checkout refused, which the tap then explains."""
+    data = manager.dialog_data
+    if PAYMENT_URL_KEY in data:
+        return data[PAYMENT_URL_KEY] or None
+    accepted = data.get(RECURRING_ACCEPTED_KEY)
+    if (
+        selected_price(data) == 0
+        or data.get(SAVED_CARD_KEY)
+        or (data.get("recurring_required") and not accepted)
+        or (accepted and not data.get(RECURRING_EVENT_KEY))
+    ):
+        return None
+    user: UserDto = manager.middleware_data[USER_KEY]
+    try:
+        result = await create_checkout(user, checkout_data(manager))
+    except AppError as error:
+        logger.info(f"{user.log} No order for the confirm window: {error.code.value}")
+        # not asked again on every redraw: the tap retries, a new choice clears it
+        data[PAYMENT_URL_KEY] = ""
+        return None
+    data[ORDER_ID_KEY] = result.order_id
+    data[PAYMENT_URL_KEY] = result.confirmation_url
+    return result.confirmation_url
 
 
 async def _after_refusal(error: AppError, manager: DialogManager) -> None:

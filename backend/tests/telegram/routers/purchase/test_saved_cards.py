@@ -222,6 +222,7 @@ async def _windows(card: SavedMethodOfferDto) -> tuple[str, dict[str, Any]]:
         list_active_plans=plans,
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+        create_checkout=AsyncMock(return_value=MagicMock(confirmation_url="https://pay")),
         get_recurring_terms=AsyncMock(),
         bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
         i18n=hub,
