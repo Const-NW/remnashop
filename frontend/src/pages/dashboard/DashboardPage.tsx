@@ -187,11 +187,7 @@ export function DashboardPage() {
 
       <PairRow className="max-md:*:order-3">
         <OnlineCard hourlyState={hourlyOnlineState} refreshKey={refreshKey} />
-        {canViewNodes && (
-          <FollowHeight>
-            <NodesCard state={nodesState} />
-          </FollowHeight>
-        )}
+        {canViewNodes && <NodesCard state={nodesState} />}
       </PairRow>
 
       {(showClientApps || recentPayments) && (
