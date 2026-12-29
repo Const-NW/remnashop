@@ -6,6 +6,7 @@ from app.modules.advertising import get_advertising_providers
 from app.modules.analytics import get_analytics_providers
 from app.modules.announcements import get_announcements_providers
 from app.modules.api_tokens import get_api_tokens_providers
+from app.modules.audience import get_audience_providers
 from app.modules.auth import get_auth_providers
 from app.modules.backups import get_backups_providers
 from app.modules.banners import get_banners_providers
@@ -51,6 +52,7 @@ def get_module_providers() -> list[Provider]:
         *get_settings_providers(),
         *get_plans_providers(),
         *get_pricing_providers(),
+        *get_audience_providers(),
         *get_promocodes_providers(),
         *get_referrals_providers(),
         *get_access_providers(),

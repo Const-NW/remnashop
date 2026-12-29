@@ -13,6 +13,7 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.plans import PlanRepository
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.dto import PromocodeDto, UpdatePromocodeDto
 from app.modules.promocodes.events import PromocodeChangedEvent
 from app.modules.promocodes.plan_limits import check_allowed_plans
@@ -23,6 +24,7 @@ _EDITABLE_FIELDS: Final[tuple[str, ...]] = (
     "availability",
     "allowed_user_ids",
     "prior_customers_only",
+    "audience",
     "allowed_plan_ids",
     "expires_at",
     "max_activations",
@@ -37,11 +39,13 @@ class UpdatePromocodeUseCase(UseCase[UpdatePromocodeDto, PromocodeDto]):
         self,
         promocode_repository: PromocodeRepository,
         plan_repository: PlanRepository,
+        audience: PromocodeAudience,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
     ) -> None:
         self._promocode_repository = promocode_repository
         self._plan_repository = plan_repository
+        self._audience = audience
         self._uow = uow
         self._event_publisher = event_publisher
 
@@ -62,6 +66,8 @@ class UpdatePromocodeUseCase(UseCase[UpdatePromocodeDto, PromocodeDto]):
                     "availability=ALLOWED requires at least one allowed user id",
                     code=ErrorCode.ALLOWED_LIST_EMPTY,
                 )
+            if data.audience is not None:
+                await self._audience.assert_valid(data.audience, stored=current.audience)
             if data.allowed_plan_ids is not None:
                 # the reward type is fixed at creation
                 data = replace(

@@ -7,17 +7,24 @@ from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
+from app.core.utils.time import datetime_now
 from app.modules.advertising.events import AdLinkChangedEvent
 from app.modules.advertising.repository import AdLinkRepository
+from app.modules.promocodes import PromocodeRepository
 
 
 class DeleteAdLinkUseCase(UseCase[int, None]):
     required_permission = Permission.AD_LINKS_DELETE
 
     def __init__(
-        self, ad_link_repository: AdLinkRepository, uow: UnitOfWork, event_publisher: EventPublisher
+        self,
+        ad_link_repository: AdLinkRepository,
+        promocode_repository: PromocodeRepository,
+        uow: UnitOfWork,
+        event_publisher: EventPublisher,
     ) -> None:
         self._ad_link_repository = ad_link_repository
+        self._promocode_repository = promocode_repository
         self._uow = uow
         self._event_publisher = event_publisher
 
@@ -29,6 +36,12 @@ class DeleteAdLinkUseCase(UseCase[int, None]):
                 raise ConflictError(
                     f"AdLink '{data}' has attributions and is active -- deactivate it first",
                     code=ErrorCode.AD_LINK_HAS_ATTRIBUTIONS,
+                )
+            # its attributions go with it, and the promocode would match no one
+            if await self._promocode_repository.has_live_for_ad_link(data, datetime_now()):
+                raise ConflictError(
+                    f"AdLink '{data}' is a condition of an active promocode",
+                    code=ErrorCode.AD_LINK_USED_BY_PROMOCODE,
                 )
             await self._ad_link_repository.delete(data)
             await self._event_publisher.publish(

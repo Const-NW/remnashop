@@ -3,6 +3,7 @@ import { useMemo, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
 import { listAddons } from "@entities/addons/api";
+import { filterParts } from "@entities/audience/display";
 import { listPlans } from "@entities/plans/api";
 import { calendarDaysUntil, daysUntil, expiryToneClassName } from "@entities/subscriptions/api";
 import {
@@ -215,6 +216,7 @@ export function PromocodesPage() {
                 <div className={LIST_BODY_CLASS}>
                   {visibleItems.map((promo) => {
                     const promoStatus = getPromocodeStatus(promo);
+                    const filterCount = filterParts(promo.audience, t, plans).length;
                     return (
                       <ListRow
                         key={promo.id}
@@ -231,8 +233,15 @@ export function PromocodesPage() {
                             <span className="font-medium text-foreground/80">{describeReward(promo, addons, plans, t)}</span>
                           </span>
                         </span>
-                        <span className="truncate text-sm text-foreground max-md:hidden">
-                          {t(`promocodes.availability.${promo.availability}`)}
+                        <span className="min-w-0 max-md:hidden">
+                          <span className="block truncate text-sm text-foreground">
+                            {t(`promocodes.availability.${promo.availability}`)}
+                          </span>
+                          {filterCount > 0 && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {t("promocodes.limits.audienceCount", { count: filterCount })}
+                            </span>
+                          )}
                         </span>
                         <span className="text-sm tabular-nums text-foreground max-md:hidden">
                           {promo.activations_count}{" "}

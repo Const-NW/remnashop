@@ -19,6 +19,7 @@ import { listPromocodes } from "@entities/promocodes/api";
 import { getReferralSettings } from "@entities/referrals/api";
 import { getBotRequirements } from "@entities/settings/api";
 import { listActiveLocales } from "@entities/translations/api";
+import type { Locale } from "@entities/translations/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { formatDateTime } from "@shared/lib/relative-time";
@@ -99,7 +100,7 @@ function BroadcastEditorLoader({ id }: { id: number | null }) {
 
 interface BroadcastEditorProps {
   initial: Broadcast | null;
-  botLocales: string[];
+  botLocales: Locale[];
   defaultLocale: string;
 }
 

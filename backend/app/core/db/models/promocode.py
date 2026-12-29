@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -32,6 +32,8 @@ class Promocode(BaseSql, TimestampMixin):
     # EXISTING only: a customer since before the code was created, so the NEW code of
     # the same campaign doesn't open this one with its own purchase
     prior_customers_only: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # AudienceFiltersDto, narrows `availability` further; {} = no conditions
+    audience: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     # empty = every plan; only for rewards applied to a subscription
     allowed_plan_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
 
