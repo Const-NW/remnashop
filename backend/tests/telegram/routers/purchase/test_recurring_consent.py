@@ -9,6 +9,7 @@ from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
 from app.modules.recurring_payments.dto import CheckoutRecurringTermsDto
 from app.modules.recurring_payments.policy import recurring_policy
 from app.modules.recurring_payments.terms import build_recurring_terms
+from app.modules.transactions.dto import CheckoutResultDto
 from app.telegram.routers.purchase.dialog import confirm
 from app.telegram.routers.purchase.getters import confirm_getter
 from app.telegram.routers.purchase.handlers import (
@@ -56,12 +57,17 @@ def _checkout_manager():
     return manager
 
 
-async def _render(manager, terms, *, prechecked=False):
+def _checkout():
+    return AsyncMock(return_value=CheckoutResultDto(order_id=7, confirmation_url="https://pay"))
+
+
+async def _render(manager, terms, *, prechecked=False, create_checkout=None):
     return await confirm_getter.__dishka_orig_func__(
         manager,
         list_active_plans=AsyncMock(return_value=_CATALOG),
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+        create_checkout=create_checkout or _checkout(),
         bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
         get_recurring_terms=AsyncMock(
             return_value=CheckoutRecurringTermsDto(terms=terms, prechecked=prechecked)
@@ -110,6 +116,7 @@ async def test_confirmation_starts_unchecked_and_shows_terms_before_consent(conf
         len(button.callback_data.encode()) <= 64
         for row in keyboard.inline_keyboard
         for button in row
+        if button.callback_data
     )
     checkout = checkout_data(manager)
     assert checkout.recurring_consent and checkout.recurring_terms_id == terms.terms_id
@@ -217,11 +224,14 @@ async def test_recurring_only_hides_pay_until_the_customer_consents(config):
     ]
     await _choice(manager)
     after = await _render(manager, await _terms(config))
-    assert after["can_pay"]
+    assert after["payment_url"] == "https://pay"
     keyboard = await confirm.render_kbd(after, manager)
-    assert after["pay_text"].text in [
-        button.text for row in keyboard.inline_keyboard for button in row
-    ]
+    assert [
+        (button.text, button.url)
+        for row in keyboard.inline_keyboard
+        for button in row
+        if button.url
+    ] == [(after["pay_text"].text, "https://pay")]
 
 
 async def test_terms_can_be_read_without_giving_consent(config, monkeypatch):
@@ -250,3 +260,29 @@ async def test_a_box_the_shop_starts_ticked_follows_the_terms_until_unticked(con
     )
     again = await _render(manager, await _terms(config, amount="800"), prechecked=True)
     assert again["recurring_off"] and checkout_data(manager).recurring_consent
+
+
+async def test_consent_ticked_by_the_shop_orders_nothing_before_the_tap(config):
+    manager = _checkout_manager()
+    create_checkout = _checkout()
+
+    data = await _render(
+        manager, await _terms(config), prechecked=True, create_checkout=create_checkout
+    )
+
+    create_checkout.assert_not_awaited()
+    assert data["recurring_off"] and data["can_pay"] and data["payment_url"] is None
+
+
+async def test_switching_auto_renewal_replaces_the_order_of_the_window(config):
+    manager = _checkout_manager()
+    terms = await _terms(config)
+    create_checkout = _checkout()
+    await _render(manager, terms, create_checkout=create_checkout)
+    await _choice(manager)
+    await _render(manager, terms, create_checkout=create_checkout)
+
+    first, second = (call.args[1] for call in create_checkout.await_args_list)
+    assert not first.recurring_consent and first.replaces_order_id is None
+    assert second.recurring_consent and second.replaces_order_id == 7
+    assert second.consent_event_id == "consent-click"

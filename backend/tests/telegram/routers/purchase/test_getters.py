@@ -9,9 +9,10 @@ from remnapy.enums import TrafficLimitStrategy
 from app.core.constants import ICON_ID_KEY_SUFFIX, USER_KEY
 from app.core.enums import Currency, DiscountSource, Locale
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ValidationError
+from app.core.exceptions import ConflictError, ValidationError
 from app.modules.recurring_payments.dto import CheckoutRecurringTermsDto
 from app.modules.subscriptions import PlanCatalogDto, SubscriptionDto
+from app.modules.transactions.dto import CheckoutResultDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
 from app.telegram.dialogs.rendering import plan_title
 from app.telegram.routers.purchase.getters import (
@@ -22,6 +23,7 @@ from app.telegram.routers.purchase.getters import (
     method_getter,
     plan_getter,
 )
+from app.telegram.routers.purchase.handlers import prepare_payment_url
 from tests.telegram.routers.purchase.test_handlers import _plan
 
 
@@ -227,10 +229,15 @@ async def test_method_labels_price_in_each_method_currency() -> None:
     assert data["back_text"].text.endswith(" btn-purchase.back-duration")
 
 
+def _checkout() -> AsyncMock:
+    return AsyncMock(return_value=CheckoutResultDto(order_id=7, confirmation_url="https://pay"))
+
+
 async def _confirm(
     dialog_data: dict,
     owned: Optional[list[SubscriptionDto]] = None,
     i18n: Optional[MagicMock] = None,
+    create_checkout: Optional[AsyncMock] = None,
 ) -> dict:
     # the chosen row's price; these tests pick rows named after their gateway
     dialog_data = {"price_key": dialog_data.get("gateway_type") or "", **dialog_data}
@@ -239,6 +246,7 @@ async def _confirm(
         list_active_plans=AsyncMock(return_value=_CATALOG),
         list_own_subscriptions=AsyncMock(return_value=owned or []),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+        create_checkout=create_checkout or _checkout(),
         bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
         get_recurring_terms=AsyncMock(return_value=CheckoutRecurringTermsDto(terms=None)),
         i18n=i18n or _i18n(),
@@ -256,6 +264,58 @@ async def test_confirm_shows_the_chosen_method_price() -> None:
     assert "'method': 'gateway-name.CRYPTOMUS'" in text
     assert "frg-purchase-type-notice" not in text
     assert data["back_text"].text.endswith(" btn-purchase.back-method")
+
+
+_CHOSEN: dict = {**_PRICED, "plan_name": "P", "currency": "USD", "gateway_type": "CRYPTOMUS"}
+
+
+async def test_confirm_opens_the_payment_page_from_its_own_button() -> None:
+    data = await _confirm(_CHOSEN)
+
+    assert data["payment_url"] == "https://pay"
+    assert not data["can_pay"]
+
+
+async def test_a_confirm_window_drawn_again_keeps_its_order() -> None:
+    create_checkout = _checkout()
+
+    data = await _confirm(
+        {**_CHOSEN, "payment_url": "https://first"}, create_checkout=create_checkout
+    )
+
+    assert data["payment_url"] == "https://first"
+    create_checkout.assert_not_awaited()
+
+
+async def test_a_refused_order_leaves_the_tap_to_explain_it() -> None:
+    refused = AsyncMock(side_effect=ConflictError("x", code=ErrorCode.PRICE_CHANGED))
+    manager = _manager({**_CHOSEN, "price_key": "CRYPTOMUS"})
+
+    for _ in range(2):
+        # drawn again after the tap's own refusal: no second order from the redraw
+        assert await prepare_payment_url(manager, refused) is None
+
+    refused.assert_awaited_once()
+    data = await _confirm(manager.dialog_data, create_checkout=refused)
+    assert data["payment_url"] is None
+    assert data["can_pay"]
+
+
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        {"prices": {"CRYPTOMUS": "0"}},
+        {"saved_card": {"id": 1, "kind": None, "last4": "4444"}},
+        {"recurring_required": True},
+    ],
+)
+async def test_nothing_is_ordered_before_the_tap(chosen: dict) -> None:
+    create_checkout = _checkout()
+
+    data = await _confirm({**_CHOSEN, **chosen}, create_checkout=create_checkout)
+
+    create_checkout.assert_not_awaited()
+    assert data["payment_url"] is None
 
 
 _CHANGE: dict = {

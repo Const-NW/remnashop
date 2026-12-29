@@ -376,14 +376,26 @@ class TransactionRepository:
         )
         return self._to_dto(row) if row is not None else None
 
-    async def list_unpaid_new_order_ids(self, user_id: int, now: datetime) -> list[int]:
+    async def list_unpaid_order_ids(
+        self,
+        user_id: int,
+        now: datetime,
+        *,
+        purchase_type: Optional[PurchaseType] = None,
+        channel: Optional[PurchaseChannel] = None,
+    ) -> list[int]:
         """Oldest first; the ones `cancel_own_pending` accepts."""
+        conditions = []
+        if purchase_type is not None:
+            conditions.append(Transaction.purchase_type == purchase_type)
+        if channel is not None:
+            conditions.append(Transaction.channel == channel)
         rows = await self.session.scalars(
             select(Transaction.id)
             .where(
+                *conditions,
                 _NOT_TEST,
                 Transaction.user_id == user_id,
-                Transaction.purchase_type == PurchaseType.NEW,
                 Transaction.status == TransactionStatus.PENDING,
                 Transaction.expires_at > now,
                 Transaction.is_recurring.is_(False),

@@ -50,6 +50,7 @@ from app.modules.transactions.usecases import (
     RateUnratedAnchorAmountsUseCase,
     ReconcilePaidTransactionsUseCase,
     RefundTransactionUseCase,
+    ReleaseUnpaidBotOrdersUseCase,
     SettleSavedChargesUseCase,
     ValidateStarsPreCheckoutUseCase,
 )
@@ -98,6 +99,7 @@ class TransactionsProvider(Provider):
         ReconcilePaidTransactionsUseCase,
         MarkOrderFulfilledUseCase,
         ConfirmStarsPaymentUseCase,
+        ReleaseUnpaidBotOrdersUseCase,
         SettleSavedChargesUseCase,
         ValidateStarsPreCheckoutUseCase,
         PreviewRefundUseCase,
