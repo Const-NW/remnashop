@@ -20,6 +20,8 @@ URL_VARIABLE_RE: Final[re.Pattern[str]] = re.compile(r"\$\{([a-z0-9_.]+)\}")
 URL_SCHEMES: Final[tuple[str, ...]] = ("https://", "http://", "tg://")
 # Telegram opens a Mini App only over HTTPS
 WEB_APP_SCHEMES: Final[tuple[str, ...]] = ("https://",)
+# Telegram rejects the whole keyboard over a longer copy_text
+MAX_COPY_TEXT_LENGTH: Final[int] = 256
 
 
 def url_schemes_for(link_type: ButtonLinkType) -> tuple[str, ...]:

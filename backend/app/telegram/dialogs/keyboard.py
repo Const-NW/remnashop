@@ -28,6 +28,22 @@ async def _cache_from(manager: DialogManager) -> DialogConfigCache:
     return await container.get(DialogConfigCache)
 
 
+def _copy_text(button: dict[str, Any], data: dict[str, Any]) -> Optional[str]:
+    """None for a text Telegram would reject the whole keyboard over."""
+    if button["link_type"] == ButtonLinkType.COPY:
+        text = button["url_value"] or ""
+    else:
+        variable = catalog.copy_variable_for(button["action_key"])
+        text = str((data.get(variable) if variable else None) or "")
+    if len(text) > catalog.MAX_COPY_TEXT_LENGTH:
+        logger.warning(
+            f"Skipping copy button {button['id']}: its text is {len(text)} characters long, "
+            f"the limit is {catalog.MAX_COPY_TEXT_LENGTH}"
+        )
+        return None
+    return text if text.strip() else None
+
+
 class ConfigKeyboard(Keyboard):
     def __init__(self, window_key: Optional[str] = None, id: Optional[str] = None) -> None:
         # without a widget id Keyboard.callback_prefix() is falsy and
@@ -90,15 +106,16 @@ class ConfigKeyboard(Keyboard):
                             icon_custom_emoji_id=icon_id,
                         )
                     )
-                elif variable := catalog.copy_variable_for(button["action_key"]):
-                    value = data.get(variable)
-                    if not value:
-                        # Telegram rejects the whole keyboard over an empty copy_text
+                elif link_type == ButtonLinkType.COPY or catalog.copy_variable_for(
+                    button["action_key"]
+                ):
+                    copy_text = _copy_text(button, data)
+                    if copy_text is None:
                         continue
                     rendered_row.append(
                         InlineKeyboardButton(
                             text=text,
-                            copy_text=CopyTextButton(text=str(value)),
+                            copy_text=CopyTextButton(text=copy_text),
                             style=button["style"],
                             icon_custom_emoji_id=icon_id,
                         )

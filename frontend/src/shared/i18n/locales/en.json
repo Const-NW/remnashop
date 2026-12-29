@@ -3654,6 +3654,11 @@
       "textTooLong": "{{length}} of {{max}} characters — Telegram will not send this text.",
       "textOverCaption": "Over {{max}} characters — the bot will send this window without its banner.",
       "buttonUrlInvalidGrid": "Fix the button link before saving.",
+      "buttonCopyText": "Text to copy",
+      "buttonCopyHint": "The customer taps the button and the text goes to the clipboard. With an empty variable the button isn’t shown.",
+      "buttonCopyEmpty": "Enter the text the button copies.",
+      "buttonCopyTooLong": "The text is over {{max}} characters — Telegram’s limit.",
+      "buttonCopyInvalidGrid": "Fix the text to copy before saving.",
       "bannerMode": {
         "none": "None",
         "shared": "Shared",
@@ -3690,7 +3695,8 @@
       "linkTypes": {
         "navigate": "Window",
         "url": "Link",
-        "web_app": "Mini App"
+        "web_app": "Mini App",
+        "copy": "Copy"
       },
       "bannerMissing": "No file for “{{locale}}”: the bot sends the window without a picture.",
       "bannerFallbackShared": "No file for “{{locale}}”: the bot shows the shared banner ({{source}}).",
@@ -5294,6 +5300,9 @@
     "DEVICE_RESET_DISABLED": "Device reset is disabled.",
     "DIALOG_ACTION_NOT_IN_WINDOW": "This action doesn’t belong to this window.",
     "DIALOG_ACTION_UNKNOWN": "Unknown button action.",
+    "DIALOG_BUTTON_COPY_TEXT_MISSING": "A copy button needs a text.",
+    "DIALOG_BUTTON_COPY_TEXT_TOO_LONG": "The text to copy is too long.",
+    "DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN": "The text to copy uses an unknown variable.",
     "DIALOG_BUTTON_LABEL_EMPTY": "A button label can’t be empty.",
     "DIALOG_BUTTON_LIMIT_REACHED": "Too many buttons in this window.",
     "DIALOG_BUTTON_POSITION_TAKEN": "Two buttons occupy the same position.",

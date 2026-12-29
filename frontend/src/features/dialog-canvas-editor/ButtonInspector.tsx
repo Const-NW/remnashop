@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import {
+  copyProblem,
   isLinkButton,
+  MAX_COPY_TEXT_LENGTH,
   splitTextKey,
   updateDialogText,
   urlProblem,
@@ -22,11 +24,18 @@ import { Input } from "@shared/ui/glass/Input";
 import { SegmentedPills } from "@shared/ui/SegmentedPills";
 import { VariablePicker } from "@features/dialog-canvas-editor/VariablePicker";
 
-function describeUrlError(
+function describeValueError(
   button: DialogButtonItem,
   variableKeys: string[],
   t: TFunction,
 ): string | null {
+  if (button.link_type === "copy") {
+    const problem = copyProblem(button.url_value, variableKeys);
+    if (problem === null) return null;
+    if (problem.kind === "empty") return t("dialogs.inspector.buttonCopyEmpty");
+    if (problem.kind === "tooLong") return t("dialogs.inspector.buttonCopyTooLong", { max: MAX_COPY_TEXT_LENGTH });
+    return t("dialogs.inspector.buttonUrlVariable", { name: problem.name });
+  }
   if (!isLinkButton(button.link_type)) return null;
   if (!button.url_value) return t("dialogs.inspector.buttonUrlEmpty");
   const schemes = urlSchemesFor(button.link_type);
@@ -41,7 +50,7 @@ function describeUrlError(
 
 const STYLES = ["none", "primary", "success", "danger"] as const;
 // an action is bound by the catalog, never picked here: an action button only changes style, place and visibility
-const LINK_TYPES = ["navigate", "url", "web_app"] as const;
+const LINK_TYPES = ["navigate", "url", "web_app", "copy"] as const;
 
 interface ButtonInspectorProps {
   button: DialogButtonItem;
@@ -76,13 +85,13 @@ export function ButtonInspector({
   const { t } = useTranslation();
   const { messageId } = splitTextKey(button.text_key);
   const isTextSeeded = entries.some((e) => e.message_id === messageId);
-  const urlError = describeUrlError(button, catalog.variable_keys, t);
+  const valueError = describeValueError(button, catalog.variable_keys, t);
 
-  const urlFieldRef = useRef<HTMLInputElement>(null);
+  const valueFieldRef = useRef<HTMLInputElement>(null);
 
-  const insertIntoUrl = (token: string) => {
+  const insertIntoValue = (token: string) => {
     const current = button.url_value ?? "";
-    const at = urlFieldRef.current?.selectionStart ?? current.length;
+    const at = valueFieldRef.current?.selectionStart ?? current.length;
     onChange({ ...button, url_value: `${current.slice(0, at)}${token}${current.slice(at)}` });
   };
 
@@ -168,21 +177,26 @@ export function ButtonInspector({
         </Field>
       )}
 
-      {isLinkButton(button.link_type) && (
-        <Field label={t("dialogs.inspector.buttonUrl")} required error={urlError}>
+      {(isLinkButton(button.link_type) || button.link_type === "copy") && (
+        <Field
+          label={t(button.link_type === "copy" ? "dialogs.inspector.buttonCopyText" : "dialogs.inspector.buttonUrl")}
+          hint={button.link_type === "copy" ? t("dialogs.inspector.buttonCopyHint") : undefined}
+          required
+          error={valueError}
+        >
           <Input
-            ref={urlFieldRef}
+            ref={valueFieldRef}
             mono
             value={button.url_value ?? ""}
             disabled={!canEditButtons}
-            aria-invalid={urlError !== null || undefined}
+            aria-invalid={valueError !== null || undefined}
             onChange={(event) => onChange({ ...button, url_value: event.target.value })}
             end={
               <span className="pr-0.5">
                 <VariablePicker
                   variables={variableOptions(catalog, catalog.variable_keys)}
                   format={(name) => `\${${name}}`}
-                  onPick={insertIntoUrl}
+                  onPick={insertIntoValue}
                   disabled={!canEditButtons}
                 />
               </span>
