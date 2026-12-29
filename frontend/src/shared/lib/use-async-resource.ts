@@ -14,15 +14,19 @@ interface AsyncResourceOptions<T> {
   deps?: readonly unknown[];
   /** a deps change keeps the current data on screen instead of going back to loading */
   keepData?: boolean;
+  /** a failed reload() keeps the current data, for one the admin didn't ask for */
+  keepOnReloadError?: boolean;
 }
 
 export function useAsyncResource<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
-  { onSuccess, deps = [], keepData = false }: AsyncResourceOptions<T> = {},
+  { onSuccess, deps = [], keepData = false, keepOnReloadError = false }: AsyncResourceOptions<T> = {},
 ): [AsyncState<T>, () => void, (data: T | ((prev: T) => T)) => void] {
   const [state, setState] = useState<AsyncState<T>>({ kind: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
   const lastReloadTokenRef = useRef(reloadToken);
+  // false while the data on screen belongs to earlier deps
+  const isDataCurrentRef = useRef(false);
   useLoadGateHold(state.kind === "loading");
 
   useEffect(() => {
@@ -30,17 +34,24 @@ export function useAsyncResource<T>(
     // reload() keeps what's on screen; a deps change starts over unless keepData
     const isReload = lastReloadTokenRef.current !== reloadToken;
     lastReloadTokenRef.current = reloadToken;
+    if (!isReload) isDataCurrentRef.current = false;
     if (!isReload && !keepData) setState((prev) => (prev.kind === "loading" ? prev : { kind: "loading" }));
 
     fetcher(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
+        isDataCurrentRef.current = true;
         setState({ kind: "ready", data });
         onSuccess?.(data);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setState({ kind: "error", isNetworkError: err instanceof NetworkError });
+        const keep = keepOnReloadError && isDataCurrentRef.current;
+        setState((prev) =>
+          keep && prev.kind === "ready"
+            ? prev
+            : { kind: "error", isNetworkError: err instanceof NetworkError },
+        );
       });
 
     return () => controller.abort();
