@@ -28,6 +28,7 @@ import { isUnlimitedExpiry } from "@shared/lib/duration";
 import { useEntityChanged } from "@shared/lib/entity-dialogs";
 import { formatPercent } from "@shared/lib/format";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useBackgroundRefresh } from "@shared/lib/use-background-refresh";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { GroupToggle } from "@shared/ui/GroupToggle";
@@ -97,7 +98,7 @@ export function SubscriptionsPage() {
   const canViewDetails = permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW");
   const [statsState, refreshStats] = useAsyncResource(
     (signal) => getSubscriptionListStats(signal),
-    { keepData: true },
+    { keepData: true, keepOnReloadError: true },
   );
   const stats = statsState.kind === "ready" ? statsState.data : null;
 
@@ -137,12 +138,16 @@ export function SubscriptionsPage() {
     );
   };
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload, refresh } = usePaginatedList(
     (filters, page, signal) => listSubscriptions({ ...filters, page, pageSize: DEFAULT_PAGE_SIZE }, signal),
     baseFilters,
   );
   useEntityChanged("subscription", () => {
     reload();
+    refreshStats();
+  });
+  useBackgroundRefresh(() => {
+    void refresh();
     refreshStats();
   });
 

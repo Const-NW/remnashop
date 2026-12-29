@@ -23,6 +23,7 @@ import { useEntityChanged } from "@shared/lib/entity-dialogs";
 import { LoadGate, LoadGateHold } from "@shared/lib/load-gate";
 import { allValues } from "@shared/lib/all-values";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useBackgroundRefresh } from "@shared/lib/use-background-refresh";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { formatPercent } from "@shared/lib/format";
 import { formatDate, formatRelative } from "@shared/lib/relative-time";
@@ -119,6 +120,7 @@ export function UsersPage() {
   const [statsState, refreshStats] = useAsyncResource((signal) => getUserListStats(includeStaff, signal), {
     deps: [includeStaff],
     keepData: true,
+    keepOnReloadError: true,
   });
   const stats = statsState.kind === "ready" ? statsState.data : null;
 
@@ -137,13 +139,17 @@ export function UsersPage() {
     [debouncedSearch, includeStaff, blockedBy, subscription, trial, sort],
   );
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload, refresh } = usePaginatedList(
     (filters, page, signal) => listUsers({ ...filters, page, pageSize: DEFAULT_PAGE_SIZE }, signal),
     baseFilters,
   );
   // a card opened from the header search changed or deleted someone
   useEntityChanged("user", () => {
     reload();
+    refreshStats();
+  });
+  useBackgroundRefresh(() => {
+    void refresh();
     refreshStats();
   });
 
