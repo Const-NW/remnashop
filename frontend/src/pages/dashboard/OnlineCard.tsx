@@ -37,7 +37,7 @@ function OnlineView({
   const hasData = data.filter((point) => point.value).length >= MIN_CHART_POINTS;
   return (
     // no pt-4 under "not enough data": the message centres in the body, level with the nodes card beside it
-    <div className={`flex flex-col gap-3 ${hasData ? "pt-4" : ""}`}>
+    <div className={`flex flex-1 flex-col gap-3 ${hasData ? "pt-4" : ""}`}>
       {hasData && (
         <div className="flex flex-wrap items-center gap-2.5">
           <span className={`${KPI_VALUE_CLASS} text-foreground`}>{current.toLocaleString(i18n.language)}</span>
@@ -120,6 +120,7 @@ export function OnlineCard({
 
   return (
     <Section
+      stretched
       icon={Wifi}
       title={t("dashboard.online.title")}
       description={t("dashboard.online.description")}

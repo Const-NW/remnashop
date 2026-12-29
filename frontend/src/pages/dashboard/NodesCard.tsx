@@ -152,7 +152,7 @@ export function NodesCard({ state }: { state: AsyncState<NodesOverview | null> }
   return (
     <Section
       stretched
-      className="min-h-0 flex-1 overflow-hidden"
+      className="overflow-hidden"
       icon={Globe2}
       title={t("dashboard.nodes.title")}
       description={t("dashboard.nodes.description")}
@@ -176,7 +176,8 @@ export function NodesCard({ state }: { state: AsyncState<NodesOverview | null> }
         <EmptyState text={t("dashboard.nodes.empty")} />
       )}
       {data?.available && rows.length > 0 && (
-        <div className="-mb-4 -mr-4 min-h-0 flex-1 overflow-y-scroll overscroll-contain pb-4 pr-[calc(1rem-var(--scrollbar-size))] pt-2">
+        // side by side the online chart grows to this height; past two rows the list scrolls, the third peeking in
+        <div className="-mb-4 -mr-4 flex-1 overflow-y-scroll overscroll-contain @min-[900px]:max-h-[19rem] pb-4 pr-[calc(1rem-var(--scrollbar-size))] pt-2">
           <div className="flex flex-col gap-2 pt-2 md:grid md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-3">
             {view === "nodes"
               ? data.nodes.map((node) => <NodeItem key={node.name} node={node} />)
