@@ -708,21 +708,20 @@ function SubscriptionParamsForm({
 
         <div className={GLASS_DIALOG_CARD_CLASS}>
           <Field label={t("subscriptions.edit.expireAtLabel")}>
-            <div className="flex items-center gap-2">
-              <DateTimePickerField
-                value={expireAt}
-                onChange={setExpireAt}
-                placeholder={t("subscriptions.edit.expireAtLabel")}
-                variant="well"
-                className="min-w-0 flex-1"
-              />
+            <DateTimePickerField
+              value={expireAt}
+              onChange={setExpireAt}
+              placeholder={t("subscriptions.edit.expireAtLabel")}
+              variant="well"
+            />
+            <div className="flex flex-wrap gap-2">
               {QUICK_EXTEND_DAYS.map((days) => (
-                <Button key={days} variant="glass" type="button" onClick={() => addDays(days)}>
+                <Button key={days} variant="glass" type="button" onClick={() => addDays(days)} className="grow">
                   {t("subscriptions.edit.plusDays", { days })}
                 </Button>
               ))}
               {/* the backend reads a 2099 expiry as unlimited */}
-              <Button variant="glass" type="button" onClick={() => setExpireAt(toLocalInput(unlimitedExpiry()))}>
+              <Button variant="glass" type="button" onClick={() => setExpireAt(toLocalInput(unlimitedExpiry()))} className="grow">
                 {t("subscriptions.noExpiry")}
               </Button>
             </div>
