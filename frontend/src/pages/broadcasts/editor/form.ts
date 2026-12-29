@@ -1,10 +1,8 @@
+import { withPickerDates } from "@entities/audience/display";
 import { EMPTY_AUDIENCE } from "@entities/broadcasts/api";
 import type { Broadcast, BroadcastButtonKind, BroadcastDelivery, BroadcastInput } from "@entities/broadcasts/api";
 
 export type EditorForm = BroadcastInput;
-
-// the API returns a datetime; the date pickers work in "YYYY-MM-DD"
-const toDate = (value: string | null) => (value ? value.slice(0, 10) : null);
 
 export function toForm(b: Broadcast | null, defaultLocale: string): EditorForm {
   if (!b) {
@@ -26,11 +24,7 @@ export function toForm(b: Broadcast | null, defaultLocale: string): EditorForm {
   return {
     title: b.title,
     category: b.category,
-    audience: {
-      ...b.audience,
-      registered_from: toDate(b.audience.registered_from),
-      registered_to: toDate(b.audience.registered_to),
-    },
+    audience: withPickerDates(b.audience),
     default_locale: b.default_locale,
     delivery: b.delivery,
     email_fallback: b.email_fallback,

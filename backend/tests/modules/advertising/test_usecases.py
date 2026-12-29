@@ -148,7 +148,12 @@ async def test_delete_ad_link_without_attributions_succeeds(
         uow,
         RecordingEventPublisher(),
     )
-    delete = DeleteAdLinkUseCase(ad_link_repository, uow, RecordingEventPublisher())
+    delete = DeleteAdLinkUseCase(
+        ad_link_repository,
+        PromocodeRepository(ad_link_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
     ad_link = await create(OWNER, CreateAdLinkDto(name="Del", code="del-1"))
 
     await delete(OWNER, ad_link.id)
@@ -166,7 +171,12 @@ async def test_delete_active_ad_link_with_attributions_raises_conflict(
         uow,
         RecordingEventPublisher(),
     )
-    delete = DeleteAdLinkUseCase(ad_link_repository, uow, RecordingEventPublisher())
+    delete = DeleteAdLinkUseCase(
+        ad_link_repository,
+        PromocodeRepository(ad_link_repository.session),
+        uow,
+        RecordingEventPublisher(),
+    )
     ad_link = await create(OWNER, CreateAdLinkDto(name="Keep", code="del-2"))
     user = await user_repository.create(CreateUserDto(name="Attr", telegram_id=930_001))
     await ad_link_repository.create_attribution(
@@ -187,7 +197,9 @@ async def test_delete_paused_ad_link_with_attributions_keeps_the_users(
     update = UpdateAdLinkUseCase(
         ad_link_repository, promocode_repository, uow, RecordingEventPublisher()
     )
-    delete = DeleteAdLinkUseCase(ad_link_repository, uow, RecordingEventPublisher())
+    delete = DeleteAdLinkUseCase(
+        ad_link_repository, promocode_repository, uow, RecordingEventPublisher()
+    )
     ad_link = await create(OWNER, CreateAdLinkDto(name="Paused", code="del-3"))
     user = await user_repository.create(CreateUserDto(name="Attr", telegram_id=930_002))
     await ad_link_repository.create_attribution(

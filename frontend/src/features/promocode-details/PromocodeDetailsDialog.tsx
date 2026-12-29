@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AddOnListItem } from "@entities/addons/api";
+import { filterParts } from "@entities/audience/display";
 import type { Plan } from "@entities/plans/api";
 import { type Promocode, deletePromocode, updatePromocode } from "@entities/promocodes/api";
 import {
@@ -15,6 +16,7 @@ import {
   PROMOCODE_STATUS_BADGE_TONE,
   REWARD_TYPE_ICON,
 } from "@entities/promocodes/display";
+import { PromocodeAudienceField } from "@entities/promocodes/PromocodeAudienceField";
 import { PromocodeLimitsFields } from "@entities/promocodes/PromocodeLimitsFields";
 import { usePermissions } from "@entities/user/use-current-user";
 import { PromocodeUsersList } from "@features/promocode-details/PromocodeUsersList";
@@ -169,6 +171,7 @@ function PromocodeDetailsDialogBody({
     }
   };
 
+  const audience = filterParts(promocode.audience, t, plans);
   const expires = promocode.expires_at
     ? formatDate(promocode.expires_at, i18n.language)
     : t("promocodes.noExpiry");
@@ -262,16 +265,31 @@ function PromocodeDetailsDialogBody({
                     {promocode.is_reusable ? t("common.yes") : t("common.no")}
                   </InfoRow>
                 </DialogCard>
+
+                {audience.length > 0 && (
+                  <DialogCard title={t("promocodes.limits.audienceLabel")} icon={UserCheck}>
+                    {audience.map((part) => (
+                      <p key={part} className="px-2.5 py-1.5 text-sm text-foreground">
+                        {part}
+                      </p>
+                    ))}
+                  </DialogCard>
+                )}
               </div>
             )}
             {!isEditing && tab === "users" && <PromocodeUsersList promocode={promocode} />}
             {isEditing && (
-              <form id={FORM_ID} onSubmit={(event) => void handleSubmit(event)}>
+              <form id={FORM_ID} onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-3">
                 <PromocodeLimitsFields
                   idPrefix="promo-edit"
                   value={limits}
                   onChange={setLimits}
                   plans={PLAN_LIMITED_REWARDS.includes(promocode.reward_type) ? plans : undefined}
+                />
+                <PromocodeAudienceField
+                  value={limits.audience}
+                  onChange={(audience) => setLimits({ ...limits, audience })}
+                  plans={plans}
                 />
               </form>
             )}

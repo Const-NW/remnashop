@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.dto import ResponseModel
 from app.core.enums import Currency, PromocodeAvailability, PromocodeRewardType
 from app.core.utils.time import range_start_utc
+from app.modules.audience import AudienceFiltersDto
 from app.modules.promocodes.dto import PromocodeLinkOutcome
 
 
@@ -22,6 +23,7 @@ class PromocodeResponse(ResponseModel):
     availability: PromocodeAvailability
     allowed_user_ids: list[int]
     prior_customers_only: bool
+    audience: AudienceFiltersDto
     allowed_plan_ids: list[int]
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = None
@@ -51,6 +53,7 @@ class CreatePromocodeRequest(BaseModel):
     availability: PromocodeAvailability = PromocodeAvailability.ALL
     allowed_user_ids: list[int] = Field(default_factory=list)
     prior_customers_only: bool = False
+    audience: AudienceFiltersDto = AudienceFiltersDto()
     allowed_plan_ids: list[int] = Field(default_factory=list)
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = Field(default=None, ge=1)
@@ -68,6 +71,7 @@ class UpdatePromocodeRequest(BaseModel):
     availability: Optional[PromocodeAvailability] = None
     allowed_user_ids: Optional[list[int]] = None
     prior_customers_only: Optional[bool] = None
+    audience: Optional[AudienceFiltersDto] = None
     allowed_plan_ids: Optional[list[int]] = None
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = Field(default=None, ge=1)

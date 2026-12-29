@@ -3,6 +3,8 @@ import { ArrowDownUp, BadgePercent, CalendarPlus, Crown, Percent, Smartphone } f
 import type { ComponentType } from "react";
 
 import type { AddOnListItem } from "@entities/addons/api";
+import type { AudienceFilters } from "@entities/audience/api";
+import { withPickerDates } from "@entities/audience/display";
 import type { Plan } from "@entities/plans/api";
 import type {
   Promocode,
@@ -26,6 +28,7 @@ export interface PromocodeLimitsDraft {
   availability: PromocodeAvailability;
   allowedUserIds: number[];
   priorCustomersOnly: boolean;
+  audience: AudienceFilters;
   allowedPlanIds: number[];
   expiresAt: string;
   maxActivations: string;
@@ -37,6 +40,7 @@ type LimitsPayload = Required<
     | "availability"
     | "allowed_user_ids"
     | "prior_customers_only"
+    | "audience"
     | "allowed_plan_ids"
     | "expires_at"
     | "max_activations"
@@ -118,6 +122,7 @@ export function limitsDraftOf(promo: Promocode): PromocodeLimitsDraft {
     availability: promo.availability,
     allowedUserIds: promo.allowed_user_ids,
     priorCustomersOnly: promo.prior_customers_only,
+    audience: withPickerDates(promo.audience),
     allowedPlanIds: promo.allowed_plan_ids,
     expiresAt: isoToLastDay(promo.expires_at),
     maxActivations: promo.max_activations !== null ? String(promo.max_activations) : "",
@@ -140,6 +145,7 @@ export function limitsToPayload(
     // the hidden allowlist is dropped with it, not left dangling on the row
     allowed_user_ids: draft.availability === "ALLOWED" ? draft.allowedUserIds : [],
     prior_customers_only: draft.availability === "EXISTING" && draft.priorCustomersOnly,
+    audience: draft.audience,
     allowed_plan_ids: PLAN_LIMITED_REWARDS.includes(rewardType) ? draft.allowedPlanIds : [],
     // the end of the picked day in the admin's own time zone, as the list shows it
     expires_at: endOfDayToIso(draft.expiresAt),

@@ -81,6 +81,7 @@ from app.modules.users.repository import UserRepository
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.recurring import make_recurring_lifecycle
+from tests.modules.promocodes.factories import make_audience
 from tests.modules.subscriptions.factories import (
     make_eligibility,
     make_plan_snapshot,
@@ -98,6 +99,7 @@ async def test_owner_can_create_duration_promocode(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -118,6 +120,7 @@ async def test_regular_user_cannot_create_promocode(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -136,6 +139,7 @@ async def test_create_duration_promocode_requires_positive_reward(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -162,6 +166,7 @@ async def test_create_discount_promocode_requires_percent_in_range(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -185,6 +190,7 @@ async def test_create_traffic_promocode_requires_matching_addon_type(
         promocode_repository,
         addon_repository,
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -213,6 +219,7 @@ async def test_create_traffic_promocode_with_matching_addon_succeeds(
         promocode_repository,
         addon_repository,
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -246,6 +253,7 @@ async def test_create_subscription_promocode_requires_duration(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         plan_repository,
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -279,6 +287,7 @@ async def test_create_subscription_promocode_grants_a_trial_for_good(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         plan_repository,
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -303,6 +312,7 @@ async def test_update_promocode_deactivates(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -312,6 +322,7 @@ async def test_update_promocode_deactivates(
     update_use_case = UpdatePromocodeUseCase(
         promocode_repository,
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -332,6 +343,7 @@ async def test_promocode_audit_events_carry_the_ip_code_and_changed_fields(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         plans,
+        make_audience(promocode_repository.session),
         uow,
         events,
     )(
@@ -343,7 +355,9 @@ async def test_promocode_audit_events_carry_the_ip_code_and_changed_fields(
             client_ip="10.0.0.1",
         ),
     )
-    await UpdatePromocodeUseCase(promocode_repository, plans, uow, events)(
+    await UpdatePromocodeUseCase(
+        promocode_repository, plans, make_audience(promocode_repository.session), uow, events
+    )(
         OWNER,
         UpdatePromocodeDto(
             promocode_id=created.id, is_active=False, is_reusable=False, client_ip="10.0.0.2"
@@ -372,6 +386,7 @@ async def test_update_promocode_rejects_emptying_an_allowed_promocodes_allowlist
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -388,6 +403,7 @@ async def test_update_promocode_rejects_emptying_an_allowed_promocodes_allowlist
     update_use_case = UpdatePromocodeUseCase(
         promocode_repository,
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -411,6 +427,7 @@ async def test_delete_promocode(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -480,6 +497,7 @@ def _activate_use_case(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         user_repository,
         purchase_use_case,
         uow,
@@ -597,6 +615,7 @@ async def test_unlimited_subscription_promocode_grants_a_2099_subscription(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         plan_repository,
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )(
@@ -1821,6 +1840,7 @@ def _create_promocode_use_case(
         promocode_repository,
         AddOnRepository(promocode_repository.session),
         PlanRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
         event_publisher,
     )
@@ -1883,9 +1903,13 @@ async def test_update_refuses_a_plan_list_on_a_discount_promocode(
     )
 
     with pytest.raises(ValidationError) as error:
-        await UpdatePromocodeUseCase(promocode_repository, plan_repository, uow, event_publisher)(
-            OWNER, UpdatePromocodeDto(promocode_id=created.id, allowed_plan_ids=[plan.id])
-        )
+        await UpdatePromocodeUseCase(
+            promocode_repository,
+            plan_repository,
+            make_audience(promocode_repository.session),
+            uow,
+            event_publisher,
+        )(OWNER, UpdatePromocodeDto(promocode_id=created.id, allowed_plan_ids=[plan.id]))
 
     assert error.value.code is ErrorCode.PROMOCODE_PLANS_NOT_APPLICABLE
 
@@ -1910,7 +1934,11 @@ async def test_update_drops_a_stale_plan_id_instead_of_refusing(
     )
 
     updated = await UpdatePromocodeUseCase(
-        promocode_repository, plan_repository, uow, event_publisher
+        promocode_repository,
+        plan_repository,
+        make_audience(promocode_repository.session),
+        uow,
+        event_publisher,
     )(
         OWNER,
         UpdatePromocodeDto(promocode_id=created.id, allowed_plan_ids=[plan.id, 999_999_999]),
@@ -1928,9 +1956,13 @@ async def test_update_still_refuses_a_newly_added_unknown_plan(
     )
 
     with pytest.raises(NotFoundError) as error:
-        await UpdatePromocodeUseCase(promocode_repository, plan_repository, uow, event_publisher)(
-            OWNER, UpdatePromocodeDto(promocode_id=created.id, allowed_plan_ids=[999_999_998])
-        )
+        await UpdatePromocodeUseCase(
+            promocode_repository,
+            plan_repository,
+            make_audience(promocode_repository.session),
+            uow,
+            event_publisher,
+        )(OWNER, UpdatePromocodeDto(promocode_id=created.id, allowed_plan_ids=[999_999_998]))
 
     assert error.value.code is ErrorCode.PLAN_NOT_FOUND
 
