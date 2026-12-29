@@ -603,24 +603,28 @@ function PlanEditDialogBody({
               checked={isTrial}
               onChange={handleTrialChange}
             />
-            <ToggleRow
-              label={t("plans.edit.allowBonusDaysLabel")}
-              hint={t("plans.edit.allowBonusDaysHint")}
-              checked={allowBonusDays}
-              onChange={setAllowBonusDays}
-            />
-            <ToggleRow
-              label={t("plans.edit.allowPromocodesLabel")}
-              hint={t("plans.edit.allowPromocodesHint")}
-              checked={allowPromocodes}
-              onChange={setAllowPromocodes}
-            />
-            <ToggleRow
-              label={t("plans.edit.allowRenewalLabel")}
-              hint={t("plans.edit.allowRenewalHint")}
-              checked={allowRenewal}
-              onChange={setAllowRenewal}
-            />
+            {!isTrial && (
+              <>
+                <ToggleRow
+                  label={t("plans.edit.allowBonusDaysLabel")}
+                  hint={t("plans.edit.allowBonusDaysHint")}
+                  checked={allowBonusDays}
+                  onChange={setAllowBonusDays}
+                />
+                <ToggleRow
+                  label={t("plans.edit.allowPromocodesLabel")}
+                  hint={t("plans.edit.allowPromocodesHint")}
+                  checked={allowPromocodes}
+                  onChange={setAllowPromocodes}
+                />
+                <ToggleRow
+                  label={t("plans.edit.allowRenewalLabel")}
+                  hint={t("plans.edit.allowRenewalHint")}
+                  checked={allowRenewal}
+                  onChange={setAllowRenewal}
+                />
+              </>
+            )}
           </div>
           </fieldset>
         </div>
