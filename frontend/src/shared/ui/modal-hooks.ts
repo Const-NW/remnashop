@@ -1,4 +1,4 @@
-import { type RefObject, createContext, useContext, useEffect, useRef } from "react";
+import { type RefObject, createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 
 const FOCUSABLE_SELECTOR =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -17,6 +17,27 @@ export const ParentPanelContext = createContext<RefObject<HTMLDivElement | null>
 /** Runs the modal's exit animation, then its `onClose`. Call from anywhere inside a `<Modal>`. */
 export function useModalClose(): () => void {
   return useContext(ModalCloseContext);
+}
+
+interface ModalGuard {
+  /** set: a dismissal calls it instead of closing */
+  onAttemptRef: RefObject<(() => void) | null>;
+  forceClose: () => void;
+}
+
+export const ModalGuardContext = createContext<ModalGuard>({ onAttemptRef: { current: null }, forceClose: () => {} });
+
+/** While `onAttempt` is set, the backdrop, Esc and `useModalClose` call it instead of closing the enclosing `<Modal>`.
+ * Returns the close that skips it: after a save, or once the user agreed to lose the edits. */
+export function useModalCloseGuard(onAttempt: (() => void) | null): () => void {
+  const { onAttemptRef, forceClose } = useContext(ModalGuardContext);
+  useLayoutEffect(() => {
+    onAttemptRef.current = onAttempt;
+    return () => {
+      onAttemptRef.current = null;
+    };
+  }, [onAttemptRef, onAttempt]);
+  return forceClose;
 }
 
 /** Focus into the panel on open and back on close, Tab kept inside, Esc -> onEscape (null: Esc does nothing).

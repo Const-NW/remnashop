@@ -19,7 +19,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { type ComponentType, type FormEvent, type ReactNode, useState } from "react";
+import { type ComponentType, type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -49,8 +49,9 @@ import { blockNonDecimalKeys, blockNonIntegerKeys, parseRequiredInt } from "@sha
 import { randomId } from "@shared/lib/random-string";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { Modal } from "@shared/ui/Modal";
-import { useModalClose } from "@shared/ui/modal-hooks";
+import { useModalClose, useModalCloseGuard } from "@shared/ui/modal-hooks";
 import { SelectDropdown } from "@shared/ui/SelectDropdown";
 import { Button } from "@shared/ui/Button";
 import { GLASS_DIALOG_BODY_CLASS, GLASS_DIALOG_CARD_CLASS, GLASS_DIALOG_FOOTER_CLASS } from "@shared/ui/classes";
@@ -224,7 +225,19 @@ function PlanEditDialogBody({
   ]);
   const [initialFieldsKey] = useState(fieldsKey);
   // set here only while creating; an existing plan has its own access dialog
-  const [access, setAccess] = useState(() => planAccessValue(null));
+  const [initialAccess] = useState(() => planAccessValue(null));
+  const [access, setAccess] = useState(initialAccess);
+  const durationsChanged = durationsKey(durations) !== durationsKey(initialDurations);
+  const isDirty =
+    fieldsKey !== initialFieldsKey ||
+    durationsChanged ||
+    squadsChanged ||
+    JSON.stringify(access) !== JSON.stringify(initialAccess) ||
+    // not in fieldsKey: a translation without a name isn't saved, but its text is still typed in
+    Object.values(translations).some((draft) => !draft.name.trim() && draft.description.trim());
+  const [isConfirmingClose, setIsConfirmingClose] = useState(false);
+  const confirmClose = useCallback(() => setIsConfirmingClose(true), []);
+  const forceClose = useModalCloseGuard(isDirty ? confirmClose : null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -306,7 +319,6 @@ function PlanEditDialogBody({
       allow_renewal: allowRenewal,
       translations: translationsPayload(translations),
     };
-    const durationsChanged = durationsKey(durations) !== durationsKey(initialDurations);
 
     setIsSubmitting(true);
     try {
@@ -328,7 +340,7 @@ function PlanEditDialogBody({
       }
       toast.success(t("plans.edit.saved"));
       onSaved(saved);
-      close();
+      forceClose();
     } catch (err) {
       toast.error(getErrorMessage(err, t("plans.edit.error")));
     } finally {
@@ -638,6 +650,18 @@ function PlanEditDialogBody({
           </Button>
         </div>
       </form>
+
+      {isConfirmingClose && (
+        <ConfirmDialog
+          title={t("plans.edit.leave.title")}
+          message={t("plans.edit.leave.message")}
+          confirmLabel={t("plans.edit.leave.confirm")}
+          cancelLabel={t("plans.edit.leave.stay")}
+          danger
+          onConfirm={forceClose}
+          onCancel={() => setIsConfirmingClose(false)}
+        />
+      )}
     </>
   );
 }

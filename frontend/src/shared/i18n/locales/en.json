@@ -4062,6 +4062,12 @@
       "button": "New plan"
     },
     "edit": {
+      "leave": {
+        "title": "Close without saving?",
+        "message": "Unsaved changes will be lost.",
+        "confirm": "Close",
+        "stay": "Keep editing"
+      },
       "createTitle": "New plan",
       "editTitle": "Edit plan",
       "publicCodeLabel": "Public code",
