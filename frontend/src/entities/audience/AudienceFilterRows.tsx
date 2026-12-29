@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdLink } from "@entities/advertising/api";
 import type { AudienceFilters, SubscriptionFilter } from "@entities/audience/api";
+import { applyFilterChange } from "@entities/audience/exclusive";
 import type { Plan } from "@entities/plans/api";
 import type { Locale } from "@entities/translations/api";
 import { allValues } from "@shared/lib/all-values";
@@ -59,7 +60,7 @@ export function AudienceFilterRows<T extends AudienceFilters>({
   disabled = false,
 }: AudienceFilterRowsProps<T>) {
   const { t, i18n } = useTranslation();
-  const set = (patch: Partial<AudienceFilters>) => onChange({ ...audience, ...patch });
+  const set = (patch: Partial<AudienceFilters>) => onChange(applyFilterChange(audience, patch));
   const chip = (key: string | number, active: boolean, label: string, onClick: () => void) => (
     <ChoiceChip key={key} active={active} disabled={disabled} onClick={onClick}>
       {label}
