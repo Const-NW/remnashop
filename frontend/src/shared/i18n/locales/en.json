@@ -4058,10 +4058,27 @@
     "forever": "Forever",
     "devices_one": "{{count}} device",
     "devices_other": "{{count}} devices",
+    "copy": {
+      "button": "Make a copy",
+      "nameSuffix": "(copy)",
+      "notCopied": {
+        "access": "Access isn’t copied: the copy will be available to every customer.",
+        "durations": "Durations and prices aren’t copied.",
+        "pinnedPrices": "Pinned prices aren’t copied: other currencies follow the exchange rate.",
+        "squads": "Squads aren’t copied.",
+        "discount": "The discount isn’t copied."
+      }
+    },
     "create": {
       "button": "New plan"
     },
     "edit": {
+      "leave": {
+        "title": "Close without saving?",
+        "message": "Unsaved changes will be lost.",
+        "confirm": "Close",
+        "stay": "Keep editing"
+      },
       "createTitle": "New plan",
       "editTitle": "Edit plan",
       "publicCodeLabel": "Public code",

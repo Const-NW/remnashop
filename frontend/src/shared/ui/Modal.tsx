@@ -1,10 +1,16 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { OVERLAY_PADDING_CLASS } from "@shared/ui/classes";
 import { DialogPortal } from "@shared/ui/DialogPortal";
-import { ModalCloseContext, ParentPanelContext, useDialogFocus, useOutsidePanelDismiss } from "@shared/ui/modal-hooks";
+import {
+  ModalCloseContext,
+  ModalGuardContext,
+  ParentPanelContext,
+  useDialogFocus,
+  useOutsidePanelDismiss,
+} from "@shared/ui/modal-hooks";
 
 const SIZE_CLASS = {
   sm: "max-w-sm",
@@ -95,7 +101,9 @@ export function Modal({
   const isClosingRef = useRef(false);
   const openMorphRef = useRef<AbortController | null>(null);
 
-  const requestClose = useCallback(() => {
+  const onAttemptRef = useRef<(() => void) | null>(null);
+
+  const forceClose = useCallback(() => {
     const parentPanel = parentPanelRef?.current;
     const panel = panelRef.current;
     if (!parentPanel || !panel) {
@@ -107,6 +115,11 @@ export function Modal({
     openMorphRef.current?.abort();
     void morphPanels(parentPanel, panel, "out").then(() => setOpen(false));
   }, [parentPanelRef]);
+  const requestClose = useCallback(() => {
+    if (onAttemptRef.current) onAttemptRef.current();
+    else forceClose();
+  }, [forceClose]);
+  const guard = useMemo(() => ({ onAttemptRef, forceClose }), [forceClose]);
 
   // Parent shown/hidden via the DOM, not state: it has to be visible again before focus
   // returns into it on unmount. Layout effect so the first paint is already the morph's start.
@@ -158,6 +171,7 @@ export function Modal({
   const content = (
     <ParentPanelContext.Provider value={panelRef}>
       <ModalCloseContext.Provider value={requestClose}>
+      <ModalGuardContext.Provider value={guard}>
         <AnimatePresence onExitComplete={onClose}>
           {open && (
             <motion.div
@@ -198,6 +212,7 @@ export function Modal({
             </motion.div>
           )}
         </AnimatePresence>
+      </ModalGuardContext.Provider>
       </ModalCloseContext.Provider>
     </ParentPanelContext.Provider>
   );
