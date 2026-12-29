@@ -11,6 +11,7 @@ import {
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import {
   BadgePercent,
+  Copy,
   Pencil,
   Plus,
   Power,
@@ -48,6 +49,7 @@ export function PlansPage() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("all");
   const [editingPlan, setEditingPlan] = useState<Plan | null | "new">(null);
+  const [copyingPlan, setCopyingPlan] = useState<Plan | null>(null);
   const [accessPlan, setAccessPlan] = useState<Plan | null>(null);
   const [discountPlan, setDiscountPlan] = useState<Plan | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Plan | null>(null);
@@ -178,6 +180,9 @@ export function PlansPage() {
                     onClick: () => void handleToggleActive(plan),
                   });
                 }
+                if (canCreate) {
+                  menuItems.push({ label: t("plans.copy.button"), icon: Copy, onClick: () => setCopyingPlan(plan) });
+                }
                 if (canManageAccess) {
                   menuItems.push({
                     label: t("plans.access.button"),
@@ -222,6 +227,16 @@ export function PlansPage() {
           plan={editingPlan === "new" ? null : editingPlan}
           anchorCurrency={anchorCurrency}
           onClose={() => setEditingPlan(null)}
+          onSaved={handleSaved}
+        />
+      )}
+
+      {copyingPlan && (
+        <PlanEditDialog
+          plan={null}
+          copyFrom={copyingPlan}
+          anchorCurrency={anchorCurrency}
+          onClose={() => setCopyingPlan(null)}
           onSaved={handleSaved}
         />
       )}

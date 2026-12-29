@@ -18,6 +18,7 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  TriangleAlert,
 } from "lucide-react";
 import { type ComponentType, type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -92,9 +93,18 @@ interface DurationRow {
 
 interface PlanEditDialogProps {
   plan: Plan | null;
+  /** a new plan starts filled in from this one */
+  copyFrom?: Plan;
   anchorCurrency: string | null;
   onClose: () => void;
   onSaved: (plan: Plan) => void;
+}
+
+const NAME_MAX_LENGTH = 32;
+
+// pinned prices aren't copied: a duration priced only by them would turn free, so its price is left to fill in
+function copiedBasePrice({ base_price, overrides }: Plan["durations"][number]): string {
+  return Number(base_price) === 0 && overrides.some((item) => Number(item.price) > 0) ? "" : base_price;
 }
 
 // unchanged durations aren't sent
@@ -139,24 +149,26 @@ function translationsPayload(drafts: Record<string, TranslationDraft>): PlanTran
     }));
 }
 
-export function PlanEditDialog({ plan, anchorCurrency, onClose, onSaved }: PlanEditDialogProps) {
+export function PlanEditDialog({ plan, copyFrom, anchorCurrency, onClose, onSaved }: PlanEditDialogProps) {
   return (
     <Modal onClose={onClose} size="lg" scrollable>
-      <PlanEditDialogBody plan={plan} anchorCurrency={anchorCurrency} onSaved={onSaved} />
+      <PlanEditDialogBody plan={plan} copyFrom={copyFrom} anchorCurrency={anchorCurrency} onSaved={onSaved} />
     </Modal>
   );
 }
 
 function PlanEditDialogBody({
   plan,
+  copyFrom,
   anchorCurrency,
   onSaved,
-}: Pick<PlanEditDialogProps, "plan" | "anchorCurrency" | "onSaved">) {
+}: Pick<PlanEditDialogProps, "plan" | "copyFrom" | "anchorCurrency" | "onSaved">) {
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canShare = permissions.includes("PLANS_SHARE_VIEW");
   const close = useModalClose();
   const isCreate = plan === null;
+  const source = plan ?? copyFrom;
   // one save: the plan's own permission, plus a part's own for each part it changes
   const canEditFields = permissions.includes(isCreate ? "PLANS_CREATE" : "PLANS_UPDATE");
   const canManageDurations = canEditFields && permissions.includes("PLANS_DURATIONS_MANAGE");
@@ -166,16 +178,22 @@ function PlanEditDialogBody({
     permissions.includes("SUBSCRIPTIONS_PANEL_SQUADS_VIEW");
   const canManageAccess = canEditFields && permissions.includes("PLANS_ACCESS_MANAGE");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [name, setName] = useState(plan?.name ?? "");
+  const [name, setName] = useState(() => {
+    if (!copyFrom) return plan?.name ?? "";
+    const suffix = ` ${t("plans.copy.nameSuffix")}`;
+    // the cut can leave half of an emoji, which the server refuses
+    const base = copyFrom.name.slice(0, NAME_MAX_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, "");
+    return base.trimEnd() + suffix;
+  });
   const [icon, setIcon] = useState<PlanIconValue>(
-    plan
-      ? { icon_emoji_id: plan.icon_emoji_id, icon_emoji_fallback: plan.icon_emoji_fallback }
+    source
+      ? { icon_emoji_id: source.icon_emoji_id, icon_emoji_fallback: source.icon_emoji_fallback }
       : DEFAULT_PLAN_ICON,
   );
-  const [description, setDescription] = useState(plan?.description ?? "");
+  const [description, setDescription] = useState(source?.description ?? "");
   const [translations, setTranslations] = useState<Record<string, TranslationDraft>>(() =>
     Object.fromEntries(
-      (plan?.translations ?? []).map((item) => [item.locale, { name: item.name, description: item.description ?? "" }]),
+      (source?.translations ?? []).map((item) => [item.locale, { name: item.name, description: item.description ?? "" }]),
     ),
   );
   const [locale, setLocale] = useState(BASE_LOCALE);
@@ -195,27 +213,30 @@ function PlanEditDialogBody({
   const translation = translations[locale] ?? { name: "", description: "" };
   const setTranslation = (patch: Partial<TranslationDraft>) =>
     setTranslations((prev) => ({ ...prev, [locale]: { ...translation, ...patch } }));
-  const [tag, setTag] = useState(plan?.tag ?? "");
-  const [badge, setBadge] = useState<PlanBadge | "">(plan?.badge ?? "");
-  const [type, setType] = useState<PlanType>(plan?.type ?? "BOTH");
-  const [strategy, setStrategy] = useState<TrafficLimitStrategy>(plan?.traffic_limit_strategy ?? "NO_RESET");
+  const [tag, setTag] = useState(source?.tag ?? "");
+  const [badge, setBadge] = useState<PlanBadge | "">(source?.badge ?? "");
+  const [type, setType] = useState<PlanType>(source?.type ?? "BOTH");
+  const [strategy, setStrategy] = useState<TrafficLimitStrategy>(source?.traffic_limit_strategy ?? "NO_RESET");
   // 0 (unlimited) is the type's to say: a limited type starts from an empty field
-  const [trafficLimit, setTrafficLimit] = useState(plan?.traffic_limit ? String(plan.traffic_limit) : "");
-  const [deviceLimit, setDeviceLimit] = useState(plan?.device_limit ? String(plan.device_limit) : "");
-  const [isTrial, setIsTrial] = useState(plan?.is_trial ?? false);
-  const [allowBonusDays, setAllowBonusDays] = useState(plan?.allow_bonus_days ?? true);
-  const [allowPromocodes, setAllowPromocodes] = useState(plan?.allow_promocodes ?? true);
-  const [allowRenewal, setAllowRenewal] = useState(plan?.allow_renewal ?? true);
+  const [trafficLimit, setTrafficLimit] = useState(source?.traffic_limit ? String(source.traffic_limit) : "");
+  const [deviceLimit, setDeviceLimit] = useState(source?.device_limit ? String(source.device_limit) : "");
+  const [isTrial, setIsTrial] = useState(source?.is_trial ?? false);
+  const [allowBonusDays, setAllowBonusDays] = useState(source?.allow_bonus_days ?? true);
+  const [allowPromocodes, setAllowPromocodes] = useState(source?.allow_promocodes ?? true);
+  const [allowRenewal, setAllowRenewal] = useState(source?.allow_renewal ?? true);
   const [initialDurations] = useState<DurationRow[]>(() =>
-    (plan?.durations ?? [])
+    ((copyFrom && !canManageDurations ? null : source?.durations) ?? [])
       .slice()
       .sort((a, b) => a.order_index - b.order_index)
-      .map((d) => ({ id: randomId(), days: String(d.days), base_price: d.base_price })),
+      .map((d) => ({ id: randomId(), days: String(d.days), base_price: copyFrom ? copiedBasePrice(d) : d.base_price })),
   );
   const [durations, setDurations] = useState(initialDurations);
-  const [initialSquads] = useState<PlanSquads>({
-    internal_squads: plan?.internal_squads ?? [],
-    external_squad: plan?.external_squad ?? null,
+  const [initialSquads] = useState<PlanSquads>(() => {
+    const squadsSource = copyFrom && !canManageSquads ? null : source;
+    return {
+      internal_squads: squadsSource?.internal_squads ?? [],
+      external_squad: squadsSource?.external_squad ?? null,
+    };
   });
   const [squads, setSquads] = useState(initialSquads);
   const squadsChanged = JSON.stringify(squads) !== JSON.stringify(initialSquads);
@@ -225,7 +246,7 @@ function PlanEditDialogBody({
   ]);
   const [initialFieldsKey] = useState(fieldsKey);
   // set here only while creating; an existing plan has its own access dialog
-  const [initialAccess] = useState(() => planAccessValue(null));
+  const [initialAccess] = useState(() => planAccessValue((canManageAccess && copyFrom) || null));
   const [access, setAccess] = useState(initialAccess);
   const durationsChanged = durationsKey(durations) !== durationsKey(initialDurations);
   const isDirty =
@@ -235,6 +256,15 @@ function PlanEditDialogBody({
     JSON.stringify(access) !== JSON.stringify(initialAccess) ||
     // not in fieldsKey: a translation without a name isn't saved, but its text is still typed in
     Object.values(translations).some((draft) => !draft.name.trim() && draft.description.trim());
+  const notCopied = copyFrom
+    ? ([
+        !canManageAccess && copyFrom.availability !== "ALL" && "access",
+        !canManageDurations && copyFrom.durations.length > 0 && "durations",
+        canManageDurations && copyFrom.durations.some((item) => item.overrides.length > 0) && "pinnedPrices",
+        !canManageSquads && (copyFrom.internal_squads.length > 0 || copyFrom.external_squad !== null) && "squads",
+        copyFrom.discount_percent > 0 && "discount",
+      ] as const).filter((item) => item !== false)
+    : [];
   const [isConfirmingClose, setIsConfirmingClose] = useState(false);
   const confirmClose = useCallback(() => setIsConfirmingClose(true), []);
   const forceClose = useModalCloseGuard(isDirty ? confirmClose : null);
@@ -326,8 +356,8 @@ function PlanEditDialogBody({
       if (isCreate) {
         saved = await createPlan({
           ...fields,
-          ...(durationsChanged && { durations: durationsPayload }),
-          ...(squadsChanged && { squads }),
+          ...(durations.length > 0 && { durations: durationsPayload }),
+          ...((squads.internal_squads.length > 0 || squads.external_squad) && { squads }),
           ...(canManageAccess && access.availability !== "ALL" && { access: planAccessPayload(access) }),
         });
       } else {
@@ -357,6 +387,16 @@ function PlanEditDialogBody({
 
       <form onSubmit={(event) => void handleSubmit(event)} className="flex min-h-0 flex-1 flex-col">
         <div className={`${GLASS_DIALOG_BODY_CLASS} flex flex-col gap-3`}>
+          {notCopied.length > 0 && (
+            <div className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2.5 text-sm text-warning">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <div className="flex flex-col gap-1">
+                {notCopied.map((item) => (
+                  <p key={item}>{t(`plans.copy.notCopied.${item}`)}</p>
+                ))}
+              </div>
+            </div>
+          )}
           {plan && (
             <div className={GLASS_DIALOG_CARD_CLASS}>
               <Field label={t("plans.edit.publicCodeLabel")} hint={t("plans.edit.publicCodeHint")}>
@@ -406,7 +446,7 @@ function PlanEditDialogBody({
                     id="plan-name"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    maxLength={32}
+                    maxLength={NAME_MAX_LENGTH}
                     end={<PlanIconPicker value={icon} onChange={setIcon} />}
                   />
                 </Field>
@@ -426,7 +466,7 @@ function PlanEditDialogBody({
                     value={translation.name}
                     placeholder={name}
                     onChange={(event) => setTranslation({ name: event.target.value })}
-                    maxLength={32}
+                    maxLength={NAME_MAX_LENGTH}
                   />
                 </Field>
                 <Field label={t("plans.edit.descriptionLabel")}>
@@ -753,6 +793,7 @@ function DurationRowItem({
         onKeyDown={blockNonDecimalKeys}
         min={0}
         step="0.01"
+        required
         value={row.base_price}
         disabled={disabled}
         onChange={(event) => onChange({ base_price: event.target.value })}
