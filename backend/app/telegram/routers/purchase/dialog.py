@@ -149,6 +149,12 @@ confirm = Window(
         on_click=on_confirm,
         when="can_pay",
     ),
+    Url(
+        Format("{pay_text}"),
+        Format("{payment_url}"),
+        style=LabelIcon("pay_text"),
+        when="payment_url",
+    ),
     # a ListGroup hands its buttons {"data": <window data>, "item": ...}
     ListGroup(
         Button(

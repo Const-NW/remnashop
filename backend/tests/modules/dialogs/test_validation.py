@@ -13,6 +13,7 @@ from app.modules.dialogs.validation import (
     MAX_BUTTONS_PER_ROW,
     MAX_TEXT_LENGTH,
     validate_buttons,
+    validate_copy_value,
     validate_url_value,
     validate_window_text,
     window_text_length,
@@ -172,3 +173,27 @@ def test_every_shipped_window_text_is_editable_as_it_ships(locale: Locale) -> No
                     )
     finally:
         catalog._reset_for_tests()
+
+
+def test_a_custom_window_takes_a_copy_button() -> None:
+    register_all_flow_metadata()
+    (button,) = _url_buttons([0])
+    copy = {**button.__dict__, "link_type": ButtonLinkType.COPY}
+    _validate([DialogButtonInputDto(**{**copy, "url_value": "Link: ${subscription_url}"})])
+    with pytest.raises(ValidationError) as error:
+        _validate([DialogButtonInputDto(**{**copy, "url_value": None})])
+    assert error.value.code == ErrorCode.DIALOG_BUTTON_COPY_TEXT_MISSING
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [
+        ("  ", ErrorCode.DIALOG_BUTTON_COPY_TEXT_MISSING),
+        ("${no_such_variable}", ErrorCode.DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN),
+        ("a" * 257, ErrorCode.DIALOG_BUTTON_COPY_TEXT_TOO_LONG),
+    ],
+)
+def test_rejects_unusable_copy_text(value: str, code: ErrorCode) -> None:
+    with pytest.raises(ValidationError) as error:
+        validate_copy_value(value)
+    assert error.value.code == code

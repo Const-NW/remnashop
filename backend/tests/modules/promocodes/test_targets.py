@@ -27,6 +27,7 @@ from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.remnawave import FakeUserStore, _user_payload
+from tests.modules.promocodes.factories import make_audience
 from tests.modules.promocodes.test_usecases import _activate_use_case
 from tests.modules.subscriptions.factories import create_subscription, make_plan_snapshot
 
@@ -185,6 +186,7 @@ async def test_targets_list_what_days_leave_active(
         PlanRepository(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         PromocodeTargets(
             PlanRepository(promocode_repository.session),
             AddOnRepository(promocode_repository.session),

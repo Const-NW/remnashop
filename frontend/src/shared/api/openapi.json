@@ -2665,6 +2665,301 @@
         "title": "AttributedUserResponse",
         "type": "object"
       },
+      "AudienceFiltersDto-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "ad_link_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ad Link Ids",
+            "type": "array"
+          },
+          "expired_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expired Within Days"
+          },
+          "expires_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires Within Days"
+          },
+          "has_email": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Email"
+          },
+          "has_telegram": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Telegram"
+          },
+          "locales": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "title": "Locales",
+            "type": "array"
+          },
+          "not_connected_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Connected Within Days"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
+          "plan_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Plan Ids",
+            "type": "array"
+          },
+          "referred": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referred"
+          },
+          "registered_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered From"
+          },
+          "registered_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered To"
+          },
+          "subscription": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AudienceSubscriptionFilter"
+            },
+            "title": "Subscription",
+            "type": "array"
+          }
+        },
+        "title": "AudienceFiltersDto",
+        "type": "object"
+      },
+      "AudienceFiltersDto-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "ad_link_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ad Link Ids",
+            "type": "array"
+          },
+          "expired_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expired Within Days"
+          },
+          "expires_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires Within Days"
+          },
+          "has_email": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Email"
+          },
+          "has_telegram": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Telegram"
+          },
+          "locales": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "title": "Locales",
+            "type": "array"
+          },
+          "not_connected_within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Connected Within Days"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
+          "plan_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Plan Ids",
+            "type": "array"
+          },
+          "referred": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referred"
+          },
+          "registered_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered From"
+          },
+          "registered_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered To"
+          },
+          "subscription": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AudienceSubscriptionFilter"
+            },
+            "title": "Subscription",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subscription",
+          "plan_ids",
+          "expires_within_days",
+          "expired_within_days",
+          "paid",
+          "locales",
+          "registered_from",
+          "registered_to",
+          "ad_link_ids",
+          "referred",
+          "not_connected_within_days",
+          "has_telegram",
+          "has_email"
+        ],
+        "title": "AudienceFiltersDto",
+        "type": "object"
+      },
       "AudiencePreviewResponse": {
         "properties": {
           "by_channel": {
@@ -2699,6 +2994,17 @@
         ],
         "title": "AudiencePreviewResponse",
         "type": "object"
+      },
+      "AudienceSubscriptionFilter": {
+        "enum": [
+          "ACTIVE",
+          "TRIAL",
+          "EXPIRED",
+          "LIMITED",
+          "NONE"
+        ],
+        "title": "AudienceSubscriptionFilter",
+        "type": "string"
       },
       "AuthResponse": {
         "properties": {
@@ -3837,7 +4143,7 @@
           "subscription": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/BroadcastSubscriptionFilter"
+              "$ref": "#/components/schemas/AudienceSubscriptionFilter"
             },
             "title": "Subscription",
             "type": "array"
@@ -3985,7 +4291,7 @@
           "subscription": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/BroadcastSubscriptionFilter"
+              "$ref": "#/components/schemas/AudienceSubscriptionFilter"
             },
             "title": "Subscription",
             "type": "array"
@@ -4000,7 +4306,6 @@
           }
         },
         "required": [
-          "user_ids",
           "subscription",
           "plan_ids",
           "expires_within_days",
@@ -4013,7 +4318,8 @@
           "referred",
           "not_connected_within_days",
           "has_telegram",
-          "has_email"
+          "has_email",
+          "user_ids"
         ],
         "title": "BroadcastAudienceDto",
         "type": "object"
@@ -4786,17 +5092,6 @@
         "title": "BroadcastStatus",
         "type": "string"
       },
-      "BroadcastSubscriptionFilter": {
-        "enum": [
-          "ACTIVE",
-          "TRIAL",
-          "EXPIRED",
-          "LIMITED",
-          "NONE"
-        ],
-        "title": "BroadcastSubscriptionFilter",
-        "type": "string"
-      },
       "BroadcastSummaryResponse": {
         "properties": {
           "by_status": {
@@ -4878,7 +5173,8 @@
           "action",
           "navigate",
           "url",
-          "web_app"
+          "web_app",
+          "copy"
         ],
         "title": "ButtonLinkType",
         "type": "string"
@@ -6683,6 +6979,15 @@
             },
             "title": "Allowed User Ids",
             "type": "array"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceFiltersDto-Input",
+            "default": {
+              "ad_link_ids": [],
+              "locales": [],
+              "plan_ids": [],
+              "subscription": []
+            }
           },
           "availability": {
             "$ref": "#/components/schemas/PromocodeAvailability",
@@ -8532,6 +8837,7 @@
           "AD_LINK_HAS_ATTRIBUTIONS",
           "AD_LINK_NOT_FOUND",
           "AD_LINK_NO_CHANNEL",
+          "AD_LINK_USED_BY_PROMOCODE",
           "ALLOWED_LIST_EMPTY",
           "ANALYTICS_PERIOD_INVALID",
           "ANCHOR_CURRENCY_INVALID",
@@ -8622,6 +8928,9 @@
           "DEVICE_RESET_DISABLED",
           "DIALOG_ACTION_NOT_IN_WINDOW",
           "DIALOG_ACTION_UNKNOWN",
+          "DIALOG_BUTTON_COPY_TEXT_MISSING",
+          "DIALOG_BUTTON_COPY_TEXT_TOO_LONG",
+          "DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN",
           "DIALOG_BUTTON_LABEL_EMPTY",
           "DIALOG_BUTTON_LIMIT_REACHED",
           "DIALOG_BUTTON_POSITION_TAKEN",
@@ -8792,6 +9101,7 @@
           "RECURRING_PAYMENT_STATE_CHANGED",
           "PRICING_PREVIEW_AMBIGUOUS",
           "PROMOCODE_ALREADY_ACTIVATED",
+          "PROMOCODE_AUDIENCE_INVALID",
           "PROMOCODE_CODE_TAKEN",
           "PROMOCODE_DISCOUNT_NOT_BETTER",
           "PROMOCODE_EXISTING_USERS_ONLY",
@@ -15777,6 +16087,9 @@
             "title": "Allowed User Ids",
             "type": "array"
           },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceFiltersDto-Output"
+          },
           "availability": {
             "$ref": "#/components/schemas/PromocodeAvailability"
           },
@@ -15895,6 +16208,7 @@
           "availability",
           "allowed_user_ids",
           "prior_customers_only",
+          "audience",
           "allowed_plan_ids",
           "expires_at",
           "max_activations",
@@ -25277,6 +25591,16 @@
               }
             ],
             "title": "Allowed User Ids"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceFiltersDto-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "availability": {
             "anyOf": [

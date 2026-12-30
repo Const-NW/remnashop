@@ -25,6 +25,7 @@ import { usePermissions } from "@entities/user/use-current-user";
 import { TransactionDetailsDialog } from "@features/transaction-details/TransactionDetailsDialog";
 import { formatDuration } from "@shared/lib/duration";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useBackgroundRefresh } from "@shared/lib/use-background-refresh";
 import { ALL_TIME_TREND_DAYS, DAY_MS, PERIOD_DAYS, type PeriodDays } from "@shared/lib/period";
 import { LoadGate, LoadGateHold } from "@shared/lib/load-gate";
 import { useEntityChanged } from "@shared/lib/entity-dialogs";
@@ -66,6 +67,13 @@ const ROW_GRID_CLASSNAME =
 
 const STATUS_FILTERS: readonly string[] = [...STATUSES, UNFULFILLED_STATUS, CHARGEBACK_STATUS];
 
+type PageFilters = TransactionListFilters & { period: PeriodDays };
+
+// the period's start moves with the clock, so each request takes its own: the tab may stay open for days
+function requestFilters({ period, ...filters }: PageFilters): TransactionListFilters {
+  return { ...filters, createdFrom: period ? new Date(Date.now() - period * DAY_MS).toISOString() : undefined };
+}
+
 function TransactionsListPage() {
   const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
@@ -88,52 +96,53 @@ function TransactionsListPage() {
   const gatewayOptions = gatewaysState.kind === "ready" ? gatewaysState.data : [];
 
   const hasFilters = Boolean(status || gatewayType || purchaseType || period);
-  const baseFilters = useMemo<TransactionListFilters>(
+  const baseFilters = useMemo<PageFilters>(
     () => ({
       status: STATUSES.find((value) => value === status),
       unfulfilled: status === UNFULFILLED_STATUS || undefined,
       chargeback: status === CHARGEBACK_STATUS || undefined,
       gatewayType: gatewayType || undefined,
       purchaseType: (purchaseType || undefined) as PurchaseType | undefined,
-      createdFrom: period ? new Date(Date.now() - period * DAY_MS).toISOString() : undefined,
+      period,
     }),
     [status, gatewayType, purchaseType, period],
   );
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload, refresh } = usePaginatedList(
     (filters, _page, signal, loaded?: TransactionItem[]) =>
-      listTransactionsAfter({ ...filters, pageSize: DEFAULT_PAGE_SIZE }, loaded, signal),
+      listTransactionsAfter({ ...requestFilters(filters), pageSize: DEFAULT_PAGE_SIZE }, loaded, signal),
     baseFilters,
   );
 
-  const [summaryState, reloadSummary] = useAsyncResource((signal) => getTransactionSummary(baseFilters, signal), {
-    deps: [baseFilters],
-    keepData: true,
-  });
-  // the previous window of the same length; for "all time", the last ALL_TIME_TREND_DAYS days
-  const [compareState, reloadCompare] = useAsyncResource(
-    (signal) => {
+  // loaded as a pair: a trend is their difference, so neither may be newer than the other
+  const [summariesState, reloadSummaries] = useAsyncResource(
+    async (signal) => {
       const now = Date.now();
-      return getTransactionSummary(
-        period
-          ? {
-              ...baseFilters,
-              createdFrom: new Date(now - 2 * period * DAY_MS).toISOString(),
-              createdTo: new Date(now - period * DAY_MS).toISOString(),
-            }
-          : { ...baseFilters, createdFrom: new Date(now - ALL_TIME_TREND_DAYS * DAY_MS).toISOString() },
-        signal,
-      );
+      // the previous window of the same length; for "all time", the last ALL_TIME_TREND_DAYS days
+      const compareWindow = period
+        ? {
+            createdFrom: new Date(now - 2 * period * DAY_MS).toISOString(),
+            createdTo: new Date(now - period * DAY_MS).toISOString(),
+          }
+        : { createdFrom: new Date(now - ALL_TIME_TREND_DAYS * DAY_MS).toISOString() };
+      const [summary, compare] = await Promise.all([
+        getTransactionSummary(requestFilters(baseFilters), signal),
+        getTransactionSummary({ ...baseFilters, ...compareWindow }, signal),
+      ]);
+      return { summary, compare };
     },
-    { deps: [baseFilters, period] },
+    { deps: [baseFilters], keepData: true, keepOnReloadError: true },
   );
   useEntityChanged("order", () => {
     reload();
-    reloadSummary();
-    reloadCompare();
+    reloadSummaries();
   });
-  const summary = summaryState.kind === "ready" ? summaryState.data : null;
-  const compareSummary = compareState.kind === "ready" ? compareState.data : null;
+  useBackgroundRefresh(() => {
+    void refresh();
+    reloadSummaries();
+  });
+  const summary = summariesState.kind === "ready" ? summariesState.data.summary : null;
+  const compareSummary = summariesState.kind === "ready" ? summariesState.data.compare : null;
 
   const groups = useMemo(
     () => (state.kind === "ready" ? groupByDay(state.items, (item) => item.created_at) : []),
@@ -259,7 +268,7 @@ function TransactionsListPage() {
 
       <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
-      <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
+      <LoadGateHold isLoading={state.kind === "loading" || summariesState.kind === "loading"} />
       <div className="flex flex-col gap-3 md:gap-5">
       <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
@@ -450,8 +459,7 @@ function TransactionsListPage() {
                 ? { ...prev, items: prev.items.map((item) => (item.id === changed.id ? changed : item)) }
                 : prev,
             );
-            reloadSummary();
-            reloadCompare();
+            reloadSummaries();
           }}
         />
       )}

@@ -9,6 +9,7 @@ from pydantic import Field
 from app.core.constants import DEFAULT_PAGE_SIZE
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import Currency, PromocodeAvailability, PromocodeRewardType, UpperStrEnum
+from app.modules.audience import AudienceFiltersDto
 
 
 # derived from is_active + expires_at; never stored
@@ -40,6 +41,7 @@ class PromocodeDto(BaseDto, TimestampMixin):
     availability: PromocodeAvailability = PromocodeAvailability.ALL
     allowed_user_ids: list[int] = Field(default_factory=list)
     prior_customers_only: bool = False
+    audience: AudienceFiltersDto = AudienceFiltersDto()
     allowed_plan_ids: list[int] = Field(default_factory=list)
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = None
@@ -66,6 +68,7 @@ class CreatePromocodeDto:
     availability: PromocodeAvailability = PromocodeAvailability.ALL
     allowed_user_ids: list[int] = field(default_factory=list)
     prior_customers_only: bool = False
+    audience: AudienceFiltersDto = field(default_factory=AudienceFiltersDto)
     allowed_plan_ids: list[int] = field(default_factory=list)
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = None
@@ -87,6 +90,7 @@ class UpdatePromocodeDto:
     availability: Optional[PromocodeAvailability] = None
     allowed_user_ids: Optional[list[int]] = None
     prior_customers_only: Optional[bool] = None
+    audience: Optional[AudienceFiltersDto] = None
     allowed_plan_ids: Optional[list[int]] = None
     expires_at: Optional[datetime] = None
     max_activations: Optional[int] = None

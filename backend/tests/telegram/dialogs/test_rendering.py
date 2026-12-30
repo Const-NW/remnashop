@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from typing import Optional
 from unittest.mock import MagicMock
 
 import pytest
@@ -500,3 +501,31 @@ async def test_cabinet_web_app_button_opens_in_browser_without_mini_app_sign_in(
     )
 
     assert rows[0][0]["link_type"] == expected
+
+
+@pytest.mark.parametrize(
+    ("template", "url", "expected"),
+    [
+        ("${subscription.url}", "https://sub.example.com/a?b=c", "https://sub.example.com/a?b=c"),
+        # not a URL, so nothing in it is percent-encoded
+        (
+            "Link: ${subscription.url}",
+            "https://sub.example.com/a",
+            "Link: https://sub.example.com/a",
+        ),
+        ("Link: ${subscription.url}", "", None),
+        ("PROMO", "", "PROMO"),
+    ],
+)
+async def test_copy_button_text(template: str, url: str, expected: Optional[str]) -> None:
+    button = _web_app_button(template)
+    button.link_type = ButtonLinkType.COPY
+
+    rows = await render_dialog_buttons(
+        "menu.main",
+        _OneWindowCache(button),  # type: ignore[arg-type]
+        _FakeRunner(),  # type: ignore[arg-type]
+        {"subscription_url": url},
+    )
+
+    assert rows[0][0]["url_value"] == expected

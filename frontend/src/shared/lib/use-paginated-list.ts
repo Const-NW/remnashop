@@ -23,10 +23,27 @@ interface PaginatedList<T> {
   loadMore: () => Promise<void>;
   /** refetches page 1 as a filter change would, dropping the pages loaded past it */
   reload: () => void;
+  /** quietly refetches every page on screen; a failure or an open row menu keeps the current rows */
+  refresh: () => Promise<void>;
 }
 
 function defaultKey(item: unknown): unknown {
   return typeof item === "object" && item !== null && "id" in item ? item.id : undefined;
+}
+
+// rows added since page 1 shift offsets, so a later page can repeat one already shown
+function appendFresh<T>(shownItems: T[], items: T[], keyOf: (item: T) => unknown): T[] {
+  const shown = new Set(shownItems.map(keyOf));
+  const fresh = items.filter((item) => {
+    const key = keyOf(item);
+    return key === undefined || key === null || !shown.has(key);
+  });
+  return [...shownItems, ...fresh];
+}
+
+// ActionMenu's trigger: its popover stays where it opened, so rows moving under it would put it beside another one
+function isMenuOpen(): boolean {
+  return document.querySelector('[aria-expanded="true"]') !== null;
 }
 
 // most refetches resolve well under this, so typing in a filter doesn't flash the list dim on every pause
@@ -52,6 +69,7 @@ export function usePaginatedList<T, F>(
   // bumped on every page-1 load; a load-more started under an older value drops its
   // result instead of appending stale rows to a list that was already replaced
   const loadGenRef = useRef(0);
+  const refreshControllerRef = useRef<AbortController>(null);
   const fetchPageRef = useRef(fetchPage);
   fetchPageRef.current = fetchPage;
 
@@ -77,6 +95,7 @@ export function usePaginatedList<T, F>(
       });
     return () => {
       controller.abort();
+      refreshControllerRef.current?.abort();
       clearTimeout(showFetchingTimeout);
     };
   }, [filters, reloadToken]);
@@ -84,19 +103,15 @@ export function usePaginatedList<T, F>(
   const loadMore = async () => {
     const gen = loadGenRef.current;
     const nextPage = page + 1;
+    // the next page's cursor comes from the rows on screen: a refresh must not replace them now
+    refreshControllerRef.current?.abort();
     setIsLoadingMore(true);
     try {
       const result = await fetchPageRef.current(filters, nextPage, undefined, state.kind === "ready" ? state.items : []);
       if (gen !== loadGenRef.current) return;
       setState((prev) => {
         if (prev.kind !== "ready") return prev;
-        // rows added since page 1 shift offsets, so a later page can repeat one already shown
-        const shown = new Set(prev.items.map(keyOf));
-        const fresh = result.items.filter((item) => {
-          const key = keyOf(item);
-          return key === undefined || key === null || !shown.has(key);
-        });
-        return { kind: "ready", items: [...prev.items, ...fresh], total: result.total };
+        return { kind: "ready", items: appendFresh(prev.items, result.items, keyOf), total: result.total };
       });
       setPage(nextPage);
     } catch {
@@ -106,9 +121,32 @@ export function usePaginatedList<T, F>(
     }
   };
 
+  const refresh = async () => {
+    if (state.kind !== "ready" || isLoadingMore || isMenuOpen()) return;
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+    let items: T[] = [];
+    let total = 0;
+    try {
+      for (let nextPage = 1; nextPage <= page; nextPage += 1) {
+        const result = await fetchPageRef.current(filters, nextPage, controller.signal, items);
+        if (controller.signal.aborted) return;
+        items = appendFresh(items, result.items, keyOf);
+        total = result.total;
+        if (items.length >= total) break;
+      }
+    } catch {
+      return;
+    }
+    if (isMenuOpen()) return;
+    // rows edited or loaded meanwhile are newer than this answer
+    setState((prev) => (prev === state ? { kind: "ready", items, total } : prev));
+  };
+
   const hasMore = state.kind === "ready" && state.items.length < state.total;
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
-  return { state, setState, isFetching, isLoadingMore, hasMore, loadMore, reload };
+  return { state, setState, isFetching, isLoadingMore, hasMore, loadMore, reload, refresh };
 }

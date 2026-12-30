@@ -28,6 +28,7 @@ from app.core.enums import (
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
 from app.core.utils.time import datetime_now, range_end_utc, range_start_utc
+from app.modules.audience import any_missing
 from app.modules.broadcasts.audience import (
     deliverable_email,
 )
@@ -170,20 +171,14 @@ class BroadcastRepository:
         return await self._with_creator(await self._get_row(broadcast_id))
 
     async def has_missing_references(self, audience: BroadcastAudienceDto) -> bool:
-        for model, ids in (
-            (Plan, audience.plan_ids),
-            (AdLink, audience.ad_link_ids),
-            (User, audience.user_ids),
-        ):
-            unique = set(ids)
-            if not unique:
-                continue
-            found = await self.session.scalar(
-                select(func.count()).select_from(model).where(in_ids(model.id, unique))
-            )
-            if (found or 0) != len(unique):
-                return True
-        return False
+        return await any_missing(
+            self.session,
+            (
+                (Plan, audience.plan_ids),
+                (AdLink, audience.ad_link_ids),
+                (User, audience.user_ids),
+            ),
+        )
 
     async def get_by_id_for_update(self, broadcast_id: int) -> BroadcastDto:
         row = await self.session.scalar(

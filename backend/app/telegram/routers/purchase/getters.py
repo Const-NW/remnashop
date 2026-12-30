@@ -29,9 +29,7 @@ from app.modules.subscriptions import (
     ListOwnSubscriptionsUseCase,
     SubscriptionDto,
 )
-from app.modules.transactions import (
-    QuoteCheckoutUseCase,
-)
+from app.modules.transactions import CreateCheckoutUseCase, QuoteCheckoutUseCase
 from app.modules.users import UserDto
 from app.telegram.dialogs.context import selected_subscription_id
 from app.telegram.dialogs.rendering import (
@@ -60,6 +58,7 @@ from app.telegram.routers.purchase.handlers import (
     clear_recurring_choice,
     method_name,
     plans_for,
+    prepare_payment_url,
     price_in,
     price_key,
     selected_plan,
@@ -403,6 +402,7 @@ async def confirm_getter(
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
     get_recurring_terms: FromDishka[GetCheckoutRecurringTermsUseCase],
+    create_checkout: FromDishka[CreateCheckoutUseCase],
     bot: Bot,
     i18n: FromDishka[TranslatorHub],
     **kwargs: Any,
@@ -455,6 +455,7 @@ async def confirm_getter(
             notices.append(render_window_text(runner, "frg-purchase-recurring-required"))
     is_free = selected_price(data) == 0
     receipt = _receipt(data, user.language)
+    payment_url = await prepare_payment_url(dialog_manager, create_checkout)
     return {
         "window_text": render_window_text(
             runner,
@@ -486,7 +487,9 @@ async def confirm_getter(
         "recurring_choices": [{"id": consent_callback_id(terms.terms_id)}] if terms else [],
         "recurring_on": terms is not None and not accepted,
         "recurring_off": accepted,
-        "can_pay": not data.get("recurring_required", False) or accepted or is_free,
+        "payment_url": payment_url,
+        "can_pay": payment_url is None
+        and (not data.get("recurring_required", False) or accepted or is_free),
         "recurring_on_text": label_with_icon(runner, "btn-recurring.consent-off"),
         "recurring_off_text": label_with_icon(runner, "btn-recurring.consent-on"),
         "pay_text": label_with_icon(runner, "btn-purchase.get-free")
