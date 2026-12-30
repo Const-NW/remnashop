@@ -21,10 +21,13 @@ import type { UserDetailsTab } from "@features/user-details/UserDetailsDialog";
 import { useUserActions } from "@features/user-details/use-user-actions";
 import { useEntityChanged } from "@shared/lib/entity-dialogs";
 import { LoadGate, LoadGateHold } from "@shared/lib/load-gate";
+import { allValues } from "@shared/lib/all-values";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useBackgroundRefresh } from "@shared/lib/use-background-refresh";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { formatPercent } from "@shared/lib/format";
 import { formatDate, formatRelative } from "@shared/lib/relative-time";
+import { useStoredSort } from "@shared/lib/use-stored-sort";
 import { useUrlSearch } from "@shared/lib/use-url-search";
 import { useDebouncedValue } from "@shared/lib/use-debounced-value";
 import { initials } from "@shared/lib/initials";
@@ -46,6 +49,7 @@ import { Pressable } from "@shared/ui/Pressable";
 type Kpi = "all" | "subscribed" | "churned" | "blocked";
 
 const KPIS: Kpi[] = ["all", "subscribed", "churned", "blocked"];
+const SORTS = allValues<UserSort>()(["created_at", "points", "discount", "name", "channels", "subscriptions", "last_seen"]);
 const FILTER_DEBOUNCE_MS = 200;
 
 // phone: no channels and subscriptions columns
@@ -102,7 +106,7 @@ export function UsersPage() {
   const [blockedBy, setBlockedBy] = useState<BlockedBy | typeof DELETED_FILTER | "">("");
   const [subscription, setSubscription] = useState("");
   const [trial, setTrial] = useState("");
-  const [sort, setSort] = useState<{ by: UserSort; descending: boolean }>({ by: "created_at", descending: true });
+  const [sort, setSort] = useStoredSort("users", SORTS, { by: "created_at", descending: true });
 
   const currentUserState = useCurrentUser();
   const permissions = usePermissions();
@@ -116,6 +120,7 @@ export function UsersPage() {
   const [statsState, refreshStats] = useAsyncResource((signal) => getUserListStats(includeStaff, signal), {
     deps: [includeStaff],
     keepData: true,
+    keepOnReloadError: true,
   });
   const stats = statsState.kind === "ready" ? statsState.data : null;
 
@@ -134,13 +139,17 @@ export function UsersPage() {
     [debouncedSearch, includeStaff, blockedBy, subscription, trial, sort],
   );
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload, refresh } = usePaginatedList(
     (filters, page, signal) => listUsers({ ...filters, page, pageSize: DEFAULT_PAGE_SIZE }, signal),
     baseFilters,
   );
   // a card opened from the header search changed or deleted someone
   useEntityChanged("user", () => {
     reload();
+    refreshStats();
+  });
+  useBackgroundRefresh(() => {
+    void refresh();
     refreshStats();
   });
 
@@ -173,7 +182,7 @@ export function UsersPage() {
   });
 
   const toggleSort = (by: UserSort) =>
-    setSort((prev) => ({ by, descending: prev.by === by ? !prev.descending : by !== "name" }));
+    setSort({ by, descending: sort.by === by ? !sort.descending : by !== "name" });
 
   const sortHeader = (by: UserSort, label: string) => {
     const isActive = sort.by === by;

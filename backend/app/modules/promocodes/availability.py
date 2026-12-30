@@ -7,6 +7,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.utils.time import datetime_now
 from app.modules.plans import PlanDto, PlanRepository
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.dto import PromocodeActivationDto, PromocodeDto
 from app.modules.promocodes.repository import PromocodeRepository
 from app.modules.promocodes.rules import assert_usable, is_promocode_live
@@ -118,16 +119,13 @@ async def _assert_purchase_history(
         )
 
 
-async def assert_available_to(
+async def _assert_availability(
     promo: PromocodeDto,
     actor: Actor,
     subscription_repository: SubscriptionRepository,
     referrer_lookup: ReferrerLookup,
     transaction_repository: TransactionRepository,
 ) -> None:
-    """Shared by ValidatePromocodeUseCase (the pre-activation preview) and
-    ActivatePromocodeUseCase (the real thing). The two must agree, or the
-    preview says "available" on a code activation then refuses."""
     if promo.availability is PromocodeAvailability.ALL:
         return
     if promo.availability in (PromocodeAvailability.NEW, PromocodeAvailability.EXISTING):
@@ -158,6 +156,23 @@ async def assert_available_to(
         f"Promocode '{promo.code}' is not available to this user",
         code=ErrorCode.PROMOCODE_NOT_AVAILABLE,
     )
+
+
+async def assert_available_to(
+    promo: PromocodeDto,
+    actor: Actor,
+    subscription_repository: SubscriptionRepository,
+    referrer_lookup: ReferrerLookup,
+    transaction_repository: TransactionRepository,
+    audience: PromocodeAudience,
+) -> None:
+    """Shared by ValidatePromocodeUseCase (the pre-activation preview) and
+    ActivatePromocodeUseCase (the real thing). The two must agree, or the
+    preview says "available" on a code activation then refuses."""
+    await _assert_availability(
+        promo, actor, subscription_repository, referrer_lookup, transaction_repository
+    )
+    await audience.assert_matches(promo, actor)
 
 
 def assert_discount_improves(promo: PromocodeDto, user: UserDto) -> None:

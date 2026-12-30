@@ -61,7 +61,6 @@ from app.modules.subscriptions import (
 from app.modules.transactions.checkout_pricing import CheckoutPricer, link_code_matches
 from app.modules.transactions.dto import (
     CheckoutResultDto,
-    CheckTransactionPaymentDto,
     CreateCheckoutDto,
     CreateTransactionDto,
     PriceQuote,
@@ -82,6 +81,10 @@ from app.modules.transactions.saved_charge import (
 )
 from app.modules.transactions.saved_method_offer import SavedMethodOffers
 from app.modules.transactions.unpaid_orders import give_back_purchase_discount
+from app.modules.transactions.usecases._unpaid_orders import (
+    cancel_unpaid_order,
+    checked_with_gateway,
+)
 from app.modules.transactions.usecases.check_transaction_payment import (
     CheckTransactionPaymentUseCase,
 )
@@ -243,6 +246,18 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 code=ErrorCode.PRICE_CHANGED,
             )
 
+    async def _cancel_unpaid(
+        self, order_id: int, user_id: int, channel: PurchaseChannel
+    ) -> Optional[TransactionDto]:
+        return await cancel_unpaid_order(
+            order_id,
+            user_id,
+            channel,
+            transaction_repository=self._transaction_repository,
+            user_repository=self._user_repository,
+            recurring_checkout=self._recurring_checkout,
+        )
+
     async def _cancel_replaced(
         self, user_id: int, order_id: Optional[int], channel: PurchaseChannel
     ) -> Optional[int]:
@@ -253,15 +268,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         if order_id is None:
             return None
         async with self._uow:
-            replaced = await self._transaction_repository.cancel_own_pending(order_id, user_id)
+            replaced = await self._cancel_unpaid(order_id, user_id, channel)
             if replaced is None:
                 if await self._transaction_repository.has_open_saved_charge(user_id, order_id):
                     raise _charge_in_progress(user_id)
                 return None
-            await give_back_purchase_discount(
-                self._user_repository, self._transaction_repository, replaced
-            )
-            await self._recurring_checkout.revoke_consent(replaced.recurring_consent_id, channel)
         logger.info(f"Order '{order_id}' of user '{user_id}' canceled, replaced by a new checkout")
         return order_id
 
@@ -280,20 +291,10 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 pending=await self._transaction_repository.count_open_new_orders(user_id, now),
             ) or not await self._below_cap(user_id, pending=0):
                 return []
-            candidates = await self._transaction_repository.list_unpaid_new_order_ids(user_id, now)
-        checked = []
-        for order_id in candidates:
-            try:
-                await self._check_payment_use_case.system(
-                    CheckTransactionPaymentDto(transaction_id=order_id, client_ip=None)
-                )
-            except ConflictError:
-                pass  # no status API for this gateway
-            except Exception as error:  # an unanswered check keeps the order
-                logger.warning(f"Kept unpaid order '{order_id}' of user '{user_id}': {error}")
-                continue
-            checked.append(order_id)
-        return checked
+            candidates = await self._transaction_repository.list_unpaid_order_ids(
+                user_id, now, purchase_type=PurchaseType.NEW
+            )
+        return await checked_with_gateway(candidates, self._check_payment_use_case)
 
     async def _make_room(
         self, user_id: int, channel: PurchaseChannel, order_ids: list[int], open_orders: int
@@ -306,13 +307,8 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             if await self._below_cap(user_id, pending=open_orders):
                 break
             # PAID by now, or replaced by another checkout: not ours to cancel
-            replaced = await self._transaction_repository.cancel_own_pending(order_id, user_id)
-            if replaced is None:
+            if await self._cancel_unpaid(order_id, user_id, channel) is None:
                 continue
-            await give_back_purchase_discount(
-                self._user_repository, self._transaction_repository, replaced
-            )
-            await self._recurring_checkout.revoke_consent(replaced.recurring_consent_id, channel)
             logger.info(
                 f"Order '{order_id}' of user '{user_id}' canceled, replaced by a new checkout"
             )

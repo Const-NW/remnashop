@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AddOnListItem } from "@entities/addons/api";
+import { EMPTY_AUDIENCE_FILTERS } from "@entities/audience/api";
 import type { Plan } from "@entities/plans/api";
 import {
   type CreatePromocodeRequest,
@@ -20,6 +21,7 @@ import {
   REWARD_TYPE_ICON,
   REWARD_TYPES,
 } from "@entities/promocodes/display";
+import { PromocodeAudienceField } from "@entities/promocodes/PromocodeAudienceField";
 import {
   PromocodeLimitsFields,
 } from "@entities/promocodes/PromocodeLimitsFields";
@@ -75,6 +77,7 @@ function PromocodeCreateDialogBody({
     availability: "ALL",
     allowedUserIds: [],
     priorCustomersOnly: false,
+    audience: EMPTY_AUDIENCE_FILTERS,
     allowedPlanIds: [],
     expiresAt: "",
     maxActivations: "",
@@ -332,6 +335,11 @@ function PromocodeCreateDialogBody({
             value={limits}
             onChange={setLimits}
             plans={PLAN_LIMITED_REWARDS.includes(rewardType) ? plans : undefined}
+          />
+          <PromocodeAudienceField
+            value={limits.audience}
+            onChange={(audience) => setLimits({ ...limits, audience })}
+            plans={plans}
           />
         </div>
 

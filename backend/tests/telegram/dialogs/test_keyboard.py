@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from typing import Optional
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -722,3 +723,37 @@ async def test_render_keyboard_copies_the_value_of_a_copy_action(url: str, rende
             assert keyboard == []
     finally:
         catalog._reset_for_tests()
+
+
+@pytest.mark.parametrize(
+    ("value", "rendered"),
+    [("https://sub.example.com/a", True), ("a" * 256, True), ("a" * 257, False), (None, False)],
+)
+async def test_render_keyboard_copy_button(value: Optional[str], rendered: bool) -> None:
+    catalog.register_copy_action("copy_referral_url", "referral_url")
+    data = {
+        "referral_url": "https://t.me/bot?start=ref",
+        "buttons": [
+            [
+                {
+                    "id": 1,
+                    "text": "Copy",
+                    "style": None,
+                    "icon_custom_emoji_id": None,
+                    "link_type": ButtonLinkType.COPY,
+                    "action_key": "copy_referral_url",
+                    "target_window_key": None,
+                    "url_value": value,
+                }
+            ]
+        ],
+    }
+
+    keyboard = await ConfigKeyboard(window_key="menu.main")._render_keyboard(data, MagicMock())
+
+    if rendered:
+        # its own text, whatever action key the row still holds
+        assert keyboard[0][0].copy_text.text == value
+        assert keyboard[0][0].callback_data is None
+    else:
+        assert keyboard == []

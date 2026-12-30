@@ -15,7 +15,7 @@ import {
   MAX_CAPTION_LENGTH,
   MAX_TEXT_LENGTH,
   buttonLimitProblem,
-  invalidUrlButton,
+  invalidValueButton,
   listWindows,
   replaceButtons,
   resetAll,
@@ -284,8 +284,8 @@ export function DialogCanvasEditor() {
     catalog !== null &&
     windows.filter((w) => w.kind === "custom").length >=
       catalog.custom_window_limit;
-  const brokenUrlButton = catalog
-    ? invalidUrlButton(buttons, catalog.variable_keys)
+  const brokenValueButton = catalog
+    ? invalidValueButton(buttons, catalog.variable_keys)
     : null;
   const limitProblem = buttonLimitProblem(buttons);
   const canResetAll = permissions.includes("DIALOGS_WINDOWS_RESET_ALL");
@@ -565,7 +565,7 @@ export function DialogCanvasEditor() {
                     <SaveFooter
                       dirty
                       saving={isSaving}
-                      disabled={brokenUrlButton !== null || limitProblem !== null}
+                      disabled={brokenValueButton !== null || limitProblem !== null}
                       onSave={() => void handleSaveButtons()}
                       beside={
                         <>
@@ -588,7 +588,15 @@ export function DialogCanvasEditor() {
                       </Button>
                     </div>
                   )}
-                  {brokenUrlButton !== null && <p className="text-xs text-error">{t("dialogs.inspector.buttonUrlInvalidGrid")}</p>}
+                  {brokenValueButton !== null && (
+                    <p className="text-xs text-error">
+                      {t(
+                        brokenValueButton.link_type === "copy"
+                          ? "dialogs.inspector.buttonCopyInvalidGrid"
+                          : "dialogs.inspector.buttonUrlInvalidGrid",
+                      )}
+                    </p>
+                  )}
                   {limitProblem !== null && (
                     <p className="text-xs text-error">
                       {limitProblem.kind === "row"

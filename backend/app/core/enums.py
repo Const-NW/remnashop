@@ -452,6 +452,7 @@ class ButtonLinkType(StrEnum):
     NAVIGATE = auto()
     URL = auto()
     WEB_APP = auto()
+    COPY = auto()
 
 
 class ButtonStyleKind(StrEnum):

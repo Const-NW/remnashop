@@ -28,11 +28,13 @@ import { isUnlimitedExpiry } from "@shared/lib/duration";
 import { useEntityChanged } from "@shared/lib/entity-dialogs";
 import { formatPercent } from "@shared/lib/format";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useBackgroundRefresh } from "@shared/lib/use-background-refresh";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { GroupToggle } from "@shared/ui/GroupToggle";
 import { ListRow } from "@shared/ui/ListRow";
 import { useDebouncedValue } from "@shared/lib/use-debounced-value";
+import { useStoredSort } from "@shared/lib/use-stored-sort";
 import { useUrlSearch } from "@shared/lib/use-url-search";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { AnimatedHeight } from "@shared/ui/glass/AnimatedHeight";
@@ -52,6 +54,7 @@ import { useCollapsedSet } from "@shared/lib/use-collapsed-set";
 import { allValues } from "@shared/lib/all-values";
 
 const STATUSES = allValues<SubscriptionStatus>()(["ACTIVE", "LIMITED", "EXPIRED", "DISABLED", "DELETED"]);
+const SORTS = allValues<SubscriptionSort>()(["created_at", "expire_at"]);
 const FILTER_DEBOUNCE_MS = 200;
 // phone: no traffic and devices columns
 const ROW_GRID_CLASSNAME =
@@ -86,7 +89,7 @@ function expiryGroup(subscription: SubscriptionListItem): ExpiryGroup {
 export function SubscriptionsPage() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState("");
-  const [sort, setSort] = useState<{ by: SubscriptionSort; descending: boolean }>({ by: "created_at", descending: true });
+  const [sort, setSort] = useStoredSort("subscriptions", SORTS, { by: "created_at", descending: true });
   const [searchInput, setSearchInput] = useUrlSearch();
   const [editingSubscription, setEditingSubscription] = useState<SubscriptionRow | null>(null);
   const [collapsedGroups, toggleGroup] = useCollapsedSet<ExpiryGroup>();
@@ -95,7 +98,7 @@ export function SubscriptionsPage() {
   const canViewDetails = permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW");
   const [statsState, refreshStats] = useAsyncResource(
     (signal) => getSubscriptionListStats(signal),
-    { keepData: true },
+    { keepData: true, keepOnReloadError: true },
   );
   const stats = statsState.kind === "ready" ? statsState.data : null;
 
@@ -115,7 +118,7 @@ export function SubscriptionsPage() {
 
   // the first click on the expiry puts the longest-expired on top
   const toggleSort = (by: SubscriptionSort) =>
-    setSort((prev) => ({ by, descending: prev.by === by ? !prev.descending : by === "created_at" }));
+    setSort({ by, descending: sort.by === by ? !sort.descending : by === "created_at" });
 
   const sortHeader = (by: SubscriptionSort, label: string) => {
     const isActive = sort.by === by;
@@ -135,12 +138,16 @@ export function SubscriptionsPage() {
     );
   };
 
-  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload } = usePaginatedList(
+  const { state, setState, isFetching, isLoadingMore, hasMore, loadMore: handleLoadMore, reload, refresh } = usePaginatedList(
     (filters, page, signal) => listSubscriptions({ ...filters, page, pageSize: DEFAULT_PAGE_SIZE }, signal),
     baseFilters,
   );
   useEntityChanged("subscription", () => {
     reload();
+    refreshStats();
+  });
+  useBackgroundRefresh(() => {
+    void refresh();
     refreshStats();
   });
 

@@ -271,7 +271,11 @@ export function Snowfall() {
     const cornersOf = (element: Element, rect: DOMRect): Corners => {
       let own = radii.get(element);
       if (!own) {
-        const style = getComputedStyle(element);
+        let style = getComputedStyle(element);
+        // a square backdrop laid over a card is rounded by the card's own clipping
+        if (style.position === "absolute" && style.borderTopLeftRadius === "0px" && element.parentElement) {
+          style = getComputedStyle(element.parentElement);
+        }
         own = { left: parseFloat(style.borderTopLeftRadius) || 0, right: parseFloat(style.borderTopRightRadius) || 0 };
         radii.set(element, own);
       }

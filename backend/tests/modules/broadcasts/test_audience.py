@@ -19,9 +19,9 @@ from app.core.enums import (
     SubscriptionStatus,
 )
 from app.core.utils.time import datetime_now
+from app.modules.audience.dto import AudienceSubscriptionFilter as F
 from app.modules.broadcasts.audience import audience_predicate
 from app.modules.broadcasts.dto import BroadcastAudienceDto, BroadcastRecipientError
-from app.modules.broadcasts.dto import BroadcastSubscriptionFilter as F
 from app.modules.users.repository import UserRepository
 from tests.modules.broadcasts.factories import add_paid_transaction, add_subscription, make_customer
 

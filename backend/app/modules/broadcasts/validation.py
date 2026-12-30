@@ -11,6 +11,7 @@ from app.core.utils.telegram_text import (
     validate_telegram_html,
 )
 from app.core.utils.time import datetime_now
+from app.modules.audience import validate_audience_filters
 from app.modules.broadcasts.channels import sends_email, sends_telegram
 from app.modules.broadcasts.content import (
     BROADCAST_VARIABLES,
@@ -35,8 +36,6 @@ MAX_TITLE_LENGTH: Final[int] = 120
 MAX_BUTTONS: Final[int] = 10
 MAX_BUTTON_LABEL_LENGTH: Final[int] = 64
 MAX_USER_IDS: Final[int] = 10_000
-MAX_FILTER_DAYS: Final[int] = 3650
-MAX_NOT_CONNECTED_DAYS: Final[int] = 30
 MAX_EMAIL_SUBJECT_LENGTH: Final[int] = 200
 _URL_SCHEMES: Final[tuple[str, ...]] = ("https://", "http://", "tg://")
 
@@ -219,23 +218,9 @@ def _audience_invalid(reason: str) -> ValidationError:
 def validate_audience(audience: BroadcastAudienceDto) -> None:
     if len(audience.user_ids) > MAX_USER_IDS:
         raise _audience_invalid(f"More than {MAX_USER_IDS} users")
-    for ids in (audience.user_ids, audience.plan_ids, audience.ad_link_ids):
-        if any(value <= 0 for value in ids):
-            raise _audience_invalid("Ids must be positive")
-    for days in (audience.expires_within_days, audience.expired_within_days):
-        if days is not None and not 0 < days <= MAX_FILTER_DAYS:
-            raise _audience_invalid(f"Days must be between 1 and {MAX_FILTER_DAYS}")
-    days = audience.not_connected_within_days
-    if days is not None and not 0 < days <= MAX_NOT_CONNECTED_DAYS:
-        raise _audience_invalid(f"Days must be between 1 and {MAX_NOT_CONNECTED_DAYS}")
-    if (audience.registered_from is None) != (audience.registered_to is None):
-        raise _audience_invalid("registered_from and registered_to go together")
-    if (
-        audience.registered_from is not None
-        and audience.registered_to is not None
-        and audience.registered_from > audience.registered_to
-    ):
-        raise _audience_invalid("registered_from is after registered_to")
+    if any(value <= 0 for value in audience.user_ids):
+        raise _audience_invalid("Ids must be positive")
+    validate_audience_filters(audience, code=ErrorCode.BROADCAST_AUDIENCE_INVALID)
 
 
 async def promocode_is_usable(

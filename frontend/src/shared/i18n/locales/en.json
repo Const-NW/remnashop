@@ -3790,6 +3790,11 @@
       "textTooLong": "{{length}} of {{max}} characters — Telegram will not send this text.",
       "textOverCaption": "Over {{max}} characters — the bot will send this window without its banner.",
       "buttonUrlInvalidGrid": "Fix the button link before saving.",
+      "buttonCopyText": "Text to copy",
+      "buttonCopyHint": "The customer taps the button and the text goes to the clipboard. With an empty variable the button isn’t shown.",
+      "buttonCopyEmpty": "Enter the text the button copies.",
+      "buttonCopyTooLong": "The text is over {{max}} characters — Telegram’s limit.",
+      "buttonCopyInvalidGrid": "Fix the text to copy before saving.",
       "bannerMode": {
         "none": "None",
         "shared": "Shared",
@@ -3826,7 +3831,8 @@
       "linkTypes": {
         "navigate": "Window",
         "url": "Link",
-        "web_app": "Mini App"
+        "web_app": "Mini App",
+        "copy": "Copy"
       },
       "bannerMissing": "No file for “{{locale}}”: the bot sends the window without a picture.",
       "bannerFallbackShared": "No file for “{{locale}}”: the bot shows the shared banner ({{source}}).",
@@ -4130,6 +4136,11 @@
     },
     "limits": {
       "availabilityLabel": "Who can use it",
+      "audienceLabel": "Customer conditions",
+      "audienceNone": "No conditions",
+      "audienceHint": "Applied together with “Who can use it”. The customer has to match every condition when activating the code.",
+      "audienceCount_one": "{{count}} condition",
+      "audienceCount_other": "{{count}} conditions",
       "allowedUserIdsLabel": "Allowed user IDs",
       "priorCustomersOnlyLabel": "Only customers from before the code",
       "onePurchaseHint": "Open to customers with exactly one paid order. A renewal or a second subscription counts as another purchase; free, refunded and test orders don’t count, nor does a subscription granted by an admin or imported from the panel",
@@ -4194,10 +4205,27 @@
     "forever": "Forever",
     "devices_one": "{{count}} device",
     "devices_other": "{{count}} devices",
+    "copy": {
+      "button": "Make a copy",
+      "nameSuffix": "(copy)",
+      "notCopied": {
+        "access": "Access isn’t copied: the copy will be available to every customer.",
+        "durations": "Durations and prices aren’t copied.",
+        "pinnedPrices": "Pinned prices aren’t copied: other currencies follow the exchange rate.",
+        "squads": "Squads aren’t copied.",
+        "discount": "The discount isn’t copied."
+      }
+    },
     "create": {
       "button": "New plan"
     },
     "edit": {
+      "leave": {
+        "title": "Close without saving?",
+        "message": "Unsaved changes will be lost.",
+        "confirm": "Close",
+        "stay": "Keep editing"
+      },
       "createTitle": "New plan",
       "editTitle": "Edit plan",
       "publicCodeLabel": "Public code",
@@ -5325,6 +5353,7 @@
     "AD_LINK_HAS_ATTRIBUTIONS": "The link already has users attributed to it — deactivate it first.",
     "AD_LINK_NOT_FOUND": "Ad link not found.",
     "AD_LINK_NO_CHANNEL": "The link must allow at least one channel.",
+    "AD_LINK_USED_BY_PROMOCODE": "This link is a condition of an active promocode. Remove it from the promocode first.",
     "ALLOWED_LIST_EMPTY": "Add at least one allowed user.",
     "ANALYTICS_PERIOD_INVALID": "The period start must be before its end.",
     "ANCHOR_CURRENCY_INVALID": "This currency can’t be the anchor currency.",
@@ -5413,6 +5442,9 @@
     "DEVICE_RESET_DISABLED": "Device reset is disabled.",
     "DIALOG_ACTION_NOT_IN_WINDOW": "This action doesn’t belong to this window.",
     "DIALOG_ACTION_UNKNOWN": "Unknown button action.",
+    "DIALOG_BUTTON_COPY_TEXT_MISSING": "A copy button needs a text.",
+    "DIALOG_BUTTON_COPY_TEXT_TOO_LONG": "The text to copy is too long.",
+    "DIALOG_BUTTON_COPY_VARIABLE_UNKNOWN": "The text to copy uses an unknown variable.",
     "DIALOG_BUTTON_LABEL_EMPTY": "A button label can’t be empty.",
     "DIALOG_BUTTON_LIMIT_REACHED": "Too many buttons in this window.",
     "DIALOG_BUTTON_POSITION_TAKEN": "Two buttons occupy the same position.",
@@ -5570,6 +5602,7 @@
     "POINTS_LIMIT_EXCEEDED": "Points can’t exceed the balance limit.",
     "PRICING_PREVIEW_AMBIGUOUS": "Choose exactly one change to preview.",
     "PROMOCODE_ALREADY_ACTIVATED": "You’ve already activated this promocode.",
+    "PROMOCODE_AUDIENCE_INVALID": "Check the customer conditions.",
     "PROMOCODE_CODE_TAKEN": "A promocode with this code already exists.",
     "PROMOCODE_DISCOUNT_NOT_BETTER": "You already have a bigger discount than this promocode gives.",
     "PROMOCODE_EXISTING_USERS_ONLY": "This promocode is for existing users only.",
@@ -5777,7 +5810,7 @@
     },
     "audience": {
       "all": "All customers",
-      "plans": "Plans: {{names}}",
+      "plans": "Customer’s plan: {{names}}",
       "expiresWithin": "Expires in ≤ {{days}}d",
       "expiredWithin": "Expired ≤ {{days}}d ago",
       "paid": "Paid",
@@ -5926,7 +5959,7 @@
           "LIMITED": "Traffic used up",
           "NONE": "No subscription"
         },
-        "plans": "Plans",
+        "plans": "Customer’s plan",
         "expires": "Expires within",
         "expiresTrialHint": "Trial subscriptions are included too. For paid ones only, pick the “Active” subscription.",
         "expired": "Expired within",

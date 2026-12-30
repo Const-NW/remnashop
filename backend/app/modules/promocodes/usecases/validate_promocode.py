@@ -5,6 +5,7 @@ from app.core.exceptions import ValidationError
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.plans import PlanRepository
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.availability import (
     assert_available_to,
     assert_discount_improves,
@@ -29,6 +30,7 @@ class ValidatePromocodeUseCase(UseCase[ValidatePromocodeDto, PromocodeDto, UserD
         eligibility: PurchaseEligibility,
         referrer_lookup: ReferrerLookup,
         transaction_repository: TransactionRepository,
+        audience: PromocodeAudience,
         uow: UnitOfWork,
     ) -> None:
         self._promocode_repository = promocode_repository
@@ -37,6 +39,7 @@ class ValidatePromocodeUseCase(UseCase[ValidatePromocodeDto, PromocodeDto, UserD
         self._eligibility = eligibility
         self._referrer_lookup = referrer_lookup
         self._transaction_repository = transaction_repository
+        self._audience = audience
         self._uow = uow
 
     async def _execute(self, actor: UserDto, data: ValidatePromocodeDto) -> PromocodeDto:
@@ -66,6 +69,7 @@ class ValidatePromocodeUseCase(UseCase[ValidatePromocodeDto, PromocodeDto, UserD
                 self._subscription_repository,
                 self._referrer_lookup,
                 self._transaction_repository,
+                self._audience,
             )
 
         assert_discount_improves(promo, actor)

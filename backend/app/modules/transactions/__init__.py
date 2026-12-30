@@ -46,6 +46,7 @@ from app.modules.transactions.usecases import (
     ListCheckoutSavedMethodsUseCase,
     ListPaymentMethodsUseCase,
     QuoteCheckoutUseCase,
+    ReleaseUnpaidBotOrdersUseCase,
     ValidateStarsPreCheckoutUseCase,
 )
 
@@ -77,6 +78,7 @@ __all__ = [
     "QuoteCheckoutUseCase",
     "RecurringCheckout",
     "RecurringOrderHooks",
+    "ReleaseUnpaidBotOrdersUseCase",
     "SavedMethodOfferDto",
     "StarsPaymentDto",
     "StarsPreCheckoutDto",

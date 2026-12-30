@@ -1,6 +1,7 @@
 from dishka import Provider, Scope, alias, provide, provide_all
 
 from app.modules.plans import PlanReferenceCleaner
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.availability import PromocodeLivenessCheck
 from app.modules.promocodes.plan_references import PromocodePlanReferences
 from app.modules.promocodes.repository import PromocodeRepository
@@ -30,6 +31,7 @@ class PromocodesProvider(Provider):
     scope = Scope.REQUEST
 
     promocode_repository = provide(PromocodeRepository)
+    promocode_audience = provide(PromocodeAudience)
     promocode_targets = provide(PromocodeTargets)
     promocode_liveness_check = provide(PromocodeLivenessCheck)
     promocode_liveness = alias(source=PromocodeLivenessCheck, provides=PromocodeLiveness)

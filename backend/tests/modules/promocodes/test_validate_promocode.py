@@ -14,6 +14,7 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
+from tests.modules.promocodes.factories import make_audience
 from tests.modules.subscriptions.factories import make_eligibility
 
 
@@ -37,6 +38,7 @@ async def test_validates_a_fresh_code(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
     )
 
@@ -61,6 +63,7 @@ async def test_raises_not_found_for_an_unknown_code(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
     )
 
@@ -88,6 +91,7 @@ async def test_does_not_claim_an_activation(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
     )
 
@@ -129,6 +133,7 @@ async def test_preview_refuses_a_subscription_reward_whose_plan_is_unavailable(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
     )
 
@@ -164,6 +169,7 @@ async def test_a_smaller_discount_than_the_current_one_is_refused(
         make_eligibility(promocode_repository.session),
         ReferralRepository(promocode_repository.session),
         TransactionRepository(promocode_repository.session),
+        make_audience(promocode_repository.session),
         uow,
     )
 

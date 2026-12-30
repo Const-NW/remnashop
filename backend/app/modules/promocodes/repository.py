@@ -13,6 +13,7 @@ from app.core.enums import PromocodeRewardType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.utils.time import datetime_now
+from app.modules.audience import AudienceFiltersDto
 from app.modules.promocodes.dto import (
     CreatePromocodeDto,
     ListPromocodesDto,
@@ -54,6 +55,7 @@ class PromocodeRepository:
             availability=row.availability,
             allowed_user_ids=list(row.allowed_user_ids or []),
             prior_customers_only=row.prior_customers_only,
+            audience=AudienceFiltersDto.model_validate(row.audience),
             allowed_plan_ids=list(row.allowed_plan_ids or []),
             expires_at=row.expires_at,
             max_activations=row.max_activations,
@@ -157,6 +159,7 @@ class PromocodeRepository:
             availability=data.availability,
             allowed_user_ids=data.allowed_user_ids,
             prior_customers_only=data.prior_customers_only,
+            audience=data.audience.model_dump(mode="json"),
             allowed_plan_ids=data.allowed_plan_ids,
             expires_at=data.expires_at,
             max_activations=data.max_activations,
@@ -181,7 +184,11 @@ class PromocodeRepository:
     async def update(self, data: UpdatePromocodeDto) -> PromocodeDto:
         row = await self._get_or_raise(data.promocode_id)
 
-        apply_partial_update(row, data, skip=frozenset({"promocode_id", "cleared", "client_ip"}))
+        apply_partial_update(
+            row, data, skip=frozenset({"promocode_id", "audience", "cleared", "client_ip"})
+        )
+        if data.audience is not None:
+            row.audience = data.audience.model_dump(mode="json")
         for name in data.cleared:
             setattr(row, name, None)
 
@@ -215,6 +222,18 @@ class PromocodeRepository:
             .values(allowed_plan_ids=func.array_remove(Promocode.allowed_plan_ids, plan_id))
         )
         await self.session.flush()
+
+    async def has_live_for_ad_link(self, ad_link_id: int, now: datetime) -> bool:
+        found = await self.session.scalar(
+            select(Promocode.id)
+            .where(
+                Promocode.audience.contains({"ad_link_ids": [ad_link_id]}),
+                Promocode.is_active.is_(True),
+                or_(Promocode.expires_at.is_(None), Promocode.expires_at >= now),
+            )
+            .limit(1)
+        )
+        return found is not None
 
     async def list_expiring(self, now: datetime, until: datetime) -> list[PromocodeDto]:
         rows = await self.session.scalars(

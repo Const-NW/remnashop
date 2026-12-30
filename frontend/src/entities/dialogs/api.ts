@@ -100,6 +100,9 @@ const URL_SCHEMES = ["https://", "http://", "tg://"];
 /** Telegram opens a Mini App only over HTTPS. */
 const WEB_APP_SCHEMES = ["https://"];
 
+/** Telegram's limit for a copy button's text. */
+export const MAX_COPY_TEXT_LENGTH = 256;
+
 export function isLinkButton(linkType: ButtonLinkType): boolean {
   return linkType === "url" || linkType === "web_app";
 }
@@ -201,6 +204,18 @@ export function sentHtmlLength(value: string): number {
   );
 }
 
+export type CopyProblem = { kind: "empty" } | { kind: "tooLong" } | { kind: "variable"; name: string };
+
+export function copyProblem(value: string | null, variableKeys: string[]): CopyProblem | null {
+  if (!value?.trim()) return { kind: "empty" };
+  for (const match of value.matchAll(URL_VARIABLE_RE)) {
+    if (!variableKeys.includes(match[1])) return { kind: "variable", name: match[1] };
+  }
+  // variables expand only in the bot, so they aren't counted
+  if ([...value.replace(URL_VARIABLE_RE, "")].length > MAX_COPY_TEXT_LENGTH) return { kind: "tooLong" };
+  return null;
+}
+
 export function buttonLimitProblem(
   buttons: DialogButtonItem[],
 ): { kind: "row" | "total"; max: number } | null {
@@ -214,16 +229,17 @@ export function buttonLimitProblem(
   return null;
 }
 
-export function invalidUrlButton(
+export function invalidValueButton(
   buttons: DialogButtonItem[],
   variableKeys: string[],
 ): DialogButtonItem | null {
   return (
     buttons.find(
       (button) =>
-        isLinkButton(button.link_type) &&
-        (!button.url_value ||
-          urlProblem(button.url_value, variableKeys, urlSchemesFor(button.link_type)) !== null),
+        (button.link_type === "copy" && copyProblem(button.url_value, variableKeys) !== null) ||
+        (isLinkButton(button.link_type) &&
+          (!button.url_value ||
+            urlProblem(button.url_value, variableKeys, urlSchemesFor(button.link_type)) !== null)),
     ) ?? null
   );
 }

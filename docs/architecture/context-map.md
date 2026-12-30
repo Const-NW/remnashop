@@ -24,7 +24,8 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `pricing` | Core | FX pricing engine: currency rates, pricing settings (anchor currency), `price_for`/`resolve_price`/`round_amount`. Also the single home of `convert_for_report`, the display-only FX conversion every report goes through (analytics, overview, advertising, payment/promocode/referral summaries, referral percent rewards). Knows nothing about plans or add-ons |
 | `plans` | Core | The sellable catalog: plans with durations and squad access, add-ons, their base prices and per-currency overrides, and the price book over both (`/pricing` admin routes, anchor switch, base-price adjustment, change preview) |
 | `subscriptions` | Core | Multi-subscription orchestration: platform user → Remnawave VPN subscription, add-on entitlements, lifecycle/renewal, admin management (free grant, plan change, expiry, status, pause, traffic reset, link reissue, devices), switch-off reasons (`subscription_switch_offs`: admin, expiry, channel, blacklist, panel; DISABLED exactly while one is active; `SwitchOffService` turns the panel on only once the last one is lifted), the customer-facing catalog (`GET /plans/catalog`) and `PurchaseEligibility` (concurrent-subscription cap, plan availability). Two-way with the panel: every user webhook carries status, expiry, link, limits, squads and tag into the row, limits stored net of add-ons — a panel limit at or below the add-ons becomes the base and drops them; the dashboard pulls from or pushes to the panel per subscription or in bulk (`panel_sync.py`) |
-| `promocodes` | Supporting | Discount codes, redemption |
+| `promocodes` | Supporting | Discount codes, redemption, customer filters checked on every use |
+| `audience` | Supporting | Customer filters shared by broadcasts and promocodes: the DTO, its validation and SQL conditions |
 | `referrals` | Supporting | Two-level referral program — attribution, points ledger, reward payout (including granting reward subscriptions) |
 | `transactions` | Core | Checkout orchestration — turns a plan + gateway selection into a subscription purchase; the gateway adapters (`transactions/gateways/`), their webhooks and admin test payments |
 | `recurring_payments` | Core | YooKassa auto-renewal: the per-subscription mandate and its state machine (`transitions.py`, applied under lock by `lifecycle.py`), the customer's consent journal, the debit worker (reserve an order, submit, poll), the customer's own toggle and the admin list and actions (check/close/retry). `transactions` reaches it only through its `RecurringCheckout`/`RecurringOrderHooks` ports |
@@ -102,8 +103,8 @@ transactions  -> gateways, legal, plans, pricing, saved_methods, settings, subsc
 recurring_payments -> gateways, plans, saved_methods, settings, subscriptions, transactions, users
 referrals     -> plans, pricing, settings, subscriptions, transactions
 loyalty       -> account_merge, plans, pricing, subscriptions, transactions
-broadcasts    -> email, promocodes, settings, subscriptions, translations
-promocodes    -> plans, pricing, subscriptions, transactions
+broadcasts    -> audience, email, promocodes, settings, subscriptions, translations
+promocodes    -> audience, plans, pricing, settings, subscriptions, transactions
 antifraud     -> subscriptions
 subscriptions -> plans, pricing, settings
 advertising   -> pricing, promocodes, settings, transactions
@@ -122,7 +123,7 @@ event_log     -> notifications
 users         -> api_tokens, blacklist
 account_merge, announcements, gateways, saved_methods -> users
 backups      -> gateways
-api_tokens, blacklist, connect_guide, pricing, translations -> (nothing)
+api_tokens, audience, blacklist, connect_guide, pricing, translations -> (nothing)
 ```
 
 **There are no cycles.** The commerce core is layered `pricing → plans → subscriptions → transactions → referrals/promocodes`, each module importing only the ones to its left. Where a lower module needs something a higher one owns, it declares a port in its own `ports.py` (exported from `__init__.py`) and the higher module implements it through DI — e.g. `users.SessionRevoker`/`SubscriptionRevoker`/`PasskeyRevoker`/`OAuthIdentityLookup`/`SignInMethodCheck`/`PromocodeLiveness`/`SavedMethodEraser`, `auth.PasskeyCounter`, `plans.PlanReferenceCleaner`/`AnchorAmountRescaler`/`LoyaltyThresholdRescaler`, `subscriptions.ReferrerLookup`/`OrderFailer`/`OpenOrderCounter`, `transactions.PromocodeLiveness`/`PaymentsRestoredNotifier`/`RecurringCheckout`/`RecurringOrderHooks` (synchronous: they run in the transaction that moved the order's status, under its row lock), `subscriptions.RecurringPaymentCloser`, `recurring_payments.RecurringTermsTexts`, `saved_methods.SavedMethodUsage`, `settings.OidcIdentityCleaner`/`AudienceSessionRevoker`, `translations.DefaultBannerSeed`/`BotCommandsSync`. `core/ports.py` keeps only infrastructure ports (`EventPublisher`, `OutboxEntryDispatch`, `BotSignals`, the translator protocols). The less obvious ones:

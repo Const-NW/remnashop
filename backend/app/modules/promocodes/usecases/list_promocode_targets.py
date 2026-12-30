@@ -2,6 +2,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.plans import PlanRepository
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.availability import assert_available_to, get_usable_promocode
 from app.modules.promocodes.dto import ListPromocodeTargetsDto
 from app.modules.promocodes.plan_limits import PLAN_LIMITED_REWARDS
@@ -30,6 +31,7 @@ class ListPromocodeTargetsUseCase(UseCase[ListPromocodeTargetsDto, list[Subscrip
         plan_repository: PlanRepository,
         referrer_lookup: ReferrerLookup,
         transaction_repository: TransactionRepository,
+        audience: PromocodeAudience,
         targets: PromocodeTargets,
         uow: UnitOfWork,
     ) -> None:
@@ -38,6 +40,7 @@ class ListPromocodeTargetsUseCase(UseCase[ListPromocodeTargetsDto, list[Subscrip
         self._plan_repository = plan_repository
         self._referrer_lookup = referrer_lookup
         self._transaction_repository = transaction_repository
+        self._audience = audience
         self._targets = targets
         self._uow = uow
 
@@ -52,6 +55,7 @@ class ListPromocodeTargetsUseCase(UseCase[ListPromocodeTargetsDto, list[Subscrip
                 self._subscription_repository,
                 self._referrer_lookup,
                 self._transaction_repository,
+                self._audience,
             )
         if promo.reward_type not in PLAN_LIMITED_REWARDS:
             return []

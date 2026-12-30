@@ -123,6 +123,7 @@ async def test_link_to_an_unavailable_plan_answers_and_opens_the_menu() -> None:
         quote_checkout=AsyncMock(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
+        release_unpaid_bot_orders=AsyncMock(),
         i18n=_i18n(),
     )
 

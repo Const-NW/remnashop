@@ -9,6 +9,7 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.plans import AddOnRepository, PlanRepository
+from app.modules.promocodes.audience import PromocodeAudience
 from app.modules.promocodes.dto import CreatePromocodeDto, PromocodeDto
 from app.modules.promocodes.events import PromocodeChangedEvent
 from app.modules.promocodes.plan_limits import check_allowed_plans
@@ -23,12 +24,14 @@ class CreatePromocodeUseCase(UseCase[CreatePromocodeDto, PromocodeDto]):
         promocode_repository: PromocodeRepository,
         addon_repository: AddOnRepository,
         plan_repository: PlanRepository,
+        audience: PromocodeAudience,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
     ) -> None:
         self._promocode_repository = promocode_repository
         self._addon_repository = addon_repository
         self._plan_repository = plan_repository
+        self._audience = audience
         self._uow = uow
         self._event_publisher = event_publisher
 
@@ -41,6 +44,7 @@ class CreatePromocodeUseCase(UseCase[CreatePromocodeDto, PromocodeDto]):
 
         async with self._uow:
             await self._validate_reward(data)
+            await self._audience.assert_valid(data.audience)
             await check_allowed_plans(
                 data.reward_type, data.allowed_plan_ids, self._plan_repository
             )

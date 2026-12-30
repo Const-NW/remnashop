@@ -19,6 +19,7 @@ from app.core.enums import (
     Locale,
     UpperStrEnum,
 )
+from app.modules.audience import AudienceFiltersDto
 from app.modules.broadcasts.channels import sends_email, sends_telegram
 
 
@@ -52,34 +53,9 @@ class BroadcastRecipientError(StrEnum):
     NO_DETAILS = "no details"
 
 
-class BroadcastSubscriptionFilter(UpperStrEnum):
-    ACTIVE = auto()
-    TRIAL = auto()
-    EXPIRED = auto()
-    LIMITED = auto()
-    NONE = auto()
-
-
-# also returned by the API: see core.dto.ResponseModel for the schema flag
-class BroadcastAudienceDto(BaseModel):
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", json_schema_serialization_defaults_required=True
-    )
-
-    user_ids: list[int] = []
-    subscription: list[BroadcastSubscriptionFilter] = []
-    plan_ids: list[int] = []
-    expires_within_days: Optional[int] = None
-    expired_within_days: Optional[int] = None
-    paid: Optional[bool] = None
-    locales: list[Locale] = []
-    registered_from: Optional[datetime] = None
-    registered_to: Optional[datetime] = None
-    ad_link_ids: list[int] = []
-    referred: Optional[bool] = None
-    not_connected_within_days: Optional[int] = None
-    has_telegram: Optional[bool] = None
-    has_email: Optional[bool] = None
+class BroadcastAudienceDto(AudienceFiltersDto):
+    # picked customers; set, it overrides every filter
+    user_ids: list[int] = Field(default=[])
 
 
 class BroadcastButtonDto(BaseModel):

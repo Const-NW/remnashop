@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiGetRaw, apiPost, apiPut, apiUpload } from "@shared/api/http";
+import { EMPTY_AUDIENCE_FILTERS } from "@entities/audience/api";
 import type { VariableOption } from "@entities/dialogs/api";
 import type { ApiSchema } from "@shared/api/schemas";
 
@@ -7,27 +8,11 @@ export type BroadcastCategory = ApiSchema<"BroadcastCategory">;
 export type BroadcastRecipientStatus = ApiSchema<"BroadcastRecipientStatus">;
 export type BroadcastButtonKind = ApiSchema<"BroadcastButtonKind">;
 export type BroadcastMediaType = ApiSchema<"BroadcastMediaType">;
-export type SubscriptionFilter = ApiSchema<"BroadcastSubscriptionFilter">;
 export type BroadcastTextFormat = ApiSchema<"BroadcastTextFormat">;
 export type BroadcastDelivery = ApiSchema<"BroadcastDelivery">;
 export type BroadcastChannel = ApiSchema<"BroadcastChannel">;
 
-export interface BroadcastAudience {
-  user_ids: number[];
-  subscription: SubscriptionFilter[];
-  plan_ids: number[];
-  expires_within_days: number | null;
-  expired_within_days: number | null;
-  not_connected_within_days: number | null;
-  paid: boolean | null;
-  locales: string[];
-  registered_from: string | null;
-  registered_to: string | null;
-  ad_link_ids: number[];
-  referred: boolean | null;
-  has_telegram: boolean | null;
-  has_email: boolean | null;
-}
+export type BroadcastAudience = ApiSchema<"BroadcastAudienceDto-Output">;
 
 export interface BroadcastContent {
   text: string;
@@ -69,22 +54,7 @@ export type BroadcastSummary = Omit<ApiSchema<"BroadcastSummaryResponse">, "by_s
 
 export type AudiencePreview = Omit<ApiSchema<"AudiencePreviewResponse">, "by_channel"> & { by_channel: Partial<Record<BroadcastChannel, number>> };
 
-export const EMPTY_AUDIENCE: BroadcastAudience = {
-  user_ids: [],
-  subscription: [],
-  plan_ids: [],
-  expires_within_days: null,
-  expired_within_days: null,
-  not_connected_within_days: null,
-  paid: null,
-  locales: [],
-  registered_from: null,
-  registered_to: null,
-  ad_link_ids: [],
-  referred: null,
-  has_telegram: null,
-  has_email: null,
-};
+export const EMPTY_AUDIENCE: BroadcastAudience = { ...EMPTY_AUDIENCE_FILTERS, user_ids: [] };
 
 export const DEFAULT_PAGE_SIZE = 50;
 
